@@ -1,0 +1,7 @@
+{
+ "_comment": "distillerMagicDustDiscount: price percent for Madust (itemType 20) in the Card Shop while Glowspar is active (UIShopCardItem.GetItemPrice: ceil(value * price / 100)). The shipped 100 had turned the advertised 20% discount off; the revival restores it (server/src/shop.ts charges the same).",
+ "distillerMagicDustDiscount": {
+  "id": "distillerMagicDustDiscount",
+  "value": "80"
+ }
+}

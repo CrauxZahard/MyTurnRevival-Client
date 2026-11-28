@@ -1,0 +1,137 @@
+// Award system: Cfg_Award / Cfg_Drop / Cfg_SelectAward -> items, granted to a player and reported as Protocol.CAwardMsg.
+//   Cfg_Award row: up to 6 fixed items (itemIdN/itemNumN) + up to 3 drops (dropIdN chosen with dropRateN / 10000; the drop group is
+//   a weighted pick among Cfg_Drop rows with that dropId).
+//   Cfg_SelectAward: the player picks one row of a selectId (Star Road choice rewards, "choose a hero" items).
+// Granting by Cfg_Item.itemType: 3 hero card (para1 = heroId: the hero is added if new, the card copies are counted as the item),
+//   5 gear (para1 = equip id, likewise), 8 skin (para1 = skin id, added to the hero), 23 random pack (para1 = award id, opened now);
+//   everything else (currencies, stones, emotes, cosmetics) is a bag item.
+import { grantGlowspar, GLOWSPAR_ITEM } from './glowspar.ts';
+import { table } from './cfg.ts';
+import { addItem, rolesOf, equipsOf, type PlayerRecord } from './players.ts';
+import { missingPortraits } from './portraits.ts';
+
+export interface ItemGrant {
+  itemId: number;
+  num: number;
+}
+
+const n = (v: unknown) => Number(v) || 0;
+
+function weighted<T extends Record<string, unknown>>(rows: T[], key: string): T | undefined {
+  const total = rows.reduce((s, r) => s + n(r[key]), 0);
+  let x = Math.random() * total;
+  for (const r of rows) {
+    x -= n(r[key]);
+    if (x < 0) return r;
+  }
+  return rows[rows.length - 1];
+}
+
+/** Items of a Cfg_Award id (drops rolled). */
+/** Items dated in the future (Cfg_Item.beginDate, e.g. Kylin 120251 in 2031) were never released: random drops (shop slots,
+ *  summons, chests) skip them. Fixed awards still give what they name. */
+export function isReleased(itemId: number): boolean {
+  return n(table('Cfg_Item_Json')[itemId]?.beginDate) <= Math.floor(Date.now() / 1000);
+}
+
+export function resolveAward(awardId: number): ItemGrant[] {
+  const row = table('Cfg_Award_Json')[awardId];
+  if (!row) return [];
+  const out: ItemGrant[] = [];
+  for (let i = 1; i <= 6; i++) {
+    const id = n(row[`itemId${i}`]);
+    if (id) out.push({ itemId: id, num: n(row[`itemNum${i}`]) || 1 });
+  }
+  for (let i = 1; i <= 3; i++) {
+    const drop = n(row[`dropId${i}`]);
+    if (!drop || Math.random() * 10000 >= n(row[`dropRate${i}`])) continue;
+    const rows = Object.values(table('Cfg_Drop_Json')).filter((d) => n(d.dropId) === drop);
+    const released = rows.filter((d) => isReleased(n(d.itemId)));
+    const pick = weighted(released.length ? released : rows, 'dropWeight');
+    if (pick) out.push({ itemId: n(pick.itemId), num: n(pick.itemNum) || 1 });
+  }
+  return out;
+}
+
+/** The Cfg_SelectAward choice `itemId` of a selectId, if it is one of its options. */
+export function selectOption(selectId: number, itemId: number): ItemGrant | null {
+  const r = Object.values(table('Cfg_SelectAward_Json')).find((x) => n(x.selectId) === selectId && n(x.itemId) === itemId);
+  return r ? { itemId: n(r.itemId), num: n(r.itemNum) || 1 } : null;
+}
+
+/** Give items to a player (caller saves). Returns CAwardMsg list: originAward = amount won, realAward = the new total. */
+/** Cosmetic item types that convert when already owned: battle items 6, skins 8, emotes 10, card backs 14, monuments 15,
+ *  flash cards 16, portraits 17, frames 18. */
+const OVERFLOW_TYPES = new Set([6, 8, 10, 14, 15, 16, 17, 18]);
+
+export function grant(p: PlayerRecord, items: ItemGrant[], depth = 0): Record<string, unknown>[] {
+  const msgs: Record<string, unknown>[] = [];
+  for (const { itemId, num } of items) {
+    const it = table('Cfg_Item_Json')[itemId] ?? {};
+    const type = n(it.itemType);
+    const para = n(it.para1);
+    if (type === 23 && para && depth < 3) {
+      for (let k = 0; k < num; k++) msgs.push(...grant(p, resolveAward(para), depth + 1));
+      continue;
+    }
+    if (type === 3 && para && !p.roles.some((r) => r.rolecfgid === para) && table('Cfg_Hero_Json')[para]) {
+      const hero = table('Cfg_Hero_Json')[para];
+      p.roles.push({ roleuid: `${p.userId}_${para}`, rolecfgid: para, rolelv: n(hero.initLevel) || 1, skin: para * 10, skins: [para * 10] });
+    }
+    if (type === 5 && para && !p.equips.some((e) => e.equipId === para) && table('Cfg_Equip_Json')[para]) {
+      p.equips.push({ equipId: para, equipLv: n(table('Cfg_Equip_Json')[para].initLevel) || 1 });
+    }
+    // A cosmetic already owned (Cfg_Item overflowLimit reached) turns into overflowChangeItem x overflowChangeItemNum per copy
+    // (Gold, some emotes Plumes), shown by the client from CAwardMsg.convertMsg. Hero / gear copies stay: they are level-up material
+    // (converted by hand at max level, request1305).
+    const limit = n(it.overflowLimit) || 1; // cosmetics are unique even where the config left the limit at 0
+    if (OVERFLOW_TYPES.has(type) && n(it.overflowChangeItem)) {
+      const heroId = type === 8 ? n(table('Cfg_HeroSkin_Json')[para]?.heroId) : 0;
+      const role = type === 8 ? p.roles.find((r) => r.rolecfgid === heroId) : undefined;
+      const owned = type === 8 ? (role?.skins.includes(para) ? 1 : 0) : (p.items.find((i) => i.itemid === itemId)?.itemnum ?? 0);
+      const keep = type === 8 && !role ? num : Math.max(0, Math.min(num, limit - owned));
+      const extra = num - keep;
+      if (extra > 0) {
+        if (keep > 0) msgs.push(...grant(p, [{ itemId, num: keep }], depth + 1));
+        const to = n(it.overflowChangeItem);
+        const gain = Math.floor(extra * (Number(it.overflowChangeItemNum) || 0));
+        const total = addItem(p, to, gain);
+        const have = p.items.find((i) => i.itemid === itemId)?.itemnum ?? (type === 8 ? 1 : 0);
+        const bag = (itemid: number, itemnum: number) => ({ bagitem: { itemid, itemnum, flashCard: 0 } });
+        msgs.push({ originAward: bag(itemId, extra), realAward: bag(itemId, have),
+          convertMsg: { originAward: bag(itemId, extra), realAward: bag(itemId, have), toOriginAward: bag(to, gain), toRealAward: bag(to, total) } });
+        continue;
+      }
+    }
+    if (type === 8 && para) {
+      const heroId = n(table('Cfg_HeroSkin_Json')[para]?.heroId);
+      const role = p.roles.find((r) => r.rolecfgid === heroId);
+      if (role && !role.skins.includes(para)) role.skins.push(para);
+    }
+    if (itemId === GLOWSPAR_ITEM) {
+      // Glowspar Extraction as a reward (Season Pass level 20): days of the service, not a bag item (realAward 0 keeps it out of the
+      // client's bag; the popup shows originAward)
+      for (let k = 0; k < num; k++) grantGlowspar(p);
+      msgs.push({ originAward: { bagitem: { itemid: itemId, itemnum: num, flashCard: 0 } }, realAward: { bagitem: { itemid: itemId, itemnum: 0, flashCard: 0 } } });
+      continue;
+    }
+    const total = addItem(p, itemId, num);
+    // a new hero or skin brings its portrait (portraits.ts); kept out of the reward list so a summon still shows its 1 / 10 cards
+    if (type === 3 || type === 8) for (const it of missingPortraits(p)) addItem(p, it, 1);
+    // The client learns of a new (or changed) hero / gear only from AwardMsg.role / .equip (ItemModel.ParseAward(AwardMsg)): with
+    // the bag count alone a summoned hero or gear stayed missing from the Collection until the next login. Skins update the hero.
+    const heroId = type === 3 ? para : type === 8 ? n(table('Cfg_HeroSkin_Json')[para]?.heroId) : 0;
+    const role = heroId ? rolesOf(p).find((r) => r.rolecfgid === heroId) : undefined;
+    const equip = type === 5 ? equipsOf(p).find((e) => e.equipId === para) : undefined;
+    msgs.push({
+      originAward: { bagitem: { itemid: itemId, itemnum: num, flashCard: 0 } },
+      realAward: { bagitem: { itemid: itemId, itemnum: total, flashCard: 0 }, ...(role ? { role } : {}), ...(equip ? { equip } : {}) },
+    });
+  }
+  return msgs;
+}
+
+/** Protocol.ItemRecord list for showing what an award contains (ArenaReward.items etc.). */
+export function itemRecords(items: ItemGrant[], awardid = 0) {
+  return items.map((g, index) => ({ index, itemId: g.itemId, itemNum: g.num, receive: 0, awardid, awardSelectId: 0 }));
+}

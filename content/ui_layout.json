@@ -1,0 +1,79 @@
+{
+ "_comment": "RectTransform overrides for tools/ui_fill_fields.py (cdn/build.py): \"<prefab root>/<child>/...\" -> fields, plus \"_stretch_width\" (centred elements that wide span the screen) and \"_cover_aspect\" (preserve-aspect backgrounds cover that frame). NOT ACTIVE: the rules sit under \"_disabled\" until they are checked on a 20:9+ device; the lobby background is sized elsewhere (at runtime), so these alone do not remove the side strips. See docs/NEXT_STEPS.md.",
+ "_disabled": {
+  "_stretch_width": 1560,
+  "_cover_aspect": 2.25,
+  "UI_Battle_ResultInfoLayer_Prefab/Panel": {
+   "m_AnchorMin": {
+    "x": 0.0,
+    "y": 0.5
+   },
+   "m_AnchorMax": {
+    "x": 1.0,
+    "y": 0.5
+   },
+   "m_SizeDelta": {
+    "x": 0.0,
+    "y": 720.0
+   },
+   "m_AnchoredPosition": {
+    "x": 0.0,
+    "y": 0.0
+   }
+  },
+  "UI_Battle_ResultInfoLayer_Prefab/Panel/Bg": {
+   "m_AnchorMin": {
+    "x": 0.0,
+    "y": 0.5
+   },
+   "m_AnchorMax": {
+    "x": 1.0,
+    "y": 0.5
+   },
+   "m_SizeDelta": {
+    "x": 0.0,
+    "y": 720.0
+   },
+   "m_AnchoredPosition": {
+    "x": 0.0,
+    "y": 0.0
+   }
+  },
+  "UI_Battle_ResultInfoLayer_Prefab/Panel/PanelLeft": {
+   "m_AnchorMin": {
+    "x": 0.0,
+    "y": 0.5
+   },
+   "m_AnchorMax": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "m_SizeDelta": {
+    "x": -5.6,
+    "y": 720.0
+   },
+   "m_AnchoredPosition": {
+    "x": -2.8,
+    "y": 0.0
+   }
+  },
+  "UI_Battle_ResultInfoLayer_Prefab/Panel/PanelRight": {
+   "m_AnchorMin": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "m_AnchorMax": {
+    "x": 1.0,
+    "y": 0.5
+   },
+   "m_SizeDelta": {
+    "x": -3.85,
+    "y": 720.0
+   },
+   "m_AnchoredPosition": {
+    "x": 1.925,
+    "y": 0.0
+   }
+  }
+ }
+}

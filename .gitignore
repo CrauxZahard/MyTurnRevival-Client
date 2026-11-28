@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+tools/bin/
+work/
+dist/
+raw/
+extracted/
+client/keys/
+original/
+server/node_modules/
+server/data/

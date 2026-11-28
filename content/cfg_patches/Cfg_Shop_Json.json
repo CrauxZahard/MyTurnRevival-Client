@@ -1,0 +1,63 @@
+{
+ "_comment": "Collection shop (shopType 2): the two daily random-skin slots (13, 14) cost 3,000 Fantasy Plumes instead of 2,500 Gold, like the shop’s Appearance skins (Cfg_Discount). The client shows the price from buyNeedItemId + commonBuyNums, server/src/shop.ts charges the same.",
+ "13": {
+  "id": 13,
+  "shopType": 2,
+  "position": 5,
+  "goldPassExclusive": 0,
+  "needConType": 0,
+  "needConNum": 0,
+  "avoidDuplication": 1,
+  "minTotalStarLv": 0,
+  "maxTotalStarLv": 0,
+  "buyNeedItemId": 120607,
+  "specialAwardIds": [],
+  "specialWeights": [],
+  "specialBuyNums": [],
+  "commonAwardIds": [
+   125
+  ],
+  "commonWeights": [
+   100
+  ],
+  "commonBuyNums": [
+   3000
+  ],
+  "transformNumFactors": [],
+  "transformRate": [],
+  "battleItemTransform": 0,
+  "emojiTransItemId": 0,
+  "buyTimesLimit": 1,
+  "hideIfItemTypeFull": 0
+ },
+ "14": {
+  "id": 14,
+  "shopType": 2,
+  "position": 6,
+  "goldPassExclusive": 0,
+  "needConType": 0,
+  "needConNum": 0,
+  "avoidDuplication": 1,
+  "minTotalStarLv": 0,
+  "maxTotalStarLv": 0,
+  "buyNeedItemId": 120607,
+  "specialAwardIds": [],
+  "specialWeights": [],
+  "specialBuyNums": [],
+  "commonAwardIds": [
+   125
+  ],
+  "commonWeights": [
+   100
+  ],
+  "commonBuyNums": [
+   3000
+  ],
+  "transformNumFactors": [],
+  "transformRate": [],
+  "battleItemTransform": 0,
+  "emojiTransItemId": 0,
+  "buyTimesLimit": 1,
+  "hideIfItemTypeFull": 0
+ }
+}

@@ -1,0 +1,149 @@
+import { startUsercenter } from './usercenter.ts';
+import { startAdmin, banOf, blockedByMaintenance, event } from './admin.ts';
+import { startGame, on, sessions } from './game.ts';
+import { startWs } from './ws.ts';
+import { root, withDefaults } from './proto.ts';
+import { log } from './log.ts';
+import { startCdn } from './cdn.ts';
+import { startLive } from './live.ts';
+import { config } from './config.ts';
+import { getOrCreatePlayer, toPlayerMessage, loadPlayer } from './players.ts';
+import { registerLobby } from './lobby.ts';
+import { registerBattle, activeBattle, resumeBattle } from './battle.ts';
+import { registerRanking } from './ranking.ts';
+import { registerShop } from './shop.ts';
+import { registerActive } from './active.ts';
+import { registerTasks, taskProgress } from './tasks.ts';
+import { registerMail } from './mail.ts';
+import { registerComments } from './comments.ts';
+import { registerCollects } from './collects.ts';
+import { registerSocial } from './social.ts';
+import { registerCircle } from './circle.ts';
+import { registerFriendBattle } from './friendbattle.ts';
+import { registerSignIn, activitiesMsg } from './signin.ts';
+import { checkSession, revokeReplaced, wasReplaced } from './accounts.ts';
+import { startBackups } from './backup.ts';
+import { registerCareer } from './career.ts';
+import { registerUpgrade } from './upgrade.ts';
+import { registerHomeHero } from './homehero.ts';
+import { registerPeak } from './peak.ts';
+import { registerRankedMode } from './rankedmode.ts';
+import { registerTutorial } from './tutorial.ts';
+import { registerProfile } from './profile.ts';
+import { registerComeback } from './comeback.ts';
+import { registerEvents } from './events.ts';
+import { savePlayer } from './players.ts';
+import { functionSwitches } from './economy.ts';
+
+const nMsgs = Object.keys((root.lookup('Protocol') as unknown as { nested: object }).nested).length;
+log.info(`loaded ${nMsgs} protobuf types`);
+
+// M0 handlers: time sync. Everything else is logged as "no handler" so we can see what the client asks for.
+on(1001, (s, _req, hdr) => s.send(1001, { userId: s.userId, serverTime: String(Date.now()), delayTime: 0 }, { uid: hdr.uid }));
+on(1010, (s, _req, hdr) => s.send(1010, { serverTime: String(Date.now()) }, { uid: hdr.uid }));
+// request1011 {languageStr}: the player changed the language (SystemLanguage name, e.g. English, German). Remembered for
+// per-language content (deploy: a language's cfg variant is chosen at loginWeb from the same name).
+on(1011, (s, req, hdr) => {
+  const p = loadPlayer(s.userId);
+  if (p) {
+    (p as typeof p & { language?: string }).language = String((req as { languageStr?: string }).languageStr ?? '').slice(0, 32);
+    savePlayer(p);
+  }
+  s.send(1011, { languageStr: (req as { languageStr?: string }).languageStr ?? "" }, { uid: hdr.uid });
+});
+
+// request1002: TCP login. The client sends the userId it got from loginWeb (field `userid`).
+on(1002, (s, req, hdr) => {
+  const r = req as { userid?: number; uuid?: string; deviceUuid?: string; nickName?: string; channel?: string; languageStr?: string; reconnect?: number };
+  const userId = Number(r.userid) || 0;
+  // The userid/logintoken pair must come from this server's loginWeb (accounts.ts); errcode 1 sends the client back to login.
+  const token = String((req as { logintoken?: string }).logintoken ?? '');
+  if (!userId || !checkSession(userId, token)) {
+    log.warn(`#${s.id} login refused for user ${userId}: no valid session token`);
+    // 160497: "logged in on another device" (the client then returns to the login screen)
+    s.send(1002, {}, { uid: hdr.uid, errcode: wasReplaced(token) ? 160497 : 1 });
+    return;
+  }
+  // One live connection per account: an older one (other device, half-dead socket) is closed so two sessions never write
+  // the same player file.
+  for (const other of sessions) {
+    if (other !== s && other.userId === userId) {
+      log.game(`#${other.id} replaced by #${s.id}`);
+      if (other.token && other.token !== token) revokeReplaced(other.token);
+      other.userId = 0;
+      other.socket.destroy();
+    }
+  }
+  const ban = banOf(userId);
+  if (ban || blockedByMaintenance(userId)) {
+    log.warn(`#${s.id} login refused for user ${userId}: ${ban ? 'banned' : 'maintenance'}`);
+    s.send(1002, {}, { uid: hdr.uid, errcode: ban ? 160495 : 160496 });
+    setTimeout(() => s.socket.destroy(), 500);
+    return;
+  }
+  const isNew = !loadPlayer(userId);
+  s.userId = userId;
+  s.token = token;
+  event(isNew ? 'account' : 'login', userId, { ip: s.ip });
+  if (isNew) event('login', userId, { ip: s.ip });
+  const p = getOrCreatePlayer(userId, { uuid: r.uuid ?? '', deviceUuid: r.deviceUuid ?? '', nickname: r.nickName ?? '' });
+  taskProgress(p, 103, 1); // pass task "log in"
+  savePlayer(p);
+  s.send(
+    1002,
+    {
+      pid: 1002,
+      uuid: p.uuid,
+      password: '',
+      pyr: withDefaults('Protocol.Player', toPlayerMessage(p, config.serverId, r.languageStr ?? 'English', r.channel ?? '')),
+      nowtime: Math.floor(Date.now() / 1000),
+      // LoginController.OnRsp1002: 1 = full login (InitData + enter game), 2 = socket reconnect (ReconnectEvent). The client sends
+      // request1002.reconnect = 1 even on a cold start, so always answer 1; waitbattle = 1 flags a battle in progress.
+      reconnect: 1,
+      serverversion: config.resVersion,
+      waitbattle: activeBattle(userId) ? 1 : 0,
+      marquees: [],
+    },
+    { uid: hdr.uid },
+  );
+  savePlayer(p); // building the Player message can create data (welcome mail, season rollover, task rolls)
+  // Function switches (PlayerModel.GetFunctionState: task panel, sign-in, redeem codes, modes): a push, the client never asks.
+  s.send(1616, { unlocks: functionSwitches(p) });
+  s.send(2506, activitiesMsg(p)); // lobby activity banner (sign-in, Glowspar); the client only asks when the dialog opens
+  savePlayer(p); // activitiesMsg can grant Glowspar days
+  if (activeBattle(userId)) resumeBattle(s);
+});
+
+registerLobby();
+registerBattle();
+registerRanking();
+registerShop();
+registerActive();
+registerTasks();
+registerMail();
+registerComments();
+registerCollects();
+registerSocial();
+registerCircle();
+registerFriendBattle();
+registerSignIn();
+registerCareer();
+registerUpgrade();
+registerHomeHero();
+registerPeak();
+registerRankedMode();
+registerTutorial();
+registerProfile();
+registerComeback();
+registerEvents();
+startUsercenter();
+startGame();
+startWs();
+startLive();
+startCdn();
+startBackups();
+startAdmin();
+
+// Last line of defence: a bug in a timer or callback (battle AI, I/O) is logged instead of taking every player offline.
+process.on('uncaughtException', (e) => log.warn(`uncaught: ${e.stack ?? e}`));
+process.on('unhandledRejection', (e) => log.warn(`unhandled rejection: ${(e as Error)?.stack ?? e}`));

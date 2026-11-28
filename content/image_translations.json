@@ -1,0 +1,2047 @@
+{
+ "_comment": "English versions of images that only exist in Chinese (tools/make_en_images.py -> content/images_en/<Image>_en.png -> cdn/build.py builds the missing *_en.bundle). kind title: the image is lettering on a transparent canvas, re-lettered in the original's colours (main text, optional sub line). kind banner: art with one of the title images composited on it; the Chinese lettering is located by template matching, painted out and replaced by the English title. Official English names are kept where the 2.1 text is a real name (heroes, skins, Rumbling Sky, Galaxy Concert, Star/Cosmic Summon); machine-translated ones were rewritten.",
+ "titles": {
+  "SglPic_Event_Title0001": {
+   "text": "Leah's Daily Greeting",
+   "decor": [
+    {
+     "box": [
+      20,
+      5,
+      66,
+      100
+     ],
+     "anchor": "left"
+    },
+    {
+     "box": [
+      600,
+      35,
+      642,
+      72
+     ],
+     "anchor": "right"
+    }
+   ],
+   "fx": {
+    "glow": [
+     255,
+     140,
+     140
+    ]
+   }
+  },
+  "SglPic_Event_Title0003": {
+   "text": "Tavern Grand Opening",
+   "sub": "Wonder Workshop",
+   "fx": {
+    "glow": [
+     255,
+     190,
+     90
+    ],
+    "sparkles": [
+     [
+      0.3,
+      0.08,
+      8
+     ],
+     [
+      0.86,
+      0.12,
+      6
+     ]
+    ]
+   }
+  },
+  "SglPic_Event_Title0004": {
+   "text": "Firefly Forest"
+  },
+  "SglPic_Event_Title0005": {
+   "text": "Rice Dumpling Feast"
+  },
+  "SglPic_Event_Title0006": {
+   "text": "Stella's Starlight Adventure",
+   "fx": {
+    "glow": [
+     190,
+     140,
+     255
+    ],
+    "sparkles": [
+     [
+      0.37,
+      0.12,
+      10
+     ],
+     [
+      0.98,
+      0.22,
+      7
+     ],
+     [
+      0.02,
+      0.85,
+      5
+     ]
+    ]
+   }
+  },
+  "SglPic_Event_Title0007": {
+   "text": "Sunny Summer & Waves",
+   "sub": "Sunny Summer",
+   "decor": [
+    {
+     "box": [
+      105,
+      95,
+      200,
+      113
+     ],
+     "anchor": "left-sub"
+    },
+    {
+     "box": [
+      285,
+      95,
+      376,
+      113
+     ],
+     "anchor": "right-sub"
+    }
+   ]
+  },
+  "SglPic_Event_Title0008": {
+   "text": "Sunny Summer & Waves",
+   "sub": "Waves",
+   "decor": [
+    {
+     "box": [
+      105,
+      95,
+      200,
+      113
+     ],
+     "anchor": "left-sub"
+    },
+    {
+     "box": [
+      285,
+      95,
+      376,
+      113
+     ],
+     "anchor": "right-sub"
+    }
+   ]
+  },
+  "SglPic_Event_Title0009": {
+   "text": "Boxing Championship",
+   "plate": {
+    "box": [
+     95,
+     15,
+     392,
+     142
+    ],
+    "thr": 50
+   },
+   "style": {
+    "top": [
+     255,
+     252,
+     170
+    ],
+    "bot": [
+     250,
+     215,
+     40
+    ],
+    "edge": [
+     25,
+     45,
+     150
+    ]
+   }
+  },
+  "SglPic_Event_Title0010": {
+   "text": "Starry Night Rendezvous",
+   "fx": {
+    "glow": [
+     200,
+     220,
+     255
+    ]
+   }
+  },
+  "SglPic_Event_Title0011": {
+   "text": "Trial of the Wilds",
+   "style": {
+    "top": [
+     252,
+     218,
+     175
+    ],
+    "bot": [
+     225,
+     150,
+     95
+    ],
+    "edge": [
+     90,
+     55,
+     35
+    ]
+   },
+   "fx": {
+    "slab": {
+     "color": [
+      104,
+      100,
+      96
+     ],
+     "border": [
+      62,
+      58,
+      55
+     ]
+    }
+   }
+  },
+  "SglPic_Event_Title0012": {
+   "text": "Galaxy Concert",
+   "fx": {
+    "glow": [
+     150,
+     215,
+     255
+    ],
+    "orbit": [
+     175,
+     228,
+     255
+    ]
+   }
+  },
+  "SglPic_Event_Title0013": {
+   "text": "Glory of the Empire",
+   "style": {
+    "top": [
+     255,
+     236,
+     205
+    ],
+    "bot": [
+     215,
+     150,
+     100
+    ],
+    "edge": [
+     95,
+     50,
+     25
+    ]
+   },
+   "fx": {
+    "wrap": true,
+    "gear": {
+     "color": [
+      160,
+      92,
+      48
+     ],
+     "dark": [
+      96,
+      52,
+      26
+     ],
+     "size": 0.8
+    }
+   }
+  },
+  "SglPic_Event_Title0014": {
+   "text": "Mooncakes with Love",
+   "decor": [
+    {
+     "box": [
+      300,
+      52,
+      432,
+      71
+     ],
+     "anchor": "fixed",
+     "front": true
+    }
+   ],
+   "fx": {
+    "glow": [
+     255,
+     240,
+     190
+    ],
+    "clouds": [
+     95,
+     90,
+     100
+    ]
+   }
+  },
+  "SglPic_Event_Title0015": {
+   "text": "Cosmic Renewal",
+   "decor": [
+    {
+     "box": [
+      25,
+      5,
+      60,
+      62
+     ],
+     "anchor": "left"
+    },
+    {
+     "box": [
+      378,
+      5,
+      416,
+      62
+     ],
+     "anchor": "right"
+    }
+   ],
+   "fx": {
+    "reflection": true
+   },
+   "textbox": [
+    60,
+    0,
+    380,
+    64
+   ]
+  },
+  "SglPic_Event_Title0016": {
+   "text": "Fireside Reunion",
+   "fx": {
+    "glow": [
+     255,
+     150,
+     60
+    ]
+   }
+  },
+  "SglPic_Event_Title0017": {
+   "text": "Food Fair",
+   "style": {
+    "top": [
+     248,
+     170,
+     40
+    ],
+    "bot": [
+     232,
+     110,
+     60
+    ],
+    "edge": [
+     255,
+     255,
+     255
+    ]
+   },
+   "fx": {
+    "sparkles": [
+     [
+      0.98,
+      0.05,
+      8
+     ]
+    ]
+   }
+  },
+  "SglPic_Event_Title0018": {
+   "text": "Carnival! Mischief Night",
+   "decor": [
+    {
+     "box": [
+      55,
+      0,
+      150,
+      46
+     ],
+     "anchor": "fixed",
+     "maxlum": 150
+    }
+   ],
+   "style": {
+    "top": [
+     255,
+     240,
+     140
+    ],
+    "bot": [
+     245,
+     180,
+     50
+    ],
+    "edge": [
+     70,
+     30,
+     100
+    ]
+   },
+   "fx": {
+    "tone2": {
+     "from": 1,
+     "top": [
+      140,
+      240,
+      240
+     ],
+     "bot": [
+      40,
+      170,
+      195
+     ]
+    },
+    "backing": {
+     "color": [
+      112,
+      58,
+      160
+     ],
+     "width": 3
+    }
+   },
+   "textbox": [
+    2,
+    20,
+    304,
+    116
+   ]
+  },
+  "SglPic_Event_Title0019": {
+   "text": "Dress Up! Party Night",
+   "decor": [
+    {
+     "box": [
+      135,
+      0,
+      205,
+      46
+     ],
+     "anchor": "fixed",
+     "maxlum": 150
+    }
+   ],
+   "style": {
+    "top": [
+     255,
+     240,
+     140
+    ],
+    "bot": [
+     245,
+     180,
+     50
+    ],
+    "edge": [
+     70,
+     30,
+     100
+    ]
+   },
+   "fx": {
+    "tone2": {
+     "from": 2,
+     "top": [
+      140,
+      240,
+      240
+     ],
+     "bot": [
+      40,
+      170,
+      195
+     ]
+    },
+    "backing": {
+     "color": [
+      112,
+      58,
+      160
+     ],
+     "width": 3
+    }
+   },
+   "textbox": [
+    2,
+    20,
+    314,
+    114
+   ]
+  },
+  "SglPic_Event_Title10000001": {
+   "text": "Rumbling Sky",
+   "sub": "Trial Stage"
+  },
+  "SglPic_Event_Title10000002": {
+   "text": "Galactic Dream Weaver",
+   "sub": "Trial Stage"
+  },
+  "SglPic_Event_Title10000003": {
+   "text": "Whimsical Inventions",
+   "sub": "Trial Stage"
+  },
+  "SglPic_Event_Title10000004": {
+   "text": "Wildland Starrider",
+   "sub": "Trial Stage"
+  },
+  "SglPic_Event_Title10000005": {
+   "text": "Dance of Wind and Blade",
+   "sub": "Trial Stage"
+  },
+  "SglPic_Event_Title10000006": {
+   "text": "Molten Red Iron",
+   "sub": "Trial Stage"
+  },
+  "SglPic_Event_Title10000007": {
+   "text": "Divine Inscription",
+   "sub": "Trial Stage"
+  },
+  "SglPic_Event_Title10000008": {
+   "text": "Crystal Crown Shackles",
+   "sub": "Trial Stage"
+  },
+  "SglPic_Event_Title10000009": {
+   "text": "Eternal Peace",
+   "sub": "Trial Stage"
+  },
+  "SglPic_Event_Title10000010": {
+   "text": "Lantern Night Patrol",
+   "sub": "Trial Stage"
+  },
+  "SglPic_Event_Title10000011": {
+   "text": "Twilight Parting",
+   "sub": "Trial Stage"
+  },
+  "SglPic_Event_Title10000012": {
+   "text": "Phantom Flower Omen",
+   "sub": "Trial Stage"
+  },
+  "SglPic_Event_Title10000013": {
+   "text": "Silver Bullet's Lament",
+   "sub": "Trial Stage"
+  },
+  "SglPic_Event_Title10000014": {
+   "text": "Bloodthirsty Beauty",
+   "sub": "Trial Stage"
+  },
+  "SglPic_Event_Title10000015": {
+   "text": "Life in the Blood Pool",
+   "sub": "Trial Stage"
+  },
+  "SglPic_Event_Title10000016": {
+   "text": "Crimson Feather Grudge",
+   "sub": "Trial Stage"
+  },
+  "SglPic_Event_Title10000017": {
+   "text": "Full Moon Revelry",
+   "sub": "Trial Stage"
+  },
+  "SglPic_DrawCard_01_Title": {
+   "text": "Star Summon",
+   "sub": "Every 10 summons|Silver Hero",
+   "ribbon": true,
+   "fx": {
+    "glow": [
+     110,
+     170,
+     255
+    ]
+   }
+  },
+  "SglPic_DrawCard_02_Title": {
+   "text": "Cosmic Summon",
+   "sub": "Every 10 summons|Silver Hero",
+   "ribbon": true,
+   "fx": {
+    "glow": [
+     255,
+     195,
+     80
+    ]
+   }
+  },
+  "SglPic_DrawCard_03_Title": {
+   "text": "Divine Armory",
+   "sub": "Every 10 summons|Silver Gear",
+   "ribbon": true,
+   "fx": {
+    "glow": [
+     255,
+     195,
+     80
+    ]
+   }
+  },
+  "SglPic_DrawCard_EP1_Title": {
+   "text": "Rumbling Sky",
+   "sub": "Every 10 summons|Silver Hero",
+   "ribbon": true
+  },
+  "SglPic_DrawCard_EP2_Title": {
+   "text": "Whimsical Inventions",
+   "sub": "Every 10 summons|Silver Hero",
+   "ribbon": true
+  },
+  "SglPic_DrawCard_EP3_Title": {
+   "text": "Dance of Wind and Blade",
+   "sub": "Every 10 summons|Silver Hero",
+   "ribbon": true
+  },
+  "SglPic_DrawCard_EP4_Title": {
+   "text": "Divine Inscription",
+   "sub": "Every 10 summons|Silver Hero",
+   "ribbon": true
+  },
+  "SglPic_DrawCard_EP5_Title": {
+   "text": "Eternal Peace",
+   "sub": "Every 10 summons|Silver Hero",
+   "ribbon": true
+  },
+  "SglPic_DrawCard_EP6_1_Title": {
+   "text": "Twilight Parting",
+   "sub": "Every 10 summons|Silver Hero",
+   "ribbon": true
+  },
+  "SglPic_DrawCard_EP6_2_Title": {
+   "text": "Phantom Flower Omen",
+   "sub": "Every 10 summons|Silver Hero",
+   "ribbon": true
+  },
+  "SglPic_DrawCard_EP6_3_Title": {
+   "text": "Silver Bullet's Lament",
+   "sub": "Every 10 summons|Silver Hero",
+   "ribbon": true
+  },
+  "SglPic_DrawCard_EP6_4_Title": {
+   "text": "Bloodthirsty Beauty",
+   "sub": "Every 10 summons|Silver Hero",
+   "ribbon": true
+  },
+  "SglPic_DrawCard_EP6_5_Title": {
+   "text": "Life in the Blood Pool",
+   "sub": "Every 10 summons|Silver Hero",
+   "ribbon": true
+  },
+  "SglPic_DrawCard_EP6_6_Title": {
+   "text": "Crimson Feather Grudge",
+   "sub": "Every 10 summons|Silver Hero",
+   "ribbon": true
+  },
+  "SglPic_DrawCard_EP6_7_Title": {
+   "text": "Full Moon Revelry",
+   "sub": "Every 10 summons|Silver Hero",
+   "ribbon": true
+  },
+  "SglPic_DrawCard_Tip_01": {
+   "text": "- Includes all Star cards above -"
+  },
+  "SglPic_DrawCard_Tip_02": {
+   "text": "- Includes all Cosmic cards above -"
+  }
+ },
+ "banners": {
+  "SglPic_Event_MainAD0004": "SglPic_Event_Title0004",
+  "SglPic_Event_MainAD0005": "SglPic_Event_Title0005",
+  "SglPic_Event_MainAD0006": "SglPic_Event_Title0006",
+  "SglPic_Event_MainAD0007": "SglPic_Event_Title0007",
+  "SglPic_Event_MainAD0008": "SglPic_Event_Title0008",
+  "SglPic_Event_MainAD0009": "SglPic_Event_Title0009",
+  "SglPic_Event_MainAD0010": "SglPic_Event_Title0010",
+  "SglPic_Event_MainAD0011": "SglPic_Event_Title0011",
+  "SglPic_Event_MainAD0012": "SglPic_Event_Title0012",
+  "SglPic_Event_MainAD0013": "SglPic_Event_Title0013",
+  "SglPic_Event_MainAD0014": "SglPic_Event_Title0014",
+  "SglPic_Event_MainAD0015": "SglPic_Event_Title0015",
+  "SglPic_Event_MainAD0016": "SglPic_Event_Title0016",
+  "SglPic_Event_MainAD0017": "SglPic_Event_Title0017",
+  "SglPic_Event_MainAD0018": "SglPic_Event_Title0018",
+  "SglPic_Event_MainAD0019": "SglPic_Event_Title0019",
+  "SglPic_Event_MainAD10000001": "SglPic_Event_Title10000001",
+  "SglPic_Event_MainAD10000002": "SglPic_Event_Title10000002",
+  "SglPic_Event_MainAD10000003": "SglPic_Event_Title10000003",
+  "SglPic_Event_MainAD10000004": "SglPic_Event_Title10000004",
+  "SglPic_Event_MainAD10000005": "SglPic_Event_Title10000005",
+  "SglPic_Event_MainAD10000006": "SglPic_Event_Title10000006",
+  "SglPic_Event_MainAD10000007": "SglPic_Event_Title10000007",
+  "SglPic_Event_MainAD10000008": "SglPic_Event_Title10000008",
+  "SglPic_Event_MainAD10000009": "SglPic_Event_Title10000009",
+  "SglPic_Event_MainAD10000010": "SglPic_Event_Title10000010",
+  "SglPic_Event_MainAD10000011": "SglPic_Event_Title10000011",
+  "SglPic_Event_MainAD10000012": "SglPic_Event_Title10000012",
+  "SglPic_Event_MainAD10000013": "SglPic_Event_Title10000013",
+  "SglPic_Event_MainAD10000014": "SglPic_Event_Title10000014",
+  "SglPic_Event_MainAD10000015": "SglPic_Event_Title10000015",
+  "SglPic_Event_MainAD10000016": "SglPic_Event_Title10000016",
+  "SglPic_Event_MainAD10000017": "SglPic_Event_Title10000017",
+  "SglPic_OfficialCircle_Image12": "SglPic_Event_Title0004",
+  "SglPic_OfficialCircle_Image15": "SglPic_Event_Title0007",
+  "SglPic_OfficialCircle_Image17": "SglPic_Event_Title10000003",
+  "SglPic_OfficialCircle_Image18": "SglPic_Event_Title10000005",
+  "SglPic_OfficialCircle_Image25": "SglPic_Event_Title10000007",
+  "SglPic_OfficialCircle_Image26": "SglPic_Event_Title10000009",
+  "SglPic_OfficialCircle_Image27": "SglPic_Event_Title0008",
+  "SglPic_OfficialCircle_Image40": "SglPic_Event_Title0010",
+  "SglPic_OfficialCircle_Image41": "SglPic_Event_Title0011",
+  "SglPic_OfficialCircle_Image42": "SglPic_Event_Title10000011",
+  "SglPic_OfficialCircle_Image43": "SglPic_Event_Title10000012",
+  "SglPic_OfficialCircle_Image44": "SglPic_Event_Title10000013",
+  "SglPic_OfficialCircle_Image45": "SglPic_Event_Title10000014",
+  "SglPic_OfficialCircle_Image46": "SglPic_Event_Title10000015",
+  "SglPic_OfficialCircle_Image47": "SglPic_Event_Title10000016",
+  "SglPic_OfficialCircle_Image48": "SglPic_Event_Title10000017",
+  "SglPic_OfficialCircle_Image55": "SglPic_Event_Title0012",
+  "SglPic_OfficialCircle_Image56": "SglPic_Event_Title0013",
+  "SglPic_OfficialCircle_Image57": "SglPic_Event_Title0014"
+ },
+ "manual": {
+  "_comment": "Not translated yet. Not shown by the game at the moment: SglPic_OfficialCircle_* without an entry above (the official news feed is empty), SglPic_Event_MainAD0003 (event 3 is not run), SglPic_DrawCard_EP6_*E_UpCard (no pool uses them). Shown in game: none left."
+ },
+ "boxes": {
+  "_comment": "box [x0, y0, x1, y1] in image pixels; lines drawn top to bottom, rows = their height weights.",
+  "SglPic_Event_MainAD0001": {
+   "box": [
+    146,
+    10,
+    300,
+    82
+   ],
+   "lines": [
+    "Leah's",
+    "Daily Greeting"
+   ],
+   "rows": [
+    2,
+    3
+   ],
+   "threshold": 70,
+   "grow": 3,
+   "style_from": "SglPic_Event_Title0001"
+  },
+  "SglPic_Event_MainAD0002": {
+   "box": [
+    160,
+    8,
+    316,
+    40
+   ],
+   "lines": [
+    "Glowspar Extraction"
+   ],
+   "threshold": 150,
+   "grow": 2
+  },
+  "SglPic_BattlePass_S10_Ad": {
+   "regions": [
+    {
+     "box": [
+      52,
+      104,
+      152,
+      126
+     ],
+     "lines": [
+      "Nurse Limited Skin"
+     ],
+     "darker": true,
+     "threshold": 160,
+     "grow": 2,
+     "style": {
+      "top": [
+       95,
+       50,
+       20
+      ],
+      "bot": [
+       80,
+       40,
+       15
+      ],
+      "edge": [
+       250,
+       215,
+       140
+      ]
+     },
+     "fx": {
+      "align": "left"
+     }
+    },
+    {
+     "box": [
+      70,
+      124,
+      190,
+      152
+     ],
+     "lines": [
+      "Royal Maid"
+     ],
+     "threshold": 100,
+     "grow": 2,
+     "fx": {
+      "align": "left"
+     }
+    },
+    {
+     "box": [
+      72,
+      153,
+      370,
+      192
+     ],
+     "lines": [
+      "I just brewed some black tea. Care for a cup?"
+     ],
+     "threshold": 90,
+     "grow": 2,
+     "style": {
+      "top": [
+       255,
+       255,
+       255
+      ],
+      "bot": [
+       232,
+       232,
+       240
+      ],
+      "edge": [
+       30,
+       25,
+       35
+      ]
+     },
+     "fx": {
+      "align": "left"
+     }
+    },
+    {
+     "box": [
+      455,
+      38,
+      775,
+      163
+     ],
+     "lines": [
+      "Four O'Clock",
+      "Tea Party"
+     ],
+     "threshold": 120,
+     "grow": 2,
+     "style": {
+      "top": [
+       252,
+       246,
+       205
+      ],
+      "bot": [
+       226,
+       196,
+       96
+      ],
+      "edge": [
+       42,
+       40,
+       34
+      ]
+     }
+    },
+    {
+     "box": [
+      538,
+      166,
+      705,
+      193
+     ],
+     "lines": [
+      "Green Month Limited Set"
+     ],
+     "threshold": 110,
+     "grow": 2
+    }
+   ]
+  },
+  "SglPic_BattlePass_S11_Ad": {
+   "regions": [
+    {
+     "box": [
+      52,
+      104,
+      152,
+      124
+     ],
+     "lines": [
+      "Whitemage Limited Skin"
+     ],
+     "darker": true,
+     "threshold": 160,
+     "grow": 2,
+     "style": {
+      "top": [
+       95,
+       50,
+       20
+      ],
+      "bot": [
+       80,
+       40,
+       15
+      ],
+      "edge": [
+       250,
+       215,
+       140
+      ]
+     },
+     "fx": {
+      "align": "left"
+     }
+    },
+    {
+     "box": [
+      70,
+      124,
+      190,
+      152
+     ],
+     "lines": [
+      "Arcanemoon Queen"
+     ],
+     "brighter": true,
+     "threshold": 120,
+     "grow": 2,
+     "fx": {
+      "align": "left"
+     }
+    },
+    {
+     "box": [
+      62,
+      153,
+      380,
+      194
+     ],
+     "lines": [
+      "Not the chains of fate, but my own choice."
+     ],
+     "threshold": 90,
+     "grow": 2,
+     "style": {
+      "top": [
+       255,
+       255,
+       255
+      ],
+      "bot": [
+       232,
+       232,
+       240
+      ],
+      "edge": [
+       30,
+       25,
+       35
+      ]
+     },
+     "fx": {
+      "align": "left"
+     }
+    },
+    {
+     "box": [
+      466,
+      12,
+      808,
+      172
+     ],
+     "lines": [
+      "Ode to",
+      "the Moon"
+     ],
+     "brighter": true,
+     "threshold": 140,
+     "grow": 4,
+     "style": {
+      "top": [
+       255,
+       250,
+       235
+      ],
+      "bot": [
+       220,
+       205,
+       170
+      ],
+      "edge": [
+       45,
+       40,
+       60
+      ]
+     },
+     "fx": {
+      "glow": [
+       200,
+       190,
+       255
+      ]
+     }
+    },
+    {
+     "box": [
+      552,
+      172,
+      700,
+      196
+     ],
+     "lines": [
+      "Prosper Month Limited Set"
+     ],
+     "brighter": true,
+     "threshold": 160,
+     "grow": 2
+    }
+   ]
+  },
+  "SglPic_BattlePass_S12_Ad": {
+   "regions": [
+    {
+     "box": [
+      62,
+      100,
+      240,
+      124
+     ],
+     "lines": [
+      "Tavern Keeper Limited Skin"
+     ],
+     "darker": true,
+     "threshold": 110,
+     "grow": 2,
+     "fx": {
+      "align": "left"
+     }
+    },
+    {
+     "box": [
+      84,
+      122,
+      245,
+      162
+     ],
+     "lines": [
+      "Summer Holiday"
+     ],
+     "darker": true,
+     "threshold": 200,
+     "grow": 3,
+     "style": {
+      "top": [
+       60,
+       40,
+       35
+      ],
+      "bot": [
+       25,
+       15,
+       15
+      ],
+      "edge": [
+       255,
+       240,
+       200
+      ]
+     },
+     "fx": {
+      "align": "left"
+     }
+    },
+    {
+     "box": [
+      84,
+      163,
+      348,
+      196
+     ],
+     "lines": [
+      "Shh, don't tell anyone. Let's go on vacation~"
+     ],
+     "darker": true,
+     "threshold": 150,
+     "grow": 3,
+     "style": {
+      "top": [
+       40,
+       30,
+       30
+      ],
+      "bot": [
+       30,
+       20,
+       20
+      ],
+      "edge": [
+       255,
+       255,
+       255
+      ]
+     },
+     "fx": {
+      "align": "left"
+     }
+    },
+    {
+     "box": [
+      418,
+      20,
+      842,
+      160
+     ],
+     "lines": [
+      "Endless Summer"
+     ],
+     "all": true,
+     "style": {
+      "top": [
+       150,
+       245,
+       225
+      ],
+      "bot": [
+       40,
+       175,
+       160
+      ],
+      "edge": [
+       18,
+       70,
+       70
+      ]
+     },
+     "fx": {
+      "backing": {
+       "color": [
+        245,
+        250,
+        250
+       ],
+       "width": 2.5
+      }
+     }
+    },
+    {
+     "box": [
+      540,
+      158,
+      726,
+      194
+     ],
+     "lines": [
+      "Flame Month Limited Set"
+     ],
+     "darker": true,
+     "threshold": 180,
+     "grow": 2,
+     "all": true
+    }
+   ]
+  },
+  "SglPic_BattlePass_S13_Ad": {
+   "regions": [
+    {
+     "box": [
+      50,
+      105,
+      198,
+      127
+     ],
+     "lines": [
+      "Thunder Fist Limited Skin"
+     ],
+     "darker": true,
+     "threshold": 180,
+     "grow": 2,
+     "fx": {
+      "align": "left"
+     }
+    },
+    {
+     "box": [
+      46,
+      128,
+      154,
+      161
+     ],
+     "lines": [
+      "Street Boxing"
+     ],
+     "brighter": true,
+     "threshold": 120,
+     "grow": 3,
+     "style": {
+      "top": [
+       255,
+       255,
+       255
+      ],
+      "bot": [
+       232,
+       232,
+       240
+      ],
+      "edge": [
+       30,
+       25,
+       35
+      ]
+     },
+     "fx": {
+      "align": "left"
+     }
+    },
+    {
+     "box": [
+      46,
+      163,
+      296,
+      196
+     ],
+     "lines": [
+      "Breaking the rules now and then can't hurt, right?"
+     ],
+     "brighter": true,
+     "threshold": 110,
+     "grow": 3,
+     "style": {
+      "top": [
+       255,
+       255,
+       255
+      ],
+      "bot": [
+       232,
+       232,
+       240
+      ],
+      "edge": [
+       30,
+       25,
+       35
+      ]
+     },
+     "fx": {
+      "align": "left"
+     }
+    },
+    {
+     "box": [
+      312,
+      4,
+      895,
+      152
+     ],
+     "lines": [
+      "Extreme Craze"
+     ],
+     "threshold": 120,
+     "grow": 4,
+     "style": {
+      "top": [
+       245,
+       250,
+       110
+      ],
+      "bot": [
+       150,
+       215,
+       60
+      ],
+      "edge": [
+       25,
+       45,
+       140
+      ]
+     },
+     "fx": {
+      "backing": {
+       "color": [
+        35,
+        70,
+        170
+       ],
+       "width": 3
+      }
+     }
+    },
+    {
+     "box": [
+      522,
+      150,
+      722,
+      186
+     ],
+     "lines": [
+      "Staunch Month Limited Set"
+     ],
+     "threshold": 120,
+     "grow": 2
+    }
+   ]
+  },
+  "SglPic_BattlePass_S14_Ad": {
+   "regions": [
+    {
+     "box": [
+      110,
+      92,
+      226,
+      122
+     ],
+     "lines": [
+      "Galaxy Singer"
+     ],
+     "brighter": true,
+     "threshold": 110,
+     "grow": 3,
+     "style": {
+      "top": [
+       255,
+       255,
+       255
+      ],
+      "bot": [
+       232,
+       232,
+       240
+      ],
+      "edge": [
+       30,
+       25,
+       35
+      ]
+     },
+     "fx": {
+      "align": "left"
+     }
+    },
+    {
+     "box": [
+      110,
+      124,
+      256,
+      154
+     ],
+     "lines": [
+      "Inventor Limited Skin"
+     ],
+     "brighter": true,
+     "threshold": 110,
+     "grow": 3,
+     "style": {
+      "top": [
+       255,
+       255,
+       255
+      ],
+      "bot": [
+       232,
+       232,
+       240
+      ],
+      "edge": [
+       30,
+       25,
+       35
+      ]
+     },
+     "fx": {
+      "align": "left"
+     }
+    },
+    {
+     "box": [
+      44,
+      160,
+      352,
+      194
+     ],
+     "lines": [
+      "Ready? This song ♪ is just for you!"
+     ],
+     "brighter": true,
+     "threshold": 110,
+     "grow": 3,
+     "style": {
+      "top": [
+       255,
+       255,
+       255
+      ],
+      "bot": [
+       232,
+       232,
+       240
+      ],
+      "edge": [
+       30,
+       25,
+       35
+      ]
+     },
+     "fx": {
+      "align": "left"
+     }
+    },
+    {
+     "box": [
+      448,
+      58,
+      850,
+      162
+     ],
+     "lines": [
+      "Astral Melody"
+     ],
+     "all": true,
+     "style": {
+      "top": [
+       255,
+       255,
+       255
+      ],
+      "bot": [
+       195,
+       225,
+       255
+      ],
+      "edge": [
+       30,
+       55,
+       110
+      ]
+     },
+     "fx": {
+      "glow": [
+       130,
+       190,
+       255
+      ]
+     }
+    },
+    {
+     "box": [
+      456,
+      163,
+      622,
+      194
+     ],
+     "lines": [
+      "Abundance Month Limited Set"
+     ],
+     "brighter": true,
+     "threshold": 180,
+     "grow": 2
+    }
+   ]
+  },
+  "SglPic_BattlePass_S15_Ad": {
+   "regions": [
+    {
+     "box": [
+      56,
+      88,
+      258,
+      124
+     ],
+     "lines": [
+      "Violet Waltz"
+     ],
+     "darker": true,
+     "threshold": 130,
+     "grow": 2,
+     "style": {
+      "top": [
+       150,
+       110,
+       200
+      ],
+      "bot": [
+       95,
+       65,
+       150
+      ],
+      "edge": [
+       250,
+       245,
+       255
+      ]
+     },
+     "fx": {
+      "align": "left"
+     }
+    },
+    {
+     "box": [
+      58,
+      126,
+      236,
+      160
+     ],
+     "lines": [
+      "Sword Dancer Limited Skin"
+     ],
+     "darker": true,
+     "threshold": 80,
+     "grow": 3,
+     "style": {
+      "top": [
+       150,
+       120,
+       190
+      ],
+      "bot": [
+       120,
+       95,
+       165
+      ],
+      "edge": [
+       250,
+       245,
+       255
+      ]
+     },
+     "fx": {
+      "align": "left"
+     }
+    },
+    {
+     "box": [
+      52,
+      170,
+      392,
+      200
+     ],
+     "lines": [
+      "Dance with me, before the blossoms fade."
+     ],
+     "brighter": true,
+     "threshold": 110,
+     "grow": 2,
+     "style": {
+      "top": [
+       255,
+       255,
+       255
+      ],
+      "bot": [
+       232,
+       232,
+       240
+      ],
+      "edge": [
+       30,
+       25,
+       35
+      ]
+     },
+     "fx": {
+      "align": "left"
+     }
+    },
+    {
+     "box": [
+      524,
+      4,
+      872,
+      152
+     ],
+     "lines": [
+      "Flower Dance"
+     ],
+     "darker": true,
+     "threshold": 100,
+     "grow": 4,
+     "style": {
+      "top": [
+       200,
+       170,
+       235
+      ],
+      "bot": [
+       120,
+       90,
+       175
+      ],
+      "edge": [
+       250,
+       245,
+       255
+      ]
+     }
+    },
+    {
+     "box": [
+      578,
+      160,
+      805,
+      192
+     ],
+     "lines": [
+      "Dust Month Limited Set"
+     ],
+     "brighter": true,
+     "threshold": 110,
+     "grow": 2
+    }
+   ]
+  },
+  "SglPic_DrawCard_EP1E_UpCard": {
+   "rotate": 7.6,
+   "regions": [
+    {
+     "box": [
+      150,
+      120,
+      335,
+      147
+     ],
+     "lines": [
+      "Thief Suitcase"
+     ],
+     "brighter": true,
+     "threshold": 150,
+     "grow": 2,
+     "style": {
+      "top": [
+       245,
+       245,
+       245
+      ],
+      "bot": [
+       215,
+       215,
+       215
+      ],
+      "edge": [
+       40,
+       40,
+       45
+      ]
+     },
+     "fx": {
+      "nowrap": true,
+      "align": "left"
+     }
+    },
+    {
+     "box": [
+      96,
+      315,
+      322,
+      422
+     ],
+     "lines": [
+      "Whenever your opponent",
+      "plays their first [Skill card]",
+      "each turn, put 1 copy",
+      "of it into your hand"
+     ],
+     "brighter": true,
+     "threshold": 170,
+     "grow": 2,
+     "style": {
+      "top": [
+       255,
+       255,
+       255
+      ],
+      "bot": [
+       240,
+       240,
+       240
+      ],
+      "edge": [
+       15,
+       15,
+       18
+      ]
+     },
+     "fx": {
+      "nowrap": true
+     }
+    }
+   ]
+  },
+  "SglPic_DrawCard_EP2E_UpCard": {
+   "rotate": 7.6,
+   "regions": [
+    {
+     "box": [
+      150,
+      120,
+      335,
+      147
+     ],
+     "lines": [
+      "AutoGramophone"
+     ],
+     "brighter": true,
+     "threshold": 150,
+     "grow": 2,
+     "style": {
+      "top": [
+       245,
+       245,
+       245
+      ],
+      "bot": [
+       215,
+       215,
+       215
+      ],
+      "edge": [
+       40,
+       40,
+       45
+      ]
+     },
+     "fx": {
+      "nowrap": true,
+      "align": "left"
+     }
+    },
+    {
+     "box": [
+      96,
+      315,
+      326,
+      418
+     ],
+     "lines": [
+      "After the wearer plays",
+      "their first [Skill card]",
+      "each turn, shuffle 1 copy",
+      "into your draw pile"
+     ],
+     "brighter": true,
+     "threshold": 170,
+     "grow": 2,
+     "style": {
+      "top": [
+       255,
+       255,
+       255
+      ],
+      "bot": [
+       240,
+       240,
+       240
+      ],
+      "edge": [
+       15,
+       15,
+       18
+      ]
+     },
+     "fx": {
+      "nowrap": true
+     }
+    }
+   ]
+  },
+  "SglPic_DrawCard_EP3E_UpCard": {
+   "rotate": 7.6,
+   "regions": [
+    {
+     "box": [
+      150,
+      120,
+      335,
+      147
+     ],
+     "lines": [
+      "Twisted Dice"
+     ],
+     "brighter": true,
+     "threshold": 150,
+     "grow": 2,
+     "style": {
+      "top": [
+       245,
+       245,
+       245
+      ],
+      "bot": [
+       215,
+       215,
+       215
+      ],
+      "edge": [
+       40,
+       40,
+       45
+      ]
+     },
+     "fx": {
+      "nowrap": true,
+      "align": "left"
+     }
+    },
+    {
+     "box": [
+      110,
+      318,
+      312,
+      412
+     ],
+     "lines": [
+      "Before using an EX skill,",
+      "both sides discard",
+      "their hands and draw",
+      "that many cards"
+     ],
+     "brighter": true,
+     "threshold": 170,
+     "grow": 2,
+     "style": {
+      "top": [
+       255,
+       255,
+       255
+      ],
+      "bot": [
+       240,
+       240,
+       240
+      ],
+      "edge": [
+       15,
+       15,
+       18
+      ]
+     },
+     "fx": {
+      "nowrap": true
+     }
+    }
+   ]
+  },
+  "SglPic_DrawCard_EP4E_UpCard": {
+   "rotate": 7.6,
+   "regions": [
+    {
+     "box": [
+      150,
+      120,
+      335,
+      147
+     ],
+     "lines": [
+      "Chilling Claw"
+     ],
+     "brighter": true,
+     "threshold": 150,
+     "grow": 2,
+     "style": {
+      "top": [
+       245,
+       245,
+       245
+      ],
+      "bot": [
+       215,
+       215,
+       215
+      ],
+      "edge": [
+       40,
+       40,
+       45
+      ]
+     },
+     "fx": {
+      "nowrap": true,
+      "align": "left"
+     }
+    },
+    {
+     "box": [
+      88,
+      325,
+      312,
+      398
+     ],
+     "lines": [
+      "EX skills deal 5",
+      "[Frost] damage",
+      "to all enemies"
+     ],
+     "brighter": true,
+     "threshold": 170,
+     "grow": 2,
+     "style": {
+      "top": [
+       255,
+       255,
+       255
+      ],
+      "bot": [
+       240,
+       240,
+       240
+      ],
+      "edge": [
+       15,
+       15,
+       18
+      ]
+     },
+     "fx": {
+      "nowrap": true
+     }
+    }
+   ]
+  },
+  "SglPic_DrawCard_EP5E_UpCard": {
+   "rotate": 7.6,
+   "regions": [
+    {
+     "box": [
+      150,
+      120,
+      335,
+      147
+     ],
+     "lines": [
+      "Curse Shield"
+     ],
+     "brighter": true,
+     "threshold": 150,
+     "grow": 2,
+     "style": {
+      "top": [
+       245,
+       245,
+       245
+      ],
+      "bot": [
+       215,
+       215,
+       215
+      ],
+      "edge": [
+       40,
+       40,
+       45
+      ]
+     },
+     "fx": {
+      "nowrap": true,
+      "align": "left"
+     }
+    },
+    {
+     "box": [
+      120,
+      310,
+      316,
+      412
+     ],
+     "lines": [
+      "At the start of your turn,",
+      "[Curse] this hero.",
+      "At the end of your turn,",
+      "[Bolster] this hero."
+     ],
+     "brighter": true,
+     "threshold": 170,
+     "grow": 2,
+     "style": {
+      "top": [
+       255,
+       255,
+       255
+      ],
+      "bot": [
+       240,
+       240,
+       240
+      ],
+      "edge": [
+       15,
+       15,
+       18
+      ]
+     },
+     "fx": {
+      "nowrap": true
+     }
+    }
+   ]
+  },
+  "SglPic_DrawCard_UP_Tip": {
+   "box": [
+    62,
+    7,
+    384,
+    39
+   ],
+   "lines": [
+    "Rate UP for the cards above!"
+   ],
+   "brighter": true,
+   "threshold": 120,
+   "grow": 2,
+   "style": {
+    "top": [
+     255,
+     252,
+     240
+    ],
+    "bot": [
+     255,
+     235,
+     200
+    ],
+    "edge": [
+     120,
+     55,
+     20
+    ]
+   },
+   "fx": {
+    "nowrap": true
+   },
+   "all": true,
+   "out": "SglPic_DrawCard_Tip"
+  }
+ },
+ "bundle_sources": {
+  "_comment": "English image -> Chinese bundle it is cloned from, when Cfg_Language pairs them under different names (drawShop_upTips: zh UP_Tip, en Tip_en).",
+  "SglPic_DrawCard_Tip_en": "SglPic_DrawCard_UP_Tip"
+ },
+ "carriers": {
+  "_comment": "English image -> unused bundle (in the 2.1 manifest) that carries it, for images whose _en bundle the manifest lacks. The carrier's own picture is not used by any pool. Season Pass banners 16-21 (tools/season_banners.py) ride in the Chinese banners of 10-15 (S10_Ad-S15_Ad; the zh/zht/ja columns of activeSeason_bgImg_10-15 show the English ones instead; the zht/ja bundles were never recovered).",
+  "SglPic_DrawCard_EP1E_UpCard": "SglPic_DrawCard_EP6_1E_UpCard",
+  "SglPic_DrawCard_EP2E_UpCard": "SglPic_DrawCard_EP6_2E_UpCard",
+  "SglPic_DrawCard_EP3E_UpCard": "SglPic_DrawCard_EP6_3E_UpCard",
+  "SglPic_DrawCard_EP4E_UpCard": "SglPic_DrawCard_EP6_4E_UpCard",
+  "SglPic_DrawCard_EP5E_UpCard": "SglPic_DrawCard_EP6_5E_UpCard",
+  "SglPic_BattlePass_S16_Ad": "SglPic_BattlePass_S10_Ad",
+  "SglPic_BattlePass_S17_Ad": "SglPic_BattlePass_S11_Ad",
+  "SglPic_BattlePass_S18_Ad": "SglPic_BattlePass_S12_Ad",
+  "SglPic_BattlePass_S19_Ad": "SglPic_BattlePass_S13_Ad",
+  "SglPic_BattlePass_S20_Ad": "SglPic_BattlePass_S14_Ad",
+  "SglPic_BattlePass_S21_Ad": "SglPic_BattlePass_S15_Ad"
+ }
+}

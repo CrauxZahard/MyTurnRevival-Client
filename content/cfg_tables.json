@@ -1,0 +1,5 @@
+{
+  "_comment": "Whole-table rules applied by cdn/build.py to every Cfg_*_Json in cfg.bundle. 'empty': tables shipped as {} (server-side data that leaked into the client: per-account compensation lists for ~26k accounts of the original servers, ~14 MB raw). 'minify': re-serialize all tables without whitespace (the client parses ~33 MB of JSON at startup under ARM translation).",
+  "empty": ["Cfg_DrawHeroReturn_Json", "Cfg_BuyGoldReturn_Json"],
+  "minify": true
+}

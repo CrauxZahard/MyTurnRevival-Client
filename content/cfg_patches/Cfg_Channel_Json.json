@@ -1,0 +1,10 @@
+{
+ "_comment": "Channel 2000 (our client's channel) linked the Circle's \"TapTap\" button to the TapTap store page; UICircleLayer.CheckShowOpenWebViewButton hides the button when the URL is empty (user decision 2026-11-27: no TapTap).",
+ "4": {
+  "id": 4,
+  "channel": "2000",
+  "currency": "",
+  "icon_name_language": "social_Channel_Tap",
+  "currencyNum": ""
+ }
+}

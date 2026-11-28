@@ -1,0 +1,28 @@
+{
+ "_comment": "Award 9900001 = 1 Glowspar Extraction (item 129901) + 50 Crystals: the Limited reward of Season Pass level 20.",
+ "9900001": {
+  "id": 9900001,
+  "rare": 0,
+  "offsetItemId": 0,
+  "offsetItemNum": 0,
+  "itemId1": 129901,
+  "itemNum1": 1,
+  "itemId2": 120601,
+  "itemNum2": 50,
+  "itemId3": 0,
+  "itemNum3": 0,
+  "itemId4": 0,
+  "itemNum4": 0,
+  "itemId5": 0,
+  "itemNum5": 0,
+  "itemId6": 0,
+  "itemNum6": 0,
+  "dropId1": 0,
+  "dropRate1": 0,
+  "dropId2": 0,
+  "dropRate2": 0,
+  "dropId3": 0,
+  "dropRate3": 0,
+  "awardDesc_language": ""
+ }
+}

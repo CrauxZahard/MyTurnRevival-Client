@@ -1,0 +1,25 @@
+{
+ "_comment": "Item 129901 = Glowspar Extraction as a reward (Season Pass level 20). server/src/awards.ts turns it into Glowspar days instead of a bag item.",
+ "129901": {
+  "itemId": 129901,
+  "itemName_language": "itemName_glowspar",
+  "itemName_gm": "Glowspar Extraction",
+  "itemDesc_language": "itemDesc_glowspar",
+  "itemUnlock_language": "",
+  "itemType_gm": 1,
+  "icon": "Assets/HotRes/UI/UI_Lobby/UI_Lobby_Activity/UI_Lobby_Activity_DistillerDiamondBlue.png",
+  "icon2": "Assets/HotRes/UI/UI_Lobby/UI_Lobby_Activity/UI_Lobby_Activity_DistillerDiamondBlue.png",
+  "avatarIcon": "",
+  "itemType": 7,
+  "para1": 0,
+  "para2": 0,
+  "para3": 0,
+  "overflowLimit": 0,
+  "overflowChangeItem": 0,
+  "overflowChangeItemNum": 0.0,
+  "dropWeightPara": 0,
+  "dropWeightPara2": 0,
+  "peakRandom": 0,
+  "beginDate": 0
+ }
+}

@@ -1,0 +1,17 @@
+{
+ "_comment": "Revival Official Circle posts (new rows; the original lore posts stay). The client takes speaker, portrait, text and image from here; startTime is when the post appears.",
+ "382": {
+  "id": 382,
+  "groupID": 86,
+  "sort": 1086001,
+  "display": 1,
+  "startTime": 1795816700,
+  "speaker_language": "UI_OfficialCircle_Revival1",
+  "portrait": "126059",
+  "portraitFrame": "",
+  "interviewee_language": "",
+  "content_language": "UI_OfficialCircle_ContentRevival1",
+  "roleDescription_language": "UI_OfficialCircle_Description2",
+  "image_language": ""
+ }
+}
