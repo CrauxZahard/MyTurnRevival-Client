@@ -13,7 +13,7 @@ namespace Revival.Game
 {
     public static class Entry
     {
-        public const string GameCodeVersion = "p1-7";   // changes with this DLL; logged at start
+        public const string GameCodeVersion = "p1-8";   // changes with this DLL; logged at start
 
         public const string SceneBundle = "scenes.bundle";
         public const string FirstScene = "Scene_Main";

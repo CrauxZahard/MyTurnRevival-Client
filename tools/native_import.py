@@ -39,7 +39,7 @@ BUNDLES = [
     'assets/hotres/ui/ui_lobby.bundle',
 ]
 # ... and every bundle under these prefixes (one picture per bundle: the game derives the bundle name from the asset path)
-BUNDLE_PREFIXES = ['assets/hotres/sglpic/']
+BUNDLE_PREFIXES = ['assets/hotres/sglpic/', 'assets/hotres/ui/']
 # Scenes (in data.unity3d in the original; here in a scene bundle of our own because they use hot-update scripts)
 SCENES = ['Assets/Scenes/Scene_Main/Scene_Main.unity', 'Assets/Scenes/Scene_Login/Scene_Login.unity',
           'Assets/Scenes/Scene_Home/Scene_Home.unity']

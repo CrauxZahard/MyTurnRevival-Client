@@ -104,6 +104,18 @@ public static class NativeBuild
         ToLuaMenu.GenLuaDelegates();      // -> GameDelegateFactory.cs (registers into the shell's DelegateFactory.dict)
         ToLuaMenu.GenerateClassWraps();
         ToLuaMenu.GenLuaBinder();
+        // GetComponent("Name") from Lua must also find the game's hot-update classes: route the string overloads through
+        // Revival.Game.LuaCompat (Unity resolves names only in the player's own assemblies)
+        foreach (var wrap in new[] { "UnityEngine_ComponentWrap.cs", "UnityEngine_GameObjectWrap.cs" })
+        {
+            string file = CustomSettings.saveDir + wrap;
+            if (!File.Exists(file)) continue;
+            string text = File.ReadAllText(file);
+            string patched = Regex.Replace(text,
+                @"(string arg0 = ToLua\.\w+\(L, 2\);\s*\r?\n\s*UnityEngine\.Component o = )obj\.GetComponent\(arg0\);",
+                "$1Revival.Game.LuaCompat.GetComponent(obj, arg0);");
+            if (patched != text) File.WriteAllText(file, patched);
+        }
         AssetDatabase.Refresh();
         Debug.Log("[NativeBuild] Lua wraps generated -> " + CustomSettings.saveDir);
     }

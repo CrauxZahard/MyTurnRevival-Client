@@ -49,8 +49,11 @@ build takes the AOT metadata HybridCLR produced for that shell.
 
 ## Status
 P0 done (2026-11-30): shell + hot update on Windows and Android.
-P1 (2026-11-30/12-01), Windows: the original boot runs from ported C# (`Assets/Game/Ported`, ~300 classes): Scene_Main -> bundles,
-configs (with `content/` patches and English) -> server list -> login screen -> guest login -> TCP -> 1002 -> the player record
-fills all models -> Scene_Home. The game's Lua runs (tolua wraps for the original 351 types, lua-protobuf 0.3.2, the revival's
-Lua modules start). Open: the lobby itself (`HomeScene`, `UILobbyMainUILayer` and the lobby layers are still stubs), UI texts baked
-into the CN prefabs (`content/ui_text.json`), Android build of this stage.
+P1 (2026-12-01), Windows: login to the lobby from ported C# (`Assets/Game/Ported`, ~380 classes). Scene_Main -> bundles, configs
+(`content/` patches + English) -> server list -> login screen -> guest login -> TCP -> 1002 -> player record -> Scene_Home -> the
+lobby (`docs/img/native_windows_lobby.png`) with the server's data. The game's Lua runs (tolua wraps for the original 351 types,
+lua-protobuf 0.3.2). CN prefab texts are translated at import. Open:
+- English images (`_en` bundles from `content/images_en`, e.g. the lobby event banner) and the CN logo on the login screen
+- `LoopListView.SetListItemCount` before `InitListView` (UIActivityTaskShow on 2506): check against the original
+- the screens behind the lobby buttons (shop, collection, battle, ...): port on demand, same workflow
+- Android build of this stage (shell + content; the game's own libtolua.so is already in place)

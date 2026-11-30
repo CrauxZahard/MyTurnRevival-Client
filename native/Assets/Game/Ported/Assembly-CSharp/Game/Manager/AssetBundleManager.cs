@@ -765,6 +765,7 @@ namespace Game.Manager
 			index = -1;
 			if (string.IsNullOrEmpty(name) || (!name.Contains(AssetBundleModel.AssetBundNameMultiple) && !name.Contains("|")))
 			{
+				newName = AliasByExtension(newName);
 				return;
 			}
 			string[] array = name.Split('|');
@@ -774,6 +775,36 @@ namespace Game.Manager
 				int.TryParse(array[1], out result);
 				index = result;
 			}
+			newName = AliasByExtension(newName);
+		}
+
+		// REVIVAL: the rebuilt bundles keep the original asset paths, but AssetRipper exported some assets under another
+		// extension (a sprite the game asks for as ".../x.png" is ".../x.asset" in the bundle). If the exact path is not
+		// mapped but the same path with another extension is, use that one.
+		private System.Collections.Generic.Dictionary<string, string> _pathNoExt = new System.Collections.Generic.Dictionary<string, string>();
+		private int _pathNoExtCount = -1;
+
+		private string AliasByExtension(string name)
+		{
+			if (string.IsNullOrEmpty(name) || _assetBundleModel == null || _assetBundleModel.AssetPathMap.ContainsKey(name))
+			{
+				return name;
+			}
+			var map = _assetBundleModel.AssetPathMap;
+			if (_pathNoExtCount != map.Count)
+			{
+				_pathNoExt.Clear();
+				foreach (string key in map.Keys)
+				{
+					int dot = key.LastIndexOf('.');
+					string k = dot > key.LastIndexOf('/') ? key.Substring(0, dot) : key;
+					if (!_pathNoExt.ContainsKey(k)) _pathNoExt.Add(k, key);
+				}
+				_pathNoExtCount = map.Count;
+			}
+			int d = name.LastIndexOf('.');
+			string noExt = d > name.LastIndexOf('/') ? name.Substring(0, d) : name;
+			return _pathNoExt.TryGetValue(noExt, out string real) ? real : name;
 		}
 
 		public void AddSpecialComponent(GameObject go)
