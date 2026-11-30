@@ -76,18 +76,52 @@ CFG_NAME = 'assets/hotres/cfg.bundle'
 LIVE_TABLES = ('Cfg_EventConfig_Json', 'Cfg_ActiveSeason_Json', 'Cfg_GlobalConfig_Json')
 
 
-def build_cfg_bundle(src: Path, dst: Path, version: str) -> int:
-    """Apply content/cfg_patches/*.json to the config tables in cfg.bundle and stamp Cfg_GlobalConfig.version.
-    Returns the number of tables changed. Writes a NEW file (dst is unlinked first: it may be a hard link to the source)."""
+def cfg_sources(version: str):
+    """What the config tables get on top of the 2.1 originals: content/cfg_patches, content/lang, content/cfg_tables.json.
+    Shared with tools/native_import.py (the Unity port builds its cfg bundle from the same data)."""
     import json
-    import UnityPy
     patches = {p.stem: json.loads(p.read_text(encoding='utf-8')) for p in sorted((CONTENT / 'cfg_patches').glob('*.json'))}
     patches.setdefault('Cfg_GlobalConfig_Json', {})['version'] = {'id': 'version', 'value': version}
     # content/lang/<column>.json: {key: text} translations (tools/lang_export.py / lang_check.py), applied after the patches
     lang = {p.stem: json.loads(p.read_text(encoding='utf-8')) for p in sorted((CONTENT / 'lang').glob('*.json'))
             if p.stem in ('en', 'zh', 'zht', 'ja')}
     rules = json.loads((CONTENT / 'cfg_tables.json').read_text(encoding='utf-8'))
+    return patches, lang, rules
+
+
+def patch_cfg_table(name: str, text: str, patches: dict, lang: dict, rules: dict):
+    """The new text of config table `name`, or None when it stays as it is."""
+    import json
     empty, minify = set(rules.get('empty', [])), bool(rules.get('minify'))
+    patch = patches.get(name)
+    if not (patch or minify or name in empty):
+        return None
+    table = {} if name in empty else json.loads(text)
+    for key, row in (patch or {}).items():
+        if key.startswith('_'):
+            continue
+        if row is None:
+            table.pop(key, None)
+        else:
+            table[key] = row
+    if name == 'Cfg_Language_Json':
+        n_lang = 0
+        for col, texts in lang.items():
+            for key, t in texts.items():
+                if not key.startswith('_') and key in table:
+                    table[key] = {**table[key], col: t}
+                    n_lang += 1
+        print(f'language: {n_lang} translated strings from content/lang')
+    return (json.dumps(table, ensure_ascii=False, separators=(',', ':')) if minify
+            else json.dumps(table, ensure_ascii=False, indent=2))
+
+
+def build_cfg_bundle(src: Path, dst: Path, version: str) -> int:
+    """Apply content/cfg_patches/*.json to the config tables in cfg.bundle and stamp Cfg_GlobalConfig.version.
+    Returns the number of tables changed. Writes a NEW file (dst is unlinked first: it may be a hard link to the source)."""
+    import json
+    import UnityPy
+    patches, lang, rules = cfg_sources(version)
     env = UnityPy.load(str(src))
     changed = 0
     before = after = 0
@@ -98,28 +132,11 @@ def build_cfg_bundle(src: Path, dst: Path, version: str) -> int:
         data = obj.read()
         if not data.m_Name.startswith('Cfg_'):
             continue
-        patch = patches.get(data.m_Name)
-        if not (patch or minify or data.m_Name in empty):
+        text = patch_cfg_table(data.m_Name, data.m_Script, patches, lang, rules)
+        if text is None:
             continue
         before += len(data.m_Script.encode('utf-8'))
-        table = {} if data.m_Name in empty else json.loads(data.m_Script)
-        for key, row in (patch or {}).items():
-            if key.startswith('_'):
-                continue
-            if row is None:
-                table.pop(key, None)
-            else:
-                table[key] = row
-        if data.m_Name == 'Cfg_Language_Json':
-            n_lang = 0
-            for col, texts in lang.items():
-                for key, text in texts.items():
-                    if not key.startswith('_') and key in table:
-                        table[key] = {**table[key], col: text}
-                        n_lang += 1
-            print(f'language: {n_lang} translated strings from content/lang')
-        data.m_Script = (json.dumps(table, ensure_ascii=False, separators=(',', ':')) if minify
-                         else json.dumps(table, ensure_ascii=False, indent=2))
+        data.m_Script = text
         if data.m_Name in LIVE_TABLES:
             # room for the live server to rewrite this table in place (JSON allows trailing whitespace); see server/src/live.ts
             text = data.m_Script.encode('utf-8')

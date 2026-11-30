@@ -1,7 +1,8 @@
 """Disassemble one IL2CPP method (arm64) with call targets and string literals resolved by name.
 
 Needs: capstone, pyelftools (in .venv) and an Il2CppDumper output dir (script.json).
-Usage: python -I tools/il2cpp_disasm.py <libil2cpp.so> <il2cppdumper_out_dir> <MethodName substring or 0xRVA> [max_insns]
+Usage: python -I tools/il2cpp_disasm.py <libil2cpp.so> <il2cppdumper_out_dir> <MethodName substring or 0xRVA> [max_insns] [--all]
+  --all: every method whose name contains the substring (e.g. a whole class: "Game.Manager.PBNetMgr$$"), not just the first
 """
 import json
 import os
@@ -47,18 +48,26 @@ def va2off(segs, va):
 
 
 def main():
-    so, dump_dir, target = sys.argv[1], sys.argv[2], sys.argv[3]
-    max_n = int(sys.argv[4]) if len(sys.argv) > 4 else 400
+    argv = [a for a in sys.argv[1:] if a != '--all']
+    every = len(argv) != len(sys.argv) - 1
+    so, dump_dir, target = argv[0], argv[1], argv[2]
+    max_n = int(argv[3]) if len(argv) > 3 else 400
     methods, names, meta, segs, data = load(so, dump_dir)
     if target.startswith('0x'):
-        start = int(target, 16)
+        starts = [int(target, 16)]
     else:
         hits = [(a, n) for a, n in methods if target in n]
         if not hits:
             sys.exit('no method matches')
-        for a, n in hits[:20]:
+        for a, n in hits[:20 if not every else len(hits)]:
             print(f'# {a:#x} {n}')
-        start = hits[0][0]
+        starts = [a for a, _ in hits] if every else [hits[0][0]]
+    for start in dict.fromkeys(starts):
+        print()
+        disasm(start, max_n, methods, names, meta, segs, data)
+
+
+def disasm(start, max_n, methods, names, meta, segs, data):
     idx = [a for a, _ in methods]
     import bisect
     i = bisect.bisect_right(idx, start)

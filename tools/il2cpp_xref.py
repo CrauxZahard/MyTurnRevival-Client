@@ -6,9 +6,11 @@ R_AARCH64_RELATIVE relocations, then every `adrp+ldr` pair that loads such a slo
 call sites of that address instead. Decodes raw arm64 words (no capstone), so a full scan takes ~1 minute.
 """
 import bisect
+import os
 import struct
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # -I drops the script dir
 from il2cpp_disasm import load
 
 

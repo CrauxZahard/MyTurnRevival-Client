@@ -1,8 +1,8 @@
 // Batch-mode build steps for the native client (see native/README.md). Each step is a static method for -executeMethod.
 //   NativeBuild.Setup         player settings, HybridCLR install + settings, boot scene        (once / after Unity upgrades)
-//   NativeBuild.BuildContent  Game.dll + AOT metadata + bundles + manifest.json -> Build/cdn/native/<Platform>/
+//   NativeBuild.BuildContent  Game.dll + AOT metadata + bundles (native/BundleMap.json) + manifest.json -> Build/cdn/native/<Platform>/
 //   NativeBuild.BuildShell    HybridCLR generate + player build -> Build/shell/<Platform>/
-// Common args: -buildTarget Win64|Android (Unity's own switch), -contentVersion <v>, -out <dir>
+// Common args: -buildTarget Win64|Android (Unity's own switch), -contentVersion <v>, -out <dir>, -gameServer <usercenter url>
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -21,14 +21,13 @@ public static class NativeBuild
 {
     const string BootScene = "Assets/Shell/Boot.unity";
     const string GameAsmdef = "Assets/Game/Game.asmdef";
-    const string LuaDir = "Assets/Ripped/Lua";
     const string Company = "Eclip5e", Product = "My Turn Revival";
 
-    // bundle name -> asset paths (P0: login screen only; grows with the port)
-    static readonly Dictionary<string, string[]> UiBundles = new Dictionary<string, string[]>
-    {
-        { "ui_login", new[] { "Assets/Ripped/AssetBundles/assets/hotres/ui/ui_maincommon/hotres/ui/ui_maincommon/ui_maincommon_signin/UI_Login_LoginLayer_Prefab.prefab" } },
-    };
+    // bundle name -> asset paths: written by tools/native_import.py (the original bundles at their original asset paths +
+    // our scene bundle). The main manifest bundle must be called "Android" on every platform: AssetBundleModel loads
+    // <hot>/bundles/Android (the original's name for it).
+    const string BundleMapFile = "BundleMap.json";
+    const string ManifestName = "Android";
 
     static string Arg(string name, string def = null)
     {
@@ -127,17 +126,27 @@ public static class NativeBuild
         }
         else Debug.LogWarning("[NativeBuild] no AOT metadata yet (build the shell for this target first)");
 
-        // 3. bundles: lua (all game Lua as TextAssets) + UI
-        var builds = new List<AssetBundleBuild>
+        // 3. bundles
+        var map = (Dictionary<string, object>)MiniJson(File.ReadAllText(Path.Combine(ProjectDir, BundleMapFile)));
+        var builds = map.Select(kv => new AssetBundleBuild
         {
-            new AssetBundleBuild { assetBundleName = "lua", assetNames = Directory.GetFiles(LuaDir, "*.bytes").Select(p => p.Replace('\\', '/')).ToArray() },
-        };
-        foreach (var kv in UiBundles) builds.Add(new AssetBundleBuild { assetBundleName = kv.Key, assetNames = kv.Value });
-        var tmp = Path.Combine(ProjectDir, "Build", "bundles_tmp", PlatformFolder(target));
+            assetBundleName = kv.Key,
+            assetNames = ((List<object>)kv.Value).Cast<string>().ToArray(),
+        }).ToArray();
+        var tmp = Path.Combine(ProjectDir, "Build", "bundles_tmp", PlatformFolder(target), ManifestName);
         Directory.CreateDirectory(tmp);
-        var manifest = BuildPipeline.BuildAssetBundles(tmp, builds.ToArray(), BuildAssetBundleOptions.ChunkBasedCompression, target);
+        var manifest = BuildPipeline.BuildAssetBundles(tmp, builds, BuildAssetBundleOptions.ChunkBasedCompression, target);
         if (manifest == null) throw new Exception("bundle build failed");
-        foreach (var b in manifest.GetAllAssetBundles()) File.Copy(Path.Combine(tmp, b), Path.Combine(dir, "bundles", b), true);
+        foreach (var b in manifest.GetAllAssetBundles().Append(ManifestName))
+        {
+            string dst = Path.Combine(dir, "bundles", b);
+            Directory.CreateDirectory(Path.GetDirectoryName(dst));
+            File.Copy(Path.Combine(tmp, b), dst, true);
+        }
+
+        // 3b. server address for the hot code (Revival.Game.RevivalConfig): -gameServer http://host:port
+        string server = Arg("-gameServer");
+        if (server != null) File.WriteAllText(Path.Combine(dir, "server.txt"), server);
 
         // 4. manifest.json
         var files = Directory.GetFiles(dir, "*", SearchOption.AllDirectories).Select(p => new
@@ -189,6 +198,56 @@ public static class NativeBuild
         if (report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded)
             throw new Exception("shell build failed: " + report.summary.result);
         Debug.Log($"[NativeBuild] shell -> {path} ({report.summary.totalSize / 1048576} MB)");
+    }
+
+    // Minimal JSON reader for BundleMap.json (objects, arrays, strings).
+    static object MiniJson(string s)
+    {
+        int i = 0;
+        return Value(s, ref i);
+    }
+
+    static object Value(string s, ref int i)
+    {
+        while (char.IsWhiteSpace(s[i])) i++;
+        if (s[i] == '{')
+        {
+            var d = new Dictionary<string, object>();
+            i++;
+            while (true)
+            {
+                while (char.IsWhiteSpace(s[i]) || s[i] == ',') i++;
+                if (s[i] == '}') { i++; return d; }
+                string k = (string)Value(s, ref i);
+                while (char.IsWhiteSpace(s[i]) || s[i] == ':') i++;
+                d[k] = Value(s, ref i);
+            }
+        }
+        if (s[i] == '[')
+        {
+            var l = new List<object>();
+            i++;
+            while (true)
+            {
+                while (char.IsWhiteSpace(s[i]) || s[i] == ',') i++;
+                if (s[i] == ']') { i++; return l; }
+                l.Add(Value(s, ref i));
+            }
+        }
+        if (s[i] == '"')
+        {
+            var sb = new System.Text.StringBuilder();
+            i++;
+            while (s[i] != '"')
+            {
+                if (s[i] == '\\') { i++; sb.Append(s[i] == 'n' ? '\n' : s[i] == 't' ? '\t' : s[i]); }
+                else sb.Append(s[i]);
+                i++;
+            }
+            i++;
+            return sb.ToString();
+        }
+        throw new Exception("BundleMap.json: unexpected '" + s[i] + "' at " + i);
     }
 
     static string Md5(string path)

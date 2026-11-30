@@ -25,3 +25,6 @@
 /Assets/Shell/Resources/
 /Assets/Shell/Resources.meta
 /.utmp/
+Assets/hotres/
+Assets/hotres.meta
+BundleMap.json

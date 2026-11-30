@@ -1,18 +1,27 @@
 """Fill the native/ Unity project with what comes from the original game (all of it git-ignored there):
 
-  native/Assets/Ripped/<path>          ripped assets: the given prefabs/scenes + everything they reference (by GUID)
-  native/Assets/Ripped/Lua/*.lua.bytes the game's Lua (CN 2.1) + the revival's content/lua overrides
+  native/Assets/hotres/<path>          the original asset bundles listed in BUNDLES, at their original asset paths
+                                       (Assets/HotRes/... in the 2.1 project; the rip lowercases folder names), so the
+                                       ported AssetBundleManager finds them under the original names. Lua = global 2.1
+                                       + content/lua; config tables = global 2.1 + content/cfg_patches + content/lang
+                                       (same rules as cdn/build.py)
+  native/Assets/Ripped/<path>          everything those assets and SCENES reference that is not in a listed bundle
+  native/BundleMap.json                {bundle name: [asset paths]} for NativeBuild.BuildContent
   native/Assets/Game/Generated/        the game's C# as stubs (Assembly-CSharp + firstpass), compiled into the hot-update
                                        assembly `Game`; tolua's own classes are left out (real tolua lives in native/Assets/ToLua)
   native/Assets/Plugins/Ripped/        third-party DLLs from the build (stubs), minus the ones replaced by real code
 
+Stubs that have a port in native/Assets/Game/Ported/<same relative path> (in git, same .meta GUID so prefabs still find
+the script) are left out of Generated/; tools/native_port.py moves a stub there to start porting it.
+
 Then: TMP references -> ugui 2.0 (tools/rip_remap_dll.py) and the stub fixes (tools/rip_fix_stubs.py).
 Re-running replaces those folders. Input is only read.
 
-Usage: python -I tools/native_import.py [--rip work/rip/cn21/ExportedProject] [--lua extracted/cn_2.1/lua/TextAsset]
-                                        [--unity <Unity editor dir>] [asset paths relative to the rip ...]
+Usage: python -I tools/native_import.py [--rip work/rip/cn21/ExportedProject] [--lua extracted/2.1/lua/TextAsset]
+                                        [--cfg extracted/2.1/cfg/TextAsset] [--unity <Unity editor dir>]
 """
 import argparse
+import json
 import re
 import shutil
 import subprocess
@@ -21,12 +30,24 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 NATIVE = ROOT / 'native'
-DEFAULT_ASSETS = [
-    'Assets/AssetBundles/assets/hotres/ui/ui_maincommon/hotres/ui/ui_maincommon/ui_maincommon_signin/UI_Login_LoginLayer_Prefab.prefab',
+# Bundles imported so far (grows with the port); names as in lists/manifest_2.1_all_bundles.txt. MainScene loads the first
+# seven at start, the scenes preload ui_active/ui_sdk (login) and ui_lobby (home).
+BUNDLES = [
+    'assets/hotres/cfg.bundle', 'assets/hotres/shaders.bundle', 'assets/hotres/ui/ui_maincommon.bundle',
+    'assets/hotres/ui/ui_common.bundle', 'assets/hotres/materials.bundle', 'assets/hotres/audio.bundle',
+    'assets/hotres/lua.bundle', 'assets/hotres/ui/ui_active.bundle', 'assets/hotres/ui/ui_sdk.bundle',
+    'assets/hotres/ui/ui_lobby.bundle',
 ]
+# ... and every bundle under these prefixes (one picture per bundle: the game derives the bundle name from the asset path)
+BUNDLE_PREFIXES = ['assets/hotres/sglpic/']
+# Scenes (in data.unity3d in the original; here in a scene bundle of our own because they use hot-update scripts)
+SCENES = ['Assets/Scenes/Scene_Main/Scene_Main.unity', 'Assets/Scenes/Scene_Login/Scene_Login.unity',
+          'Assets/Scenes/Scene_Home/Scene_Home.unity']
+SCENE_BUNDLE = 'scenes.bundle'
 TMP_DLL_GUID = '67dfb1fdfb2b407222eda8e23ac8b724'   # Unity.TextMeshPro.dll in the rip
 # DLLs from the rip that are not used: TMP is in ugui 2.0; CString/Debugger come with real tolua
-DROP_DLLS = {'Unity.TextMeshPro.dll', 'CString.dll', 'Debugger.dll', 'System.Runtime.CompilerServices.Unsafe.dll'}
+DROP_DLLS = {'Unity.TextMeshPro.dll', 'CString.dll', 'Debugger.dll', 'System.Runtime.CompilerServices.Unsafe.dll',
+             'Google.Protobuf.dll'}   # real Google.Protobuf in native/Assets/Plugins/Protobuf
 # stub files replaced by real tolua (native/Assets/ToLua) or by the shell
 DROP_STUB_DIRS = {'LuaInterface', 'Properties'}   # Properties/AssemblyInfo.cs: two of them would clash in one assembly
 DROP_STUB_FILES = {'LuaClient.cs', 'LuaResLoader.cs', 'LuaLooper.cs', 'LuaCoroutine.cs', 'LuaProfiler.cs', 'LuaConst.cs',
@@ -89,47 +110,132 @@ def fresh(d: Path):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--rip', default=str(ROOT / 'work' / 'rip' / 'cn21' / 'ExportedProject'))
-    ap.add_argument('--lua', default=str(ROOT / 'extracted' / 'cn_2.1' / 'lua' / 'TextAsset'))
+    ap.add_argument('--lua', default=str(ROOT / 'extracted' / '2.1' / 'lua' / 'TextAsset'))
+    ap.add_argument('--cfg', default=str(ROOT / 'extracted' / '2.1' / 'cfg' / 'TextAsset'))
     ap.add_argument('--unity', default=r'E:\Programs\Unity\Editors\6000.3.29f1\Editor')
-    ap.add_argument('assets', nargs='*', default=DEFAULT_ASSETS)
     a = ap.parse_args()
     rip = Path(a.rip).resolve()
     src_assets = rip / 'Assets'
+    abroot = src_assets / 'AssetBundles'
 
-    # 1. assets
+    # 1. assets: the listed bundles at their original paths, the scenes, and the closure of both
+    hot = NATIVE / 'Assets' / 'hotres'
     ripped = NATIVE / 'Assets' / 'Ripped'
+    fresh(hot)
     fresh(ripped)
-    files = closure(src_assets, [rip / p for p in a.assets])
-    for f in files:
-        copy_with_meta(f, ripped / f.relative_to(src_assets))
+    bundle_dirs = {}                       # rip folder of a bundle -> bundle name, for every bundle in the rip
+    for line in (ROOT / 'lists' / 'manifest_2.1_all_bundles.txt').read_text(encoding='utf-8').split():
+        if line.endswith('.bundle') and (abroot / line[:-len('.bundle')]).is_dir():
+            bundle_dirs[abroot / line[:-len('.bundle')]] = line
+
+    renamed = {}                           # rip file -> target, for files whose path another bundle already uses
+
+    def target(f: Path) -> Path:
+        # .../AssetBundles/<bundle folder>/hotres/... -> native/Assets/hotres/... ; anything else -> Assets/Ripped/<rel>
+        if f in renamed:
+            return renamed[f]
+        for parent in f.parents:
+            if parent in bundle_dirs:
+                rel = f.relative_to(parent)
+                if rel.parts[0] == 'hotres':     # has its original path (Assets/HotRes/...)
+                    return NATIVE / 'Assets' / rel
+                # no original path (AssetRipper's type folders: Font/, Sprite/, ...): not loaded by name
+                return ripped / 'Bundled' / bundle_dirs[parent][:-len('.bundle')] / rel
+            if parent == src_assets:
+                break
+        return ripped / f.relative_to(src_assets)
+
+    def asset_path(f: Path) -> str:
+        return 'Assets/' + target(f).relative_to(NATIVE / 'Assets').as_posix()
+
+    def bundle_files(b: str):
+        d = abroot / b[:-len('.bundle')]
+        if not d.is_dir():
+            sys.exit(f'{b}: not in the rip')
+        return [f for f in d.rglob('*') if f.is_file() and f.suffix != '.meta']
+
+    bundles = BUNDLES + sorted(b for b in bundle_dirs.values() if b not in BUNDLES and b.startswith(tuple(BUNDLE_PREFIXES)))
+    roots = [f for b in bundles for f in bundle_files(b)] + [src_assets / sc[len('Assets/'):] for sc in SCENES]
+    files = closure(src_assets, roots)
+    owner = {}
+    for f in sorted(files):
+        t = target(f)
+        if t in owner and owner[t] != f:   # two bundles with an asset at the same path (different GUIDs): keep both
+            renamed[f] = t.with_name(f'{t.stem}__{bundle_dirs.get(next((p for p in f.parents if p in bundle_dirs), None), "x").split("/")[-1][:-7]}{t.suffix}')
+            t = renamed[f]
+        owner[t] = f
+        copy_with_meta(f, t)
+    bundle_map = {b: sorted(asset_path(f) for f in bundle_files(b)) for b in bundles}
+    bundle_map[SCENE_BUNDLE] = [asset_path(src_assets / sc[len('Assets/'):]) for sc in SCENES]
     print(f'assets: {len(files)} files')
 
-    # 2. Lua (game + revival overrides), as .bytes TextAssets
-    lua_dst = ripped / 'Lua'
-    lua_dst.mkdir(parents=True, exist_ok=True)
-    n = 0
-    for src in [Path(a.lua), ROOT / 'content' / 'lua']:
-        if not src.is_dir():
-            print(f'  (no Lua at {src})')
+    # 2a. Lua: the rip's lua bundle is CN 2.1; the revival runs global 2.1 + content/lua (new scripts in LUA_SLOTS slots)
+    sys.path.insert(0, str(ROOT / 'cdn'))
+    import build as cdn_build
+    over = {cdn_build.LUA_SLOTS.get(p.name, p.name): p for p in sorted((ROOT / 'content' / 'lua').glob('*.lua'))}
+    n_glob = n_over = 0
+    for f in (hot / 'lua').rglob('*.lua.bytes'):
+        name = f.name[:-len('.bytes')]
+        src = over.pop(name, None)
+        if src is not None:
+            n_over += 1
+        elif (Path(a.lua) / name).is_file():
+            src = Path(a.lua) / name
+            n_glob += 1
+        if src is not None:
+            shutil.copy2(src, f)
+    if over:
+        sys.exit(f'content/lua: no such script in lua.bundle: {sorted(over)}')
+    print(f'lua: {n_glob} from global 2.1, {n_over} from content/lua')
+
+    # 2b. config tables: global 2.1 + content/cfg_patches + content/lang (cdn/build.py's rules)
+    version = (ROOT / 'content' / 'res_version.txt').read_text(encoding='utf-8').strip()
+    patches, lang, rules = cdn_build.cfg_sources(version)
+    n_cfg = n_pat = 0
+    for f in (hot / 'cfg').rglob('Cfg_*.json'):
+        g = Path(a.cfg) / f.stem
+        if not g.is_file():
+            print(f'  cfg {f.stem}: not in global 2.1, CN version kept')
             continue
-        for f in src.rglob('*.lua'):
-            shutil.copy2(f, lua_dst / (f.name + '.bytes'))
-            n += 1
-    print(f'lua: {n} files')
+        text = g.read_text(encoding='utf-8')
+        new = cdn_build.patch_cfg_table(f.stem, text, patches, lang, rules)
+        n_pat += new is not None
+        f.write_text(new if new is not None else text, encoding='utf-8', newline='\n')
+        n_cfg += 1
+    print(f'cfg: {n_cfg} tables from global 2.1, {n_pat} patched')
 
     # 3. C# stubs -> hot-update assembly
     gen = NATIVE / 'Assets' / 'Game' / 'Generated'
+    ported = NATIVE / 'Assets' / 'Game' / 'Ported'
     fresh(gen)
-    count = 0
+    count = skipped = 0
     for sub, name in (('Scripts/Assembly-CSharp', 'Assembly-CSharp'), ('Plugins/Assembly-CSharp-firstpass', 'firstpass')):
         base = src_assets / sub
         for f in base.rglob('*.cs'):
             rel = f.relative_to(base)
             if rel.parts[0] in DROP_STUB_DIRS or f.name in DROP_STUB_FILES:
                 continue
+            if name == 'firstpass' and rel.parts[0] == 'Protocol':
+                continue                    # replaced by protoc output below
+            if (ported / name / rel).exists():
+                skipped += 1
+                continue
             copy_with_meta(f, gen / name / rel)
             count += 1
-    print(f'stubs: {count} files')
+    print(f'stubs: {count} files ({skipped} ported)')
+
+    # 3b. protocol classes: protoc (official Google.Protobuf.Tools 3.21.12, unpacked to tools/bin/protoc) on the schema
+    #     the server uses; same class names as the original client (request1002, AddField, ...)
+    protoc = ROOT / 'tools' / 'bin' / 'protoc' / 'windows_x64' / 'protoc.exe'
+    proto_dir = gen / 'Protocol'
+    proto_dir.mkdir(parents=True)
+    client_proto = ROOT / 'work' / 'proto' / 'Protocol.proto'     # enums nested back as in the original classes
+    client_proto.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run([sys.executable, '-I', str(ROOT / 'tools' / 'native_proto.py'), str(ROOT / 'server' / 'proto_cs' / 'Protocol.proto'),
+                    str(src_assets / 'Plugins' / 'Assembly-CSharp-firstpass' / 'Protocol'), str(client_proto)], check=True)
+    subprocess.run([str(protoc), '-I', str(client_proto.parent), '-I', str(protoc.parent.parent),
+                    f'--csharp_out={proto_dir}', str(client_proto)], check=True)
+    print('protocol: Protocol.cs from server/proto_cs/Protocol.proto')
 
     # 4. plugin DLLs
     plug = NATIVE / 'Assets' / 'Plugins' / 'Ripped'
@@ -167,7 +273,7 @@ def main():
                 pkg_shaders.setdefault(name, g.group(1))
     overrides = {shader_name(p): p for p in (NATIVE / 'ShaderOverrides').glob('*.shader')}
     repoint = {}
-    for sh in ripped.rglob('*.shader'):
+    for sh in [*hot.rglob("*.shader"), *ripped.rglob("*.shader")]:
         name = shader_name(sh)
         if name in overrides:
             shutil.copy2(overrides[name], sh)
@@ -181,13 +287,22 @@ def main():
         else:
             print(f'shader {name}: still a dummy')
     if repoint:
-        for mat in ripped.rglob('*.mat'):
+        for mat in [*hot.rglob("*.mat"), *ripped.rglob("*.mat")]:
             txt = mat.read_text(encoding='utf-8', errors='replace')
             new = txt
             for old, newg in repoint.items():
                 new = new.replace(f'guid: {old}, type: 3', f'guid: {newg}, type: 3')
             if new != txt:
                 mat.write_text(new, encoding='utf-8', newline='\n')
+
+
+    # 7. bundle map for NativeBuild: only files that are still there (package shaders replace some), each asset in one
+    #    bundle (bundles of the original share a few assets, e.g. TMP shaders; Unity allows one bundle per asset)
+    seen = set()
+    for b in bundle_map:
+        bundle_map[b] = [p for p in bundle_map[b] if (NATIVE / p).exists() and not (p in seen or seen.add(p))]
+    (NATIVE / 'BundleMap.json').write_text(json.dumps(bundle_map, indent=1), encoding='utf-8')
+    print(f'bundles: {len(bundle_map)} ({sum(map(len, bundle_map.values()))} assets) -> native/BundleMap.json')
 
 
 def unpack_unitypackage(pkg: Path, project: Path):

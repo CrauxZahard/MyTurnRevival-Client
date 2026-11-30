@@ -1,29 +1,34 @@
 // Entry point of the hot-update assembly. The shell (Revival.Shell.Boot) calls Entry.Start after downloading this DLL.
-// P0: start Lua from the lua bundle, show the login screen from the ui_login bundle, show both versions on it.
+// Starts the original game: loads our scene bundle and opens Scene_Main, whose MainScene (ported) does the original boot:
+// managers, main manifest + base bundles, configs, Lua, server list, then Scene_Login.
+// Test hooks: -autoLogin <s> presses the login button after <s> seconds (guest login, as a player would);
+// -shot <png> [-shotDelay <s>] [-quitAfterShot] saves a screenshot.
 using System;
 using System.Collections;
 using System.IO;
-using LuaInterface;
 using UnityEngine;
-using UnityEngine.UI;
+using UnityEngine.SceneManagement;
 
 namespace Revival.Game
 {
     public static class Entry
     {
-        public const string GameCodeVersion = "p0-3";   // changes with this DLL; shown on screen to prove hot updates
+        public const string GameCodeVersion = "p1-4";   // changes with this DLL; logged at start
+
+        public const string SceneBundle = "scenes.bundle";
+        public const string FirstScene = "Scene_Main";
 
         public static string HotDir { get; private set; }
         public static string ContentVersion { get; private set; }
         public static int ShellVersion { get; private set; }
-        public static LuaState Lua { get; private set; }
 
         public static void Start(string hotDir, string contentVersion, int shellVersion)
         {
             HotDir = hotDir;
             ContentVersion = contentVersion;
             ShellVersion = shellVersion;
-            var go = new GameObject("Game");
+            Debug.Log($"[Game] content {contentVersion}, code {GameCodeVersion}, shell {shellVersion}, server {RevivalConfig.Server}");
+            var go = new GameObject("RevivalEntry");
             UnityEngine.Object.DontDestroyOnLoad(go);
             go.AddComponent<GameRunner>();
         }
@@ -35,56 +40,33 @@ namespace Revival.Game
     {
         IEnumerator Start()
         {
-            string luaInfo;
-            try { luaInfo = StartLua(); }
-            catch (Exception e) { luaInfo = "Lua failed: " + e.Message; Debug.LogException(e); }
+            // scenes use hot-update scripts, so they come from a bundle loaded after Game.dll (kept loaded for the session)
+            var scenes = Entry.LoadBundle(Entry.SceneBundle);
+            if (scenes == null) Debug.LogError("[Game] no " + Entry.SceneBundle);
+            SceneManager.LoadScene(Entry.FirstScene);
 
-            var cam = new GameObject("UICamera").AddComponent<Camera>();
-            cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = Color.black;
-            cam.orthographic = true;
-            DontDestroyOnLoad(cam.gameObject);
-
-            var root = new GameObject("UIRoot", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
-            DontDestroyOnLoad(root);
-            var canvas = root.GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceCamera;
-            canvas.worldCamera = cam;
-            var scaler = root.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1280, 720);
-            scaler.matchWidthOrHeight = 1f;
-
-            var ui = Entry.LoadBundle("ui_login");
-            var prefab = ui.LoadAsset<GameObject>("UI_Login_LoginLayer_Prefab");
-            var login = Instantiate(prefab, root.transform);
-            var layer = login.GetComponentInChildren<global::Game.UI.Logic.LoginLayer>(true);
-            string info = $"v{Entry.ContentVersion}  code {Entry.GameCodeVersion}  shell {Entry.ShellVersion}  |  {luaInfo}";
-            if (layer != null && layer.TextVer != null) layer.TextVer.text = info;
-            Debug.Log("[Game] login screen up: " + info + (layer == null ? " (no LoginLayer component!)" : ""));
+            if (float.TryParse(Arg("-autoLogin"), out var loginAfter)) StartCoroutine(AutoLogin(loginAfter));
 
             string shot = Arg("-shot");
             if (shot != null)
             {
-                yield return new WaitForSeconds(1.5f);
+                float delay = float.TryParse(Arg("-shotDelay"), out var d) ? d : 10f;
+                yield return new WaitForSecondsRealtime(delay);
                 yield return new WaitForEndOfFrame();
                 var tex = ScreenCapture.CaptureScreenshotAsTexture();
                 File.WriteAllBytes(shot, tex.EncodeToPNG());
                 Debug.Log("[Game] screenshot " + shot);
-                if (Arg("-quitAfterShot") != null || Array.IndexOf(Environment.GetCommandLineArgs(), "-quitAfterShot") >= 0)
+                if (Array.IndexOf(Environment.GetCommandLineArgs(), "-quitAfterShot") >= 0)
                     Application.Quit();
             }
         }
 
-        static string StartLua()
+        IEnumerator AutoLogin(float seconds)
         {
-            var bundle = Entry.LoadBundle("lua");
-            var loader = new BundleLuaLoader(bundle);
-            var L = new LuaState();
-            L.Start();
-            string v = L.DoString<string>("return (jit and jit.version or _VERSION) .. ', tolua ' .. tostring(tolua and tolua.version or '?')", "p0");
-            Debug.Log($"[Game] Lua up: {v}, {loader.Count} files");
-            return "Lua " + v;
+            yield return new WaitForSecondsRealtime(seconds);
+            var layer = FindFirstObjectByType<global::Game.UI.Logic.LoginLayer>();
+            Debug.Log("[Game] autoLogin: " + (layer != null ? "pressing start" : "no login layer"));
+            if (layer != null) layer.OnClickStart();
         }
 
         static string Arg(string name)
