@@ -11,7 +11,7 @@ namespace Revival.Game
 {
     public static class Entry
     {
-        public const string GameCodeVersion = "p0-2";   // changes with this DLL; shown on screen to prove hot updates
+        public const string GameCodeVersion = "p0-3";   // changes with this DLL; shown on screen to prove hot updates
 
         public static string HotDir { get; private set; }
         public static string ContentVersion { get; private set; }

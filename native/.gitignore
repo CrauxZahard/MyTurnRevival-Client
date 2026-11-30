@@ -24,3 +24,4 @@
 # CDN baked in by NativeBuild.BuildShell -cdn
 /Assets/Shell/Resources/
 /Assets/Shell/Resources.meta
+/.utmp/

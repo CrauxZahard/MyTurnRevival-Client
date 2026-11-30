@@ -170,8 +170,8 @@ PlayerSettings:
   androidMaxAspectRatio: 2.4
   androidMinAspectRatio: 1
   applicationIdentifier:
-    Android: com.eclip5e.myturn.native
-    Standalone: com.eclip5e.myturn.native
+    Android: com.eclip5e.myturn.port
+    Standalone: com.eclip5e.myturn.port
   buildNumber:
     Standalone: 0
     VisionOS: 0

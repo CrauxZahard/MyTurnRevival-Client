@@ -47,8 +47,8 @@ public static class NativeBuild
     {
         PlayerSettings.companyName = Company;
         PlayerSettings.productName = Product;
-        PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.eclip5e.myturn.native");
-        PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Standalone, "com.eclip5e.myturn.native");
+        PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.eclip5e.myturn.port");
+        PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Standalone, "com.eclip5e.myturn.port");
         foreach (var t in new[] { NamedBuildTarget.Standalone, NamedBuildTarget.Android })
         {
             PlayerSettings.SetScriptingBackend(t, ScriptingImplementation.IL2CPP);

@@ -15,8 +15,8 @@ Once it exists, the same project can also build Android (and macOS/Linux), and t
 retires.
 
 ## Plan (2026-11-30): one project, a thin shell, everything else updates in-game
-- **Unity 2022.3 LTS** (not the game's 2018.4): HybridCLR needs 2022.3+, current Android targets need a current editor, and every
-  bundle is rebuilt for the new client anyway.
+- **Unity 6.3 LTS (6000.3.29f1)**, not the game's 2018.4: HybridCLR 9 needs 2022.3 or Unity 6 (2022.3 is no longer offered),
+  current Android targets need a current editor, and every bundle is rebuilt for the new client anyway.
 - **Shell** (the APK / exe, rarely replaced): Unity player, native plugins (libtolua/LuaJIT 2.1), HybridCLR runtime, bootstrap +
   updater, tolua core (`LuaInterface`). Broad `link.xml` so hot code finds every engine API it needs.
 - **Hot-updated through the CDN** (like today): the game C# as DLLs loaded with HybridCLR (`Assembly.Load`), generated tolua
@@ -68,9 +68,16 @@ stubbed.
 
 ## Suggested order
 Each step ends with something that runs.
-1. **Spike**: Unity 2022.3 project with HybridCLR + tolua; import the AssetRipper export (`docs/ASSET_RIP.md`); the shell boots
-   on Windows and Android, downloads the game DLL + Lua + login bundle from the local dev CDN and shows the login screen; a
-   change to the DLL or Lua shows up without rebuilding the shell. This measures the real cost before committing.
+1. **Spike: done 2026-11-30** (`native/`, see `native/README.md`). Unity 6.3 + HybridCLR 9.1 + tolua#; the shell boots on
+   **Windows (IL2CPP exe) and Android (IL2CPP arm64 APK, emulator)**, downloads `Game.dll`, AOT metadata, the Lua bundle and the
+   login bundle from the dev CDN, starts LuaJIT with the game's own `tolua.lua`, and shows the ripped login screen (background,
+   VFX with rewritten shaders, TMP text). **Hot update verified on both**: content-only rebuilds changed the game code
+   (`code p0-1 -> p0-2 -> p0-3`, shown on screen) and a shader, with the exe byte-identical and the APK not reinstalled; the
+   shell downloaded only the changed files. Screenshots: `docs/img/native_*`.
+   Findings on the way: AssetRipper's stub DLLs lack the PE "DLL" flag (fixed in `native_import.py`); the game's custom shaders
+   are rewritten in `native/ShaderOverrides/`; tolua's `DelegateFactory` is filled by the game at runtime; the game's
+   `libtolua.so` has a newer lua-protobuf (`pb.buffer/slice/conv/io`) than upstream tolua's (only `pb`): check when the protocol
+   code is ported, and build matching native libs if needed.
 2. **Boot and login**: config loading, Lua start-up through tolua, the HTTP login and the framed TCP connection
    (`docs/HOW_IT_WORKS.md`), up to the lobby.
 3. **Lobby screens** one by one, driven by the Lua and the server's replies.

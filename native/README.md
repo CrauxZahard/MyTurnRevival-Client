@@ -27,7 +27,8 @@ Unity -batchmode -quit -projectPath native -buildTarget Win64 -executeMethod Nat
 python -m http.server 10822 --directory native/Build/cdn                     # dev CDN (the shell's default)
 native/Build/shell/StandaloneWindows64/MyTurnRevival.exe [-cdn http://host:port/native/]
 ```
-Same with `-buildTarget Android` for the APK. Build the shell before the first content build of a platform: the content
+Same with `-buildTarget Android` for the APK (add `-cdn http://10.0.2.2:10822/native/` for the emulator: Android has no
+command line, so BuildShell bakes the CDN into `Assets/Shell/Resources/shell_cdn.txt`). Dev package id: `com.eclip5e.myturn.port`. Build the shell before the first content build of a platform: the content
 build takes the AOT metadata HybridCLR produced for that shell.
 
 ## Updates
@@ -36,3 +37,7 @@ build takes the AOT metadata HybridCLR produced for that shell.
 - **Shell** (`BuildShell`): only for engine upgrades, new native plugins, store requirements, or changes to `Assets/Shell`,
   `Assets/ToLua`. Bump `Boot.ShellVersion`; content that needs the new shell sets `minShell` and players get `downloadUrl`.
 - Hot code can only call engine APIs the shell kept: `Assets/Shell/link.xml` keeps whole modules for that reason.
+
+## Status
+P0 done (2026-11-30): login screen on Windows and Android from CDN content, hot update of code + assets verified on both
+(`docs/WINDOWS_PORT.md`). Next: P1 (real login: port the net layer and `LoginController`, regenerate the tolua wraps).
