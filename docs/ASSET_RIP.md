@@ -42,9 +42,33 @@ This replaces the planned `tools/stubgen.py`.
 Example stub (`Game.UI.Logic.LoginLayer`): all fields (`UserNameField`, `BtnStart`, `TextVer`, `TextStartGame` (TMP),
 `ServerListUI`, ...) with the original names and types; method bodies are what the port writes (`tools/il2cpp_disasm.py`).
 
-## Next (needs Unity 2022.3 installed)
-1. Open a **copy** of the export in Unity 2018.4.25f1 or directly in 2022.3 (the upgrade path is the same as for any old
-   project); fix import errors; check the login prefab renders.
+## First import in Unity 6.3 (2026-11-30): the login screen renders
+Editor: Unity **6000.3.29f1** (`E:\Programs\Unity\Editors`; 2022.3 is no longer offered by the Hub). Test on a subset: the login
+prefab and everything it references.
+```
+python -I tools/rip_subset.py work/rip/cn21/ExportedProject work/unity/login_test \
+    Assets/AssetBundles/assets/hotres/ui/ui_maincommon/hotres/ui/ui_maincommon/ui_maincommon_signin/UI_Login_LoginLayer_Prefab.prefab
+# Packages/manifest.json (created by Unity on first open): add "com.unity.ugui": "2.0.0", "com.unity.timeline": "1.8.13"
+# Unity 6's ugui contains TextMeshPro: delete Assets/Plugins/Unity.TextMeshPro.dll(.meta) and remap its references:
+python -I tools/rip_remap_dll.py work/unity/login_test 67dfb1fdfb2b407222eda8e23ac8b724 \
+    <Unity>/Editor/Data/Resources/PackageManager/BuiltInPackages/com.unity.ugui/Runtime/TMP
+python -I tools/rip_fix_stubs.py work/unity/login_test      # 148 stub compile errors -> 0
+Unity -batchmode -projectPath work/unity/login_test -executeMethod RipPreview.Run -prefab <prefab> -out shot.png
+```
+(`native/Editor/RipPreview.cs` goes into the project's `Assets/Editor/`.)
+
+Results:
+- 79 assets (39 MB); compiles with **0 errors** after the two fixes above. The fileID hash used by `rip_remap_dll.py` was
+  checked against known values (`UnityEngine.UI.Image` = -765806418, `Text` = 708705254, both seen in the rip).
+- The 2018 built-in `UnityEngine.UI.dll` references are remapped by Unity itself (Image/Text/Button come out as uGUI components).
+- `UI_Login_LoginLayer_Prefab`: 78 objects, **0 missing scripts**; renders with logo, buttons, fonts, dropdown and input field:
+
+![login prefab rendered in Unity 6.3](img/login_rip_preview.png)
+
+  Not shown yet, as expected: the card-fan KV (Spine stub without runtime), particles (dummy shaders), texts set by code.
+
+## Next
+1. Same for the whole rip (51k files: a long first import) or screen by screen with `rip_subset.py`.
 2. Move the stubs into asmdefs: `Shell` (AOT: tolua core, bootstrap) and `Game` (hot-update via HybridCLR).
 3. Replace the dummy shaders, drop the FY*/AppsFlyer/Bugly SDK stubs, replace FMOD calls with no-ops, rebuild the login KV
    animation without Spine (`docs/WINDOWS_PORT.md`).
