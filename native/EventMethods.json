@@ -1,0 +1,702 @@
+{
+ "Game.UI.Logic.LoginLayer": {
+  "OnAccountLinkCallback": [
+   "SDK_Event_AccountLinkCallBack"
+  ],
+  "OnAccountLinkCallbackEvent": [
+   "SDK_Event_AccountLinkCheck"
+  ],
+  "OnLoginSuccessEvent": [
+   "SDK_Event_LoginSuccess"
+  ]
+ },
+ "Game.UI.Logic.MatchLevelInfo": {
+  "OnRsp1441": [
+   "Rsp1441",
+   "Rsp1444",
+   "Rsp1446",
+   "Rsp1447",
+   "Rsp1449"
+  ]
+ },
+ "Game.UI.Logic.SdkAccountLinkSettingDialog": {
+  "OnAccountLinkCallback": [
+   "SDK_Event_AccountLinkCallBack"
+  ],
+  "OnAccountLinkCallbackEvent": [
+   "SDK_Event_AccountLinkCheck"
+  ]
+ },
+ "Game.UI.Logic.SdkAccountLinkTipsDialog": {
+  "UpdatePlayerInfo": [
+   "LoginController.CheckPlayerInfoEvent"
+  ]
+ },
+ "Game.UI.Logic.TeamLineupChooseDialog": {
+  "OnCollectionItemActivetedEvent": [
+   "CollectingController.CollectionItemActivetedEvent"
+  ],
+  "OnCollectionItemRelockedEvent": [
+   "CollectingController.CollectionItemRelockedEvent"
+  ],
+  "OnFriendFightEvent": [
+   "FriendController.FriendFightEvent"
+  ],
+  "OnRefreshTeamLineup": [
+   "TeamLineupModel.OnEventExitAndSaveTeamLineup",
+   "TeamLineupModel.OnSaveTeamLineup",
+   "CardController.OnCardUpgrade",
+   "BattleReconnectController.ReconnectEvent",
+   "Rsp1441",
+   "CardController.OnRefreshSkin",
+   "CardController.OnRefreshCard"
+  ]
+ },
+ "Game.UI.Logic.UIActivityMagicLimbec": {
+  "RefreshActivityAward": [
+   "AtiveTaskController.RefreshActivityAward"
+  ]
+ },
+ "Game.UI.Logic.UIArenaVicOrDefView": {
+  "OnRsp1441": [
+   "Rsp1441",
+   "Rsp1452",
+   "Rsp1451"
+  ]
+ },
+ "Game.UI.Logic.UIBattleCardLibraryLayer": {
+  "OnCardLibraryChangedEvent": [
+   "Team.CardLibraryChangedEvent"
+  ],
+  "OnReconnectEvent": [
+   "BattleReconnectController.ReconnectEvent"
+  ]
+ },
+ "Game.UI.Logic.UIBattlePassLayer": {
+  "OnPaymentCallbackEvent": [
+   "SDK_Event_PayCallback"
+  ],
+  "OnRsp2061": [
+   "Rsp2061",
+   "BattleReconnectController.ReconnectEvent"
+  ],
+  "OnRsp2064": [
+   "Rsp2064"
+  ],
+  "OnRsp2065": [
+   "Rsp2065"
+  ],
+  "OnRsp2066": [
+   "Rsp2066"
+  ]
+ },
+ "Game.UI.Logic.UIBattleResultInfoLayer": {
+  "OnAddFansEvent": [
+   "FriendController.AddFansEvent"
+  ],
+  "OnBePraisedEventEvent": [
+   "FriendController.BePraisedEvent"
+  ],
+  "OnSearchSocialEvent": [
+   "FriendController.SearchSocialEvent"
+  ]
+ },
+ "Game.UI.Logic.UIBattleTrialModeView": {
+  "OnBattleEndEvent": [
+   "RoleEvent.BattleEndEvent"
+  ],
+  "OnClickEndTurnEvent": [
+   "PvpSceneController.ClickEndTurnEvent"
+  ],
+  "OnHeroPositionChangedEvent": [
+   "PvpSceneController.HeroPositionChangedEvent"
+  ],
+  "OnPlayMyTurnAnimEvent": [
+   "PvpSceneController.PlayMyTurnAnimEvent"
+  ],
+  "OnReconnectEvent": [
+   "BattleReconnectController.ReconnectEvent"
+  ],
+  "OnTurnEvent": [
+   "CardEvent.TurnEvent"
+  ]
+ },
+ "Game.UI.Logic.UICardCommentView": {
+  "OnFoldStateChangedEvent": [
+   "UICardCommentItem.FoldStateChangedEvent"
+  ],
+  "OnLoadMoreCommentsEvent": [
+   "CardController.LoadMoreCommentsEvent"
+  ],
+  "OnPostCommentSucceedEvent": [
+   "CardController.PostCommentSucceedEvent"
+  ],
+  "OnQueryMyCommentEvent": [
+   "CardController.QueryMyCommentEvent"
+  ],
+  "OnRefreshCommentListEvent": [
+   "CardController.RefreshCommentListEvent"
+  ],
+  "OnRemoveCardComment": [
+   "CardController.RemoveCardComment"
+  ],
+  "OnSearchSocialEvent": [
+   "FriendController.SearchSocialEvent"
+  ]
+ },
+ "Game.UI.Logic.UICardDetailInfoLayer": {
+  "OnRefreshCommentListEvent": [
+   "CardController.RefreshCommentListEvent"
+  ],
+  "OnSaveInstanceStateEvent": [
+   "UICardDetailInfoLayer.SaveInstanceStateEvent"
+  ]
+ },
+ "Game.UI.Logic.UICardMainLayer": {
+  "OnRefreshCard": [
+   "CardController.OnRefreshCard",
+   "CardController.OnCardUpgrade",
+   "CardController.OnRefreshSkin",
+   "BattleReconnectController.ReconnectEvent"
+  ],
+  "RefreshSignRedPoint": [
+   "MainUIController.OnRefrshMainUIRedPointEvent"
+  ]
+ },
+ "Game.UI.Logic.UICardUpgradeLayer": {
+  "OnRefreshEvent": [
+   "UICardUpgradeLayer.RefreshEvent"
+  ]
+ },
+ "Game.UI.Logic.UICircleLayer": {
+  "OnCancelCardExchangeEvent": [
+   "FriendController.CancelCardExchangeEvent"
+  ],
+  "OnCardExchangeCountChangedEvent": [
+   "FriendController.CardExchangeCountChangedEvent"
+  ],
+  "OnCardExchangeSuccess": [
+   "FriendController.CardExchangeSuccessEvent"
+  ],
+  "OnCircleRedPointRefreshEvent": [
+   "FriendController.CircleRedPointRefreshEvent"
+  ]
+ },
+ "Game.UI.Logic.UIDrawCardRecordsLayer": {
+  "OnLoadMoreDrawCardRecordEvent": [
+   "ShopController.LoadMoreDrawCardRecordEvent"
+  ],
+  "OnRefreshDrawCardRecordListEvent": [
+   "ShopController.RefreshDrawCardRecordListEvent"
+  ]
+ },
+ "Game.UI.Logic.UIEquipDetailInfoLayer": {
+  "OnCardUpgradeEvent": [
+   "CardController.OnCardUpgrade"
+  ]
+ },
+ "Game.UI.Logic.UIEquipDetailInfoView": {
+  "OnCardOverFlowConvertSuccessEvent": [
+   "CardController.CardOverFlowConvertSuccessEvent"
+  ],
+  "OnCardRefreshEvent": [
+   "CardController.OnRefreshCard"
+  ],
+  "OnCardUpgradeEvent": [
+   "CardController.OnCardUpgrade"
+  ],
+  "OnCollectionItemActivetedEvent": [
+   "CollectingController.CollectionItemActivetedEvent"
+  ],
+  "OnRefreshPlayerCoinEvent": [
+   "PlayerController.RefreshPlayerCoin"
+  ],
+  "OnUseItemEvent": [
+   "CollectingController.UseItemEvent"
+  ]
+ },
+ "Game.UI.Logic.UIFlashCardOverviewLayer": {
+  "OnCollectionItemActivetedEvent": [
+   "CollectingController.CollectionItemActivetedEvent"
+  ]
+ },
+ "Game.UI.Logic.UIFriendCallup": {
+  "OnAddCallupEvent": [
+   "FriendController.AddCallupEvent"
+  ],
+  "OnUnbindCallupEvent": [
+   "FriendController.UnbindCallupEvent"
+  ]
+ },
+ "Game.UI.Logic.UIFriendLayer": {
+  "OnAccessCallupInfoEvent": [
+   "FriendController.AccessCallupInfoEvent"
+  ],
+  "OnAddFriendEvent": [
+   "FriendController.AddFriendEvent"
+  ],
+  "OnCallupStateChangedEvent": [
+   "FriendController.CollectCallupAwardEvent",
+   "FriendController.AddCallupEvent",
+   "FriendController.BindingStateChangedEvent"
+  ],
+  "OnReconnectEvent": [
+   "BattleReconnectController.ReconnectEvent"
+  ],
+  "OnRefreshFriendEvent": [
+   "FriendController.RefreshFriendEvent"
+  ]
+ },
+ "Game.UI.Logic.UIFriendMainLayer": {
+  "OnFriendRedPointRefreshEvent": [
+   "FriendController.FriendRedPointRefreshEvent"
+  ],
+  "OnRefreshFriendEvent": [
+   "FriendController.RefreshFriendOnlineEvent"
+  ]
+ },
+ "Game.UI.Logic.UIFriendSearch": {
+  "OnSearch": [
+   "FriendController.SearchFriendEvent"
+  ]
+ },
+ "Game.UI.Logic.UIGeneralShopView": {
+  "OnBuyMiniDrawBoxEvent": [
+   "ShopController.BuyMiniDrawBoxSuccessEvent"
+  ],
+  "OnBuyTimeLimitedAppearanceSuccessEvent": [
+   "ShopController.BuyTimeLimitedAppearanceSuccessEvent"
+  ],
+  "OnCollectItemSuccessEvent": [
+   "ShopController.BuyCollectItemSuccessEvent"
+  ],
+  "OnDrawCardEvent": [
+   "ShopController.DrawCardEvent"
+  ],
+  "OnRechargeSuccessEvent": [
+   "ShopController.RechargeSuccessEvent"
+  ],
+  "OnReconnectEvent": [
+   "BattleReconnectController.ReconnectEvent"
+  ],
+  "OnRefreshEvent": [
+   "ShopController.RefreshGeneralShopEvent"
+  ],
+  "OnRefreshPlayerInfo": [
+   "PlayerController.RefreshPlayerAppearance"
+  ],
+  "OnUpdateShopItemEvent": [
+   "ShopController.UpdateShopItemEvent"
+  ]
+ },
+ "Game.UI.Logic.UIHeroDetailInfoLayer": {
+  "OnFavouriteHeroChanged": [
+   "PlayerController.FavouriteHeroChanged"
+  ],
+  "OnPlayVoiceWordsEvent": [
+   "UIHeroDetailInfoLayer.PlayVoiceWordsEvent"
+  ],
+  "OnRefreshIllustrationRedPoint": [
+   "CollectingController.RefreshVoiceRedPoint"
+  ],
+  "OnRefreshInfoRedPoint": [
+   "CollectingController.RefreshFlashRedPointEvent",
+   "CardController.RefreshSkinRedPoint",
+   "CollectingController.RefreshVoiceRedPoint"
+  ],
+  "OnRefreshSkinEvent": [
+   "CardController.OnRefreshSkin"
+  ],
+  "OnRefreshVoiceRedPoint": [
+   "CollectingController.RefreshVoiceRedPoint"
+  ]
+ },
+ "Game.UI.Logic.UIHeroDetailInfoView": {
+  "OnCardOverFlowConvertSuccessEvent": [
+   "CardController.CardOverFlowConvertSuccessEvent"
+  ],
+  "OnCardRefreshEvent": [
+   "CardController.OnRefreshCard"
+  ],
+  "OnCardUpgradeEvent": [
+   "CardController.OnCardUpgrade"
+  ],
+  "OnCardZoomInEvent": [
+   "UICardViewer.CardZoomInEvent"
+  ],
+  "OnCollectionItemActivetedEvent": [
+   "CollectingController.CollectionItemActivetedEvent"
+  ],
+  "OnCollectionItemRelockedEvent": [
+   "CollectingController.CollectionItemRelockedEvent"
+  ],
+  "OnRefreshPlayerCoinEvent": [
+   "PlayerController.RefreshPlayerCoin"
+  ],
+  "OnRefreshSkinEvent": [
+   "CardController.OnRefreshSkin"
+  ],
+  "OnSelectedItemEvent": [
+   "UICardDetailCollectingItem.OnSelectedEvent"
+  ],
+  "OnUseItemEvent": [
+   "CollectingController.UseItemEvent"
+  ]
+ },
+ "Game.UI.Logic.UIHeroDetailVoiceView": {
+  "OnSyncPlayVoiceEvent": [
+   "UIHeroDetailInfoLayer.SyncPlayVoiceEvent"
+  ]
+ },
+ "Game.UI.Logic.UIItemDetailInfoLayer": {
+  "OnUseItemEvent": [
+   "CollectingController.UseItemEvent"
+  ]
+ },
+ "Game.UI.Logic.UIItemDetailInfoView": {
+  "OnCollectionItemActivetedEvent": [
+   "CollectingController.CollectionItemActivetedEvent"
+  ],
+  "OnUseItemEvent": [
+   "CollectingController.UseItemEvent"
+  ]
+ },
+ "Game.UI.Logic.UILobbyAchieve": {
+  "OnRefreshAchievePoint": [
+   "AchieveTaskController.OnRefreshAchieveTaskNewChapter"
+  ],
+  "OnRefreshItem": [
+   "AchieveTaskController.OnRefreshAchieveTask"
+  ]
+ },
+ "Game.UI.Logic.UILobbyArenaNormalRankLayer": {
+  "OnRefreshRankInfo": [
+   "RankController.EventRefreshRank"
+  ],
+  "OnSearchSocialEvent": [
+   "FriendController.SearchSocialEvent"
+  ]
+ },
+ "Game.UI.Logic.UILobbyDrawCardsLayer": {
+  "OnDrawCardEvent": [
+   "ShopController.DrawCardEvent"
+  ],
+  "OnInvalidEvent": [
+   "UILobbyDrawItem.InvalidEvent"
+  ],
+  "OnRefreshEvent": [
+   "ShopController.RefreshEvent",
+   "ShopController.SellOutEvent"
+  ]
+ },
+ "Game.UI.Logic.UILobbyMainUILayer": {
+  "OnFavouriteHeroChanged": [
+   "PlayerController.FavouriteHeroChanged"
+  ],
+  "OnFriendFightEvent": [
+   "FriendController.FriendFightEvent"
+  ],
+  "OnMatching": [
+   "MainUIController.OnMatchingEvent"
+  ],
+  "OnRefresh": [
+   "UILobbyMainLayer.StarRewardRedPointEvent",
+   "BattleReconnectController.ReconnectEvent",
+   "Rsp1441",
+   "Rsp1446",
+   "Rsp1447",
+   "Rsp1449",
+   "Rsp1451",
+   "Rsp1452",
+   "Rsp1802"
+  ],
+  "OnRefreshActiveTotalExp": [
+   "MainUIController.RefreshWarOrderEvent"
+  ],
+  "OnRefreshApprearance": [
+   "PlayerController.RefreshPlayerAppearance"
+  ],
+  "OnRefreshCardRedPoint": [
+   "CardController.OnRefreshCard"
+  ],
+  "OnRefreshFightCount": [
+   "Rsp1450"
+  ],
+  "OnRefreshLobby": [
+   "MainUIController.OnSelectLobbyTypeEvent"
+  ],
+  "OnRefreshMainUIRedPoint": [
+   "MainUIController.OnRefrshMainUIRedPointEvent"
+  ],
+  "OnRefreshMomentListEvent": [
+   "FriendController.RefreshMomentListEvent"
+  ],
+  "OnRefreshNormalLobbyData": [
+   "MainUIController.RefreshNormalLobbyDataEvent"
+  ],
+  "OnRefreshPlayerInfo": [
+   "PlayerController.RefreshPlayerInfo"
+  ],
+  "OnRefreshRedPoint": [
+   "ShopController.RedPointRefreshEvent",
+   "CardController.OnRedPointRefresh"
+  ],
+  "OnRefreshSignEvent": [
+   "ActiveTaskController.OnRefreshSignData",
+   "ShopController.UpdateShopItemEvent"
+  ],
+  "OnRefreshSkinEvent": [
+   "CardController.OnRefreshSkin"
+  ],
+  "OnResetTaskProgressFunc": [
+   "MainUIController.OnResetTaskProgressEvent"
+  ],
+  "OnUnlockFunc": [
+   "MainUIController.OnUnLockFuncEvent"
+  ],
+  "OnUpdateActiveTask": [
+   "MainUIController.RefreshTaskEvent"
+  ],
+  "RefreshAchieveTask": [
+   "AchieveTaskController.OnRefreshAchieveTask"
+  ],
+  "RefreshActivity": [
+   "PlayerController.RefreshUnlockFunc"
+  ]
+ },
+ "Game.UI.Logic.UILobbySign": {
+  "OnRefreshEvent": [
+   "ActiveTaskController.OnRefreshSignData"
+  ]
+ },
+ "Game.UI.Logic.UILobbyStarReward": {
+  "OnRsp1446": [
+   "Rsp1446"
+  ],
+  "OnRsp1447": [
+   "Rsp1447"
+  ],
+  "RefreshStarEvent": [
+   "PlayerController.RefreshStarInfo"
+  ]
+ },
+ "Game.UI.Logic.UILobbyTaskLayer": {
+  "OnRefreshTask": [
+   "Rsp2068"
+  ],
+  "RefreshTaskDelay": [
+   "Rsp2069"
+  ]
+ },
+ "Game.UI.Logic.UIMailLayer": {
+  "OnGetAttachment": [
+   "Rsp1802"
+  ],
+  "OnGetMail": [
+   "Rsp1804"
+  ],
+  "OnRemoveMail": [
+   "Rsp1803"
+  ]
+ },
+ "Game.UI.Logic.UIMainActiveDialog": {
+  "OnReconnetEventOnReq2506": [
+   "BattleReconnectController.ReconnectEvent"
+  ],
+  "RefreshMainActiveDialog": [
+   "ActiveTaskController.RefreshActivity"
+  ],
+  "RefreshTabEntryRedPoint": [
+   "AtiveTaskController.RefreshActivityAward",
+   "ActiveTaskController.OnRedPointSign",
+   "ActiveTaskController.OnRedPointNewTask"
+  ]
+ },
+ "Game.UI.Logic.UIMainUILobbyTypeDialog": {
+  "OnRefreshUnlockFuncEvent": [
+   "PlayerController.RefreshUnlockFunc"
+  ]
+ },
+ "Game.UI.Logic.UIMainUIStarReward": {
+  "RefreshBattlePassRedPoint": [
+   "Rsp1446",
+   "Rsp1447"
+  ],
+  "RefreshPlayerStar": [
+   "PlayerController.RefreshPlayerStar"
+  ],
+  "RefreshStarEvent": [
+   "PlayerController.RefreshStarInfo"
+  ]
+ },
+ "Game.UI.Logic.UIMainUIWarOrder": {
+  "RefreshBattlePassRedPoint": [
+   "ActiveTaskController.OnRedPointRefresh",
+   "Rsp2072"
+  ],
+  "RefreshPlayerInfo": [
+   "PlayerController.RefreshPlayerInfo"
+  ],
+  "RefreshProgress": [
+   "PlayerController.RefreshPlayerCheese"
+  ]
+ },
+ "Game.UI.Logic.UIMomentsLayer": {
+  "OnAddMomentEvent": [
+   "FriendController.AddMomentEvent"
+  ],
+  "OnCancelCardExchangeEvent": [
+   "FriendController.CancelCardExchangeEvent"
+  ],
+  "OnCardExchangeSuccess": [
+   "FriendController.CardExchangeSuccessEvent"
+  ],
+  "OnLoadMoreMomentsEvent": [
+   "FriendController.LoadMoreMomentsEvent"
+  ],
+  "OnRefreshMomentListEvent": [
+   "FriendController.RefreshMomentListEvent"
+  ],
+  "OnRemoveMomentEvent": [
+   "FriendController.RemoveMomentEvent"
+  ],
+  "OnSearchSocialEvent": [
+   "FriendController.SearchSocialEvent"
+  ]
+ },
+ "Game.UI.Logic.UIOfficialCircleLayer": {
+  "OnAddMomentEvent": [
+   "FriendController.AddMomentEvent"
+  ],
+  "OnLoadMoreMomentsEvent": [
+   "FriendController.LoadMoreMomentsEvent"
+  ],
+  "OnRefreshMomentListEvent": [
+   "FriendController.RefreshMomentListEvent"
+  ],
+  "OnRemoveMomentEvent": [
+   "FriendController.RemoveMomentEvent"
+  ]
+ },
+ "Game.UI.Logic.UIProfileCareerDataView": {
+  "OnPaymentCallbackEvent": [
+   "Rsp2066"
+  ]
+ },
+ "Game.UI.Logic.UIProfileInfoView": {
+  "OnAvatarRedPointRefreshEvent": [
+   "CollectingController.RefreshAvatarRedPointEvent"
+  ],
+  "OnChangeAvatarEvent": [
+   "PlayerController.ChangeAvatarEvent"
+  ],
+  "OnChangeNameEvent": [
+   "PlayerController.ChangeNameEvent"
+  ],
+  "OnChangeSignEvent": [
+   "PlayerController.ChangeSignEvent"
+  ],
+  "OnCollectionItemActivetedEvent": [
+   "CollectingController.CollectionItemActivetedEvent"
+  ],
+  "OnFavouriteHeroChanged": [
+   "PlayerController.FavouriteHeroChanged"
+  ],
+  "OnRefreshProfileInfo": [
+   "PlayerController.RefreshProfileInfo"
+  ],
+  "OnRefreshSocialUI": [
+   "PlayerController.RefreshPlayerSociaEvent"
+  ],
+  "OnRefreshUnlockFuncEvent": [
+   "PlayerController.RefreshUnlockFunc"
+  ],
+  "OnRemoveSocialEvent": [
+   "FriendController.RemoveSocialEvent"
+  ]
+ },
+ "Game.UI.Logic.UISocialBaseView": {
+  "OnAddSocialEvent": [
+   "FriendController.AddSocialEvent"
+  ],
+  "OnLoadMoreSocialsEvent": [
+   "FriendController.LoadMoreSocialsEvent"
+  ],
+  "OnRefreshSocialListEvent": [
+   "FriendController.RefreshSocialListEvent"
+  ],
+  "OnRemoveSocialEvent": [
+   "FriendController.RemoveSocialEvent"
+  ]
+ },
+ "Game.UI.Logic.UISocialSearch": {
+  "OnSearchSocialEvent": [
+   "FriendController.SearchSocialEvent"
+  ]
+ },
+ "Game.UI.Logic.UIStoryLayer": {
+  "OnReconnectEvent": [
+   "BattleReconnectController.ReconnectEvent"
+  ],
+  "OnTriggerNextEvent": [
+   "StoryController.TriggerNextEvent"
+  ]
+ },
+ "Game.UI.Logic.UITalentOverviewLayer": {
+  "OnCollectionItemActivetedEvent": [
+   "CollectingController.CollectionItemActivetedEvent"
+  ],
+  "OnCollectionItemRelockedEvent": [
+   "CollectingController.CollectionItemRelockedEvent"
+  ],
+  "OnConsumeItemNumChangedEvent": [
+   "UITalentOverviewLayer.ConsumeItemNumChangedEvent"
+  ]
+ },
+ "Game.UI.Logic.UITeamLineupView": {
+  "OnRefreshTeamLineup": [
+   "TeamLineupModel.OnEventExitAndSaveTeamLineup"
+  ],
+  "OnRsp1441": [],
+  "ReconnectEvent": [
+   "BattleReconnectController.ReconnectEvent"
+  ]
+ },
+ "Game.UI.Logic.UITutorialEmotionFieldItem": {
+  "OnViewWillDisappearEvent": [
+   "UITutorialLayer.ViewWillDisappearEvent"
+  ]
+ },
+ "Game.UI.Logic.UITutorialLayer": {
+  "OnPrepareViewDisappearEvent": [
+   "UITutorialLayer.PrepareViewDisappearEvent"
+  ],
+  "OnReconnectEvent": [
+   "BattleReconnectController.ReconnectEvent"
+  ]
+ },
+ "Game.UI.Logic.UITutorialLevelPlayingInstrutionLayer": {
+  "OnReconnectEvent": [
+   "BattleReconnectController.ReconnectEvent"
+  ]
+ },
+ "Game.UI.Logic.UITutorialLevelProfileBaseLayer": {
+  "OnReconnectEvent": [
+   "BattleReconnectController.ReconnectEvent"
+  ]
+ },
+ "Game.UI.Logic.UITutorialLevelVideoLayer": {
+  "OnReconnectEvent": [
+   "BattleReconnectController.ReconnectEvent"
+  ]
+ },
+ "UIActivityCommon": {
+  "RefreshActivityAward": [
+   "AtiveTaskController.RefreshActivityAward"
+  ],
+  "RefreshRedPoint": [
+   "ActiveTaskController.OnRedPointNewTask",
+   "AtiveTaskController.RefreshActivityAward"
+  ]
+ }
+}

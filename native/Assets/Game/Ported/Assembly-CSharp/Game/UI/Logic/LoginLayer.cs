@@ -275,6 +275,7 @@ namespace Game.UI.Logic
 		{
 		}
 
+		[EventMethod("SDK_Event_AccountLinkCallBack")]
 		private void OnAccountLinkCallback(params object[] param)
 		{
 			if (param == null || param.Length < 2)
@@ -295,6 +296,7 @@ namespace Game.UI.Logic
 			}
 		}
 
+		[EventMethod("SDK_Event_AccountLinkCheck")]
 		private void OnAccountLinkCallbackEvent(params object[] param)
 		{
 			if (param != null && param.Length >= 2)
@@ -312,6 +314,7 @@ namespace Game.UI.Logic
 			}
 		}
 
+		[EventMethod("SDK_Event_LoginSuccess")]
 		private void OnLoginSuccessEvent(params object[] param)
 		{
 			if (_enterGame)
