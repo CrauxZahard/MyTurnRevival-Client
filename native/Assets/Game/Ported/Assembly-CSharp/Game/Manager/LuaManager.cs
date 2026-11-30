@@ -2,8 +2,7 @@
 // Boot: MainScene.LoadAssetBundleFInish -> LuaManager.Instance.Init() -> LuaLoader, LuaState, libs, LuaBinder.Bind,
 // DelegateFactory.Init, LuaCoroutine.Register, printEx/printError, Start, DoFile("Main.lua"), Main(SysPlatform.IsDebug(), "android"),
 // LuaLooper. OpenLuaSocket/OpenLuaPB exist but are never called (as in the original).
-// REVIVAL: the lua-protobuf sub-libraries (pb.io/pb.conv/pb.buffer/pb.slice) are not declared in our tolua's LuaDLL, so they are
-// declared here (PBNative); the native libtolua must be built with starwing/lua-protobuf to have them (ours only has luaopen_pb).
+// The lua-protobuf sub-libraries (pb.io/conv/buffer/slice) are declared in the shell's LuaDLL (as in the game's tolua build).
 using System;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -46,6 +45,7 @@ namespace Game.Manager
 				OpenLibs();
 				lua.LuaSetTop(0);
 				LuaBinder.Bind(lua);
+				GameDelegateFactory.Register();   // REVIVAL: the game's delegate creators into the shell's DelegateFactory.dict
 				DelegateFactory.Init();
 				LuaCoroutine.Register(lua, this);
 				Register(lua);
@@ -84,20 +84,14 @@ namespace Game.Manager
 			lua.OpenLibs(LuaDLL.luaopen_bit);
 			lua.OpenLibs(LuaDLL.luaopen_pb);
 			lua.LuaSetField(-2, "pb");
-			// REVIVAL: our libtolua has only luaopen_pb (upstream tolua) and no game Lua uses pb.io/conv/buffer/slice. They are
-			// left out: P/Invoke declared in hot-update code has no body under HybridCLR (ExecutionEngineException), so the
-			// declarations stay below for when libtolua gets them and LuaDLL (shell) declares them.
-			if (false)
-			{
-				lua.OpenLibs(PBNative.luaopen_pb_io);
-				lua.LuaSetField(-2, "pb.io");
-				lua.OpenLibs(PBNative.luaopen_pb_conv);
-				lua.LuaSetField(-2, "pb.conv");
-				lua.OpenLibs(PBNative.luaopen_pb_buffer);
-				lua.LuaSetField(-2, "pb.buffer");
-				lua.OpenLibs(PBNative.luaopen_pb_slice);
-				lua.LuaSetField(-2, "pb.slice");
-			}
+			lua.OpenLibs(LuaDLL.luaopen_pb_io);
+			lua.LuaSetField(-2, "pb.io");
+			lua.OpenLibs(LuaDLL.luaopen_pb_conv);
+			lua.LuaSetField(-2, "pb.conv");
+			lua.OpenLibs(LuaDLL.luaopen_pb_buffer);
+			lua.LuaSetField(-2, "pb.buffer");
+			lua.OpenLibs(LuaDLL.luaopen_pb_slice);
+			lua.LuaSetField(-2, "pb.slice");
 			OpenCJson();
 		}
 
@@ -122,25 +116,25 @@ namespace Game.Manager
 		[MonoPInvokeCallback(typeof(LuaCSFunction))] // REVIVAL: see LuaOpen_Socket_Core
 		private static int LuaOpen_PB_IO(IntPtr L)
 		{
-			return PBNative.luaopen_pb_io(L);
+			return LuaDLL.luaopen_pb_io(L);
 		}
 
 		[MonoPInvokeCallback(typeof(LuaCSFunction))] // REVIVAL: see LuaOpen_Socket_Core
 		private static int LuaOpen_PB_BUFFER(IntPtr L)
 		{
-			return PBNative.luaopen_pb_buffer(L);
+			return LuaDLL.luaopen_pb_buffer(L);
 		}
 
 		[MonoPInvokeCallback(typeof(LuaCSFunction))] // REVIVAL: see LuaOpen_Socket_Core
 		private static int LuaOpen_PB_CONV(IntPtr L)
 		{
-			return PBNative.luaopen_pb_conv(L);
+			return LuaDLL.luaopen_pb_conv(L);
 		}
 
 		[MonoPInvokeCallback(typeof(LuaCSFunction))] // REVIVAL: see LuaOpen_Socket_Core
 		private static int LuaOpen_PB_SLICE(IntPtr L)
 		{
-			return PBNative.luaopen_pb_slice(L);
+			return LuaDLL.luaopen_pb_slice(L);
 		}
 
 		protected void OpenLuaSocket()
@@ -317,28 +311,6 @@ namespace Game.Manager
 		{
 			Debug.Log("~LuaManager was destroy");
 			Close();
-		}
-
-		// REVIVAL: LuaDLL.luaopen_pb_io/conv/buffer/slice of the original tolua build (lua-protobuf), missing in our LuaDLL.cs.
-		private static class PBNative
-		{
-#if !UNITY_EDITOR && UNITY_IPHONE
-			private const string LUADLL = "__Internal";
-#else
-			private const string LUADLL = "tolua";
-#endif
-
-			[DllImport(LUADLL, CallingConvention = CallingConvention.Cdecl)]
-			public static extern int luaopen_pb_io(IntPtr L);
-
-			[DllImport(LUADLL, CallingConvention = CallingConvention.Cdecl)]
-			public static extern int luaopen_pb_conv(IntPtr L);
-
-			[DllImport(LUADLL, CallingConvention = CallingConvention.Cdecl)]
-			public static extern int luaopen_pb_buffer(IntPtr L);
-
-			[DllImport(LUADLL, CallingConvention = CallingConvention.Cdecl)]
-			public static extern int luaopen_pb_slice(IntPtr L);
 		}
 	}
 }

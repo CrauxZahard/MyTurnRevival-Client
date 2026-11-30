@@ -28,3 +28,5 @@
 Assets/hotres/
 Assets/hotres.meta
 BundleMap.json
+Assets/Game/LuaWrap/
+Assets/Game/LuaWrap.meta

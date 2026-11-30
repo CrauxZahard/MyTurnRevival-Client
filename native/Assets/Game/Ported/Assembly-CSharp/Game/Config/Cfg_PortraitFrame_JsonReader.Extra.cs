@@ -7,9 +7,17 @@ namespace Game.Config
 {
 	public partial class Cfg_PortraitFrame_JsonReader
 	{
+		// Ported (2.1 arm64).
 		public static Cfg_PortraitFrame_JsonData GetConfig(int id)
 		{
-			return null;
+			Cfg_PortraitFrame_JsonData value = null;
+			Cfg_PortraitFrame_JsonReader reader = Tools.Singleton<Game.Manager.CfgMgr>.Ref().GetFile("Cfg_PortraitFrame_Json.json") as Cfg_PortraitFrame_JsonReader;
+			if (reader == null)
+			{
+				return null;
+			}
+			reader.mDataInFile.TryGetValue(id, out value);
+			return value;
 		}
 	}
 }

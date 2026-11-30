@@ -23,14 +23,18 @@ namespace Game.Config
 			return 0;
 		}
 
+		// Ported (2.1 arm64).
 		public int GetEquipLvUpId(int id, int lv)
 		{
-			return 0;
+			return id * 100 + lv;
 		}
 
+		// Ported (2.1 arm64; GetEquipLvUpId inlined).
 		public Cfg_EquipLvUp_JsonData GetEquipLvUpCfg(int id, int lv)
 		{
-			return null;
+			Cfg_EquipLvUp_JsonData value = null;
+			mDataInFile.TryGetValue(GetEquipLvUpId(id, lv), out value);
+			return value;
 		}
 	}
 }

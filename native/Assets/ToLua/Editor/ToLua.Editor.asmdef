@@ -1,0 +1,22 @@
+{
+    "name": "ToLua.Editor",
+    "rootNamespace": "",
+    "references": [
+        "ToLua",
+        "Game",
+        "Unity.TextMeshPro",
+        "UnityEngine.UI",
+        "Unity.Timeline"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": true,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

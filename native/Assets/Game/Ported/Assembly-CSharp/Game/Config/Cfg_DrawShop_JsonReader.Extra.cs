@@ -7,9 +7,17 @@ namespace Game.Config
 {
 	public partial class Cfg_DrawShop_JsonReader
 	{
+		// Ported (2.1 arm64).
 		public static Cfg_DrawShop_JsonData GetConfig(int id)
 		{
-			return null;
+			Cfg_DrawShop_JsonData value = null;
+			Cfg_DrawShop_JsonReader reader = Tools.Singleton<Game.Manager.CfgMgr>.Ref().GetFile("Cfg_DrawShop_Json.json") as Cfg_DrawShop_JsonReader;
+			if (reader == null)
+			{
+				return null;
+			}
+			reader.mDataInFile.TryGetValue(id, out value);
+			return value;
 		}
 	}
 }

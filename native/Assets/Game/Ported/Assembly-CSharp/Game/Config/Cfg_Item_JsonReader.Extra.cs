@@ -7,19 +7,63 @@ namespace Game.Config
 {
 	public partial class Cfg_Item_JsonReader
 	{
-		public Dictionary<int, Cfg_Item_JsonData> EquipItemTable;
+		// Ported (2.1 arm64): field initializers, .ctor, BuildIdToItemList, GetItemDataFromEquipCfgId, GetAllBattleItems.
+		public Dictionary<int, Cfg_Item_JsonData> EquipItemTable = new Dictionary<int, Cfg_Item_JsonData>();
 
-		public Dictionary<int, Cfg_Item_JsonData> HeroItemTable;
+		public Dictionary<int, Cfg_Item_JsonData> HeroItemTable = new Dictionary<int, Cfg_Item_JsonData>();
 
-		public Dictionary<int, Cfg_Item_JsonData> BattleItemTable;
+		public Dictionary<int, Cfg_Item_JsonData> BattleItemTable = new Dictionary<int, Cfg_Item_JsonData>();
+
+		public Cfg_Item_JsonReader()
+		{
+			finishInitCallback = (OnFinishInitCallback)System.Delegate.Combine(finishInitCallback, new OnFinishInitCallback(BuildIdToItemList));
+		}
 
 		private void BuildIdToItemList()
 		{
+			foreach (Cfg_Item_JsonData value in mDataInFile.Values)
+			{
+				switch (value.itemType)
+				{
+				case 6:
+					if (BattleItemTable.ContainsKey(value.para1))
+					{
+						UnityEngine.Debug.LogWarningFormat("Item Config Error! hero item{0} and item{1} has the same para1:{2}", BattleItemTable[value.para1].itemId, value.itemId, value.para1);
+					}
+					else
+					{
+						BattleItemTable.Add(value.para1, value);
+					}
+					break;
+				case 3:
+					if (HeroItemTable.ContainsKey(value.para1))
+					{
+						UnityEngine.Debug.LogWarningFormat("Item Config Error! hero item{0} and item{1} has the same para1:{2}", HeroItemTable[value.para1].itemId, value.itemId, value.para1);
+					}
+					else
+					{
+						HeroItemTable.Add(value.para1, value);
+					}
+					break;
+				case 5:
+					if (EquipItemTable.ContainsKey(value.para1))
+					{
+						UnityEngine.Debug.LogWarningFormat("Item Config Error! equip item{0} and item{1} has the same para1:{2}", EquipItemTable[value.para1].itemId, value.itemId, value.para1);
+					}
+					else
+					{
+						EquipItemTable.Add(value.para1, value);
+					}
+					break;
+				}
+			}
 		}
 
 		public Cfg_Item_JsonData GetItemDataFromEquipCfgId(int cfgId)
 		{
-			return null;
+			Cfg_Item_JsonData value = null;
+			EquipItemTable.TryGetValue(cfgId, out value);
+			return value;
 		}
 
 		public Cfg_Item_JsonData GetItemDataFromHeroCfgId(int cfgId)
@@ -34,7 +78,7 @@ namespace Game.Config
 
 		public Dictionary<int, Cfg_Item_JsonData> GetAllBattleItems()
 		{
-			return null;
+			return BattleItemTable;
 		}
 
 		public static List<Cfg_Item_JsonData> GetItemsByType(ItemType itemType)
@@ -47,9 +91,17 @@ namespace Game.Config
 			return 0;
 		}
 
+		// Ported (2.1 arm64).
 		public static Cfg_Item_JsonData GetConfig(int id)
 		{
-			return null;
+			Cfg_Item_JsonData value = null;
+			Cfg_Item_JsonReader cfg_Item_JsonReader = Tools.Singleton<Game.Manager.CfgMgr>.Ref().GetFile("Cfg_Item_Json.json") as Cfg_Item_JsonReader;
+			if (cfg_Item_JsonReader == null)
+			{
+				return null;
+			}
+			cfg_Item_JsonReader.mDataInFile.TryGetValue(id, out value);
+			return value;
 		}
 
 		public static Cfg_Item_JsonData GetConfigByParam(int param)
@@ -62,9 +114,17 @@ namespace Game.Config
 			return null;
 		}
 
+		// Ported (2.1 arm64).
 		public bool IsBeginData(int id, long severTime)
 		{
-			return false;
+			Cfg_Item_JsonReader reader = Tools.Singleton<Game.Manager.CfgMgr>.Ref().GetFile("Cfg_Item_Json.json") as Cfg_Item_JsonReader;
+			if (reader == null)
+			{
+				return true;
+			}
+			Cfg_Item_JsonData value = null;
+			reader.mDataInFile.TryGetValue(id, out value);
+			return value.beginDate <= severTime;
 		}
 	}
 }

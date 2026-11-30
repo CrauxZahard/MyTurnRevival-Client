@@ -25,14 +25,18 @@ namespace Game.Config
 			return 0;
 		}
 
+		// Ported (2.1 arm64).
 		public int GetHeroLvUpId(int heroCfgId, int heroLv)
 		{
-			return 0;
+			return heroCfgId * 100 + heroLv;
 		}
 
+		// Ported (2.1 arm64; GetHeroLvUpId inlined).
 		public Cfg_HeroLvUp_JsonData GetHeroLvUpCfg(int heroCfgId, int heroLv)
 		{
-			return null;
+			Cfg_HeroLvUp_JsonData value = null;
+			mDataInFile.TryGetValue(GetHeroLvUpId(heroCfgId, heroLv), out value);
+			return value;
 		}
 	}
 }

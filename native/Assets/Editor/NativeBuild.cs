@@ -2,6 +2,7 @@
 //   NativeBuild.Setup         player settings, HybridCLR install + settings, boot scene        (once / after Unity upgrades)
 //   NativeBuild.BuildContent  Game.dll + AOT metadata + bundles (native/BundleMap.json) + manifest.json -> Build/cdn/native/<Platform>/
 //   NativeBuild.BuildShell    HybridCLR generate + player build -> Build/shell/<Platform>/
+//   NativeBuild.GenLua        tolua wraps + LuaBinder for the original export list -> Assets/Game/LuaWrap/ (after import)
 // Common args: -buildTarget Win64|Android (Unity's own switch), -contentVersion <v>, -out <dir>, -gameServer <usercenter url>
 using System;
 using System.Collections.Generic;
@@ -91,6 +92,20 @@ public static class NativeBuild
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(BootScene, true) };
         AssetDatabase.SaveAssets();
         Debug.Log("[NativeBuild] setup done");
+    }
+
+    [MenuItem("Revival/Generate Lua wraps")]
+    public static void GenLua()
+    {
+        // tolua's generator (Assets/ToLua/Editor) with CustomSettings from tools/native_tolua_settings.py
+        // tolua skips a step while the editor is compiling (each step refreshes the AssetDatabase) unless its auto-generate
+        // flag is set, as for its own first-run generation
+        typeof(ToLuaMenu).GetField("beAutoGen", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static).SetValue(null, true);
+        ToLuaMenu.GenLuaDelegates();      // -> GameDelegateFactory.cs (registers into the shell's DelegateFactory.dict)
+        ToLuaMenu.GenerateClassWraps();
+        ToLuaMenu.GenLuaBinder();
+        AssetDatabase.Refresh();
+        Debug.Log("[NativeBuild] Lua wraps generated -> " + CustomSettings.saveDir);
     }
 
     [MenuItem("Revival/Build Content (active target)")]

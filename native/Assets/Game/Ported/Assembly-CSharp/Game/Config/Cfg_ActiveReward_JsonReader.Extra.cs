@@ -17,9 +17,14 @@ namespace Game.Config
 		{
 		}
 
+		// Ported (2.1 arm64).
 		public static bool IsAwardValid(Cfg_ActiveReward_JsonData config)
 		{
-			return false;
+			if (config == null)
+			{
+				return false;
+			}
+			return config.commonAward != 0 || config.choiceAward1 != 0;
 		}
 
 		public void GetSortedAwardsCfgs(int month, out List<Cfg_ActiveReward_JsonData> normalCfgs, out List<Cfg_ActiveReward_JsonData> forPayCfgs)

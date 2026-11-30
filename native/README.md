@@ -8,7 +8,9 @@ Plan and background: `docs/WINDOWS_PORT.md`; how the original assets were ripped
 | Path | What | In git |
 |---|---|---|
 | `Assets/Shell/` | Shell (AOT, in the binary): `Boot.cs` = manifest -> download changed files -> AOT metadata -> load `Game.dll` -> `Revival.Game.Entry.Start`. `link.xml` keeps engine APIs for future hot code | yes |
-| `Assets/ToLua/` | tolua# runtime (MIT, upstream `topameng/tolua`), native libs for Win64 + Android; `DelegateFactory` is filled by the game at runtime | yes |
+| `Assets/ToLua/` | tolua# runtime + `Editor/` wrap generator (MIT, upstream `topameng/tolua`). Native libs: Win64 `tolua.dll` from `tools/build_tolua.py` (tolua_runtime + lua-protobuf 0.3.2, as the game had), Android arm64 = the game's own `libtolua.so`. `DelegateFactory.dict` is filled by the game's generated `GameDelegateFactory` | yes |
+| `ToLuaTypes.txt` | The 351 types the original exported to Lua; `tools/native_tolua_settings.py` turns it into tolua's `CustomSettings.cs` | yes |
+| `Assets/Game/LuaWrap/` | Generated tolua wraps, `LuaBinder`, `GameDelegateFactory` (`NativeBuild.GenLua`) | no (generated) |
 | `Assets/Game/` | Hot-update assembly `Game` (HybridCLR). `Entry/` = our code (start, `RevivalConfig`) | yes |
 | `Assets/Game/Ported/` | The original game's C#, ported from the arm64 code (`PORTING.md`), same paths and GUIDs as the stubs | yes |
 | `Assets/Game/Generated/` | The not-yet-ported classes as stubs (from the rip) + `Protocol/` (protoc output) | no (generated) |
@@ -26,7 +28,9 @@ the AssetRipper export (`tools/rip_assets.py`), the extracted 2.1 Lua and cfg (`
 and protoc (`tools/bin/protoc/`: the official Google.Protobuf.Tools 3.21.12 package from nuget.org, unpacked).
 ```
 python -I tools/native_import.py     # rip -> Assets/hotres, Assets/Ripped, Game/Generated (+ protoc), Plugins/Ripped
+python -I tools/build_tolua.py       # Windows tolua.dll with the game's lua-protobuf (Android: the game's own libtolua.so)
 Unity -batchmode -quit -projectPath native -buildTarget Win64 -executeMethod NativeBuild.Setup
+Unity -batchmode -quit -projectPath native -buildTarget Win64 -executeMethod NativeBuild.GenLua   # tolua wraps, after each import
 Unity -batchmode -quit -projectPath native -buildTarget Win64 -executeMethod NativeBuild.BuildShell -development
 Unity -batchmode -quit -projectPath native -buildTarget Win64 -executeMethod NativeBuild.BuildContent -contentVersion 3.1.0-r1 [-gameServer http://127.0.0.1:10819]
 python -m http.server 10824 --bind 127.0.0.1 --directory native/Build/cdn    # dev CDN (10822 is the test server's WebSocket port)
@@ -45,8 +49,8 @@ build takes the AOT metadata HybridCLR produced for that shell.
 
 ## Status
 P0 done (2026-11-30): shell + hot update on Windows and Android.
-P1 in progress (2026-11-30): the original boot runs on Windows from ported C# (`Assets/Game/Ported`, 228 classes): Scene_Main ->
-bundles, configs (with `content/` patches and English) -> server list -> Scene_Login with the original login layer -> guest login
-(usercenter loginWeb) -> TCP -> 1002 -> the server's player record arrives. Open: the models `LoginController.InitData` fills
-(cards, heroes, items, ...), the Lua start (`protoc.lua` needs the newer lua-protobuf the game's libtolua had: rebuild libtolua),
-the tolua wraps + `LuaBinder` (placeholder in `Entry/`), UI texts baked into the CN prefabs (`content/ui_text.json`), Android.
+P1 (2026-11-30/12-01), Windows: the original boot runs from ported C# (`Assets/Game/Ported`, ~300 classes): Scene_Main -> bundles,
+configs (with `content/` patches and English) -> server list -> login screen -> guest login -> TCP -> 1002 -> the player record
+fills all models -> Scene_Home. The game's Lua runs (tolua wraps for the original 351 types, lua-protobuf 0.3.2, the revival's
+Lua modules start). Open: the lobby itself (`HomeScene`, `UILobbyMainUILayer` and the lobby layers are still stubs), UI texts baked
+into the CN prefabs (`content/ui_text.json`), Android build of this stage.

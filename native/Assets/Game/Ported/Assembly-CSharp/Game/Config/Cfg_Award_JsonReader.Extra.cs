@@ -17,9 +17,17 @@ namespace Game.Config
 		{
 		}
 
+		// Ported (2.1 arm64).
 		public static Cfg_Award_JsonData GetConfig(int id)
 		{
-			return null;
+			Cfg_Award_JsonData value = null;
+			Cfg_Award_JsonReader reader = Tools.Singleton<Game.Manager.CfgMgr>.Ref().GetFile("Cfg_Award_Json.json") as Cfg_Award_JsonReader;
+			if (reader == null)
+			{
+				return null;
+			}
+			reader.mDataInFile.TryGetValue(id, out value);
+			return value;
 		}
 	}
 }

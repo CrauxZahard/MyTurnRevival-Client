@@ -25,9 +25,17 @@ namespace Game.Config
 			return false;
 		}
 
+		// Ported (2.1 arm64).
 		public static Cfg_HeroTalent_JsonData GetConfig(int id)
 		{
-			return null;
+			Cfg_HeroTalent_JsonData value = null;
+			Cfg_HeroTalent_JsonReader reader = Tools.Singleton<Game.Manager.CfgMgr>.Ref().GetFile("Cfg_HeroTalent_Json.json") as Cfg_HeroTalent_JsonReader;
+			if (reader == null)
+			{
+				return null;
+			}
+			reader.mDataInFile.TryGetValue(id, out value);
+			return value;
 		}
 
 		private static List<int> GetHeroSkillList(int heroID)

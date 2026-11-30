@@ -7,9 +7,17 @@ namespace Game.Config
 {
 	public partial class Cfg_SkillDefine_JsonReader
 	{
+		// Ported (2.1 arm64).
 		public static Cfg_SkillDefine_JsonData GetConfig(int id)
 		{
-			return null;
+			Cfg_SkillDefine_JsonData value = null;
+			Cfg_SkillDefine_JsonReader reader = Tools.Singleton<Game.Manager.CfgMgr>.Ref().GetFile("Cfg_SkillDefine_Json.json") as Cfg_SkillDefine_JsonReader;
+			if (reader == null)
+			{
+				return null;
+			}
+			reader.mDataInFile.TryGetValue(id, out value);
+			return value;
 		}
 	}
 }

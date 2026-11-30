@@ -7,9 +7,18 @@ namespace Game.Config
 {
 	public partial class Cfg_SelectAward_JsonReader
 	{
+		// Ported (2.1 arm64).
 		public List<Cfg_SelectAward_JsonData> GetSelectAwards(int selectId)
 		{
-			return null;
+			List<Cfg_SelectAward_JsonData> list = new List<Cfg_SelectAward_JsonData>();
+			foreach (Cfg_SelectAward_JsonData value in mDataInFile.Values)
+			{
+				if (value.selectId == selectId)
+				{
+					list.Add(value);
+				}
+			}
+			return list;
 		}
 	}
 }
