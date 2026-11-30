@@ -1,0 +1,34 @@
+<!-- Keep engine and library code that hot-updated game code may call later (the shell is rarely rebuilt).
+     HybridCLR adds a generated link.xml for what the current Game.dll uses; this one covers the future. -->
+<linker>
+  <assembly fullname="mscorlib" preserve="all"/>
+  <assembly fullname="System" preserve="all"/>
+  <assembly fullname="System.Core" preserve="all"/>
+  <assembly fullname="System.Xml" preserve="all"/>
+  <assembly fullname="UnityEngine" preserve="all"/>
+  <assembly fullname="UnityEngine.CoreModule" preserve="all"/>
+  <assembly fullname="UnityEngine.AnimationModule" preserve="all"/>
+  <assembly fullname="UnityEngine.AssetBundleModule" preserve="all"/>
+  <assembly fullname="UnityEngine.AudioModule" preserve="all"/>
+  <assembly fullname="UnityEngine.DirectorModule" preserve="all"/>
+  <assembly fullname="UnityEngine.ImageConversionModule" preserve="all"/>
+  <assembly fullname="UnityEngine.IMGUIModule" preserve="all"/>
+  <assembly fullname="UnityEngine.InputLegacyModule" preserve="all"/>
+  <assembly fullname="UnityEngine.JSONSerializeModule" preserve="all"/>
+  <assembly fullname="UnityEngine.ParticleSystemModule" preserve="all"/>
+  <assembly fullname="UnityEngine.Physics2DModule" preserve="all"/>
+  <assembly fullname="UnityEngine.PhysicsModule" preserve="all"/>
+  <assembly fullname="UnityEngine.TextRenderingModule" preserve="all"/>
+  <assembly fullname="UnityEngine.TextCoreFontEngineModule" preserve="all"/>
+  <assembly fullname="UnityEngine.TextCoreTextEngineModule" preserve="all"/>
+  <assembly fullname="UnityEngine.UIModule" preserve="all"/>
+  <assembly fullname="UnityEngine.UnityWebRequestModule" preserve="all"/>
+  <assembly fullname="UnityEngine.UnityWebRequestAudioModule" preserve="all"/>
+  <assembly fullname="UnityEngine.UnityWebRequestTextureModule" preserve="all"/>
+  <assembly fullname="UnityEngine.VideoModule" preserve="all"/>
+  <assembly fullname="UnityEngine.UI" preserve="all"/>
+  <assembly fullname="Unity.TextMeshPro" preserve="all"/>
+  <assembly fullname="Unity.Timeline" preserve="all"/>
+  <assembly fullname="ToLua" preserve="all"/>
+  <assembly fullname="Shell" preserve="all"/>
+</linker>

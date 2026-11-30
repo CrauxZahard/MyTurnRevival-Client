@@ -1,0 +1,198 @@
+// Batch-mode build steps for the native client (see native/README.md). Each step is a static method for -executeMethod.
+//   NativeBuild.Setup         player settings, HybridCLR install + settings, boot scene        (once / after Unity upgrades)
+//   NativeBuild.BuildContent  Game.dll + AOT metadata + bundles + manifest.json -> Build/cdn/native/<Platform>/
+//   NativeBuild.BuildShell    HybridCLR generate + player build -> Build/shell/<Platform>/
+// Common args: -buildTarget Win64|Android (Unity's own switch), -contentVersion <v>, -out <dir>
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text.RegularExpressions;
+using HybridCLR.Commands;
+using HybridCLR.Settings;
+using UnityEditor;
+using UnityEditor.Build;
+using UnityEditor.SceneManagement;
+using UnityEditorInternal;
+using UnityEngine;
+
+public static class NativeBuild
+{
+    const string BootScene = "Assets/Shell/Boot.unity";
+    const string GameAsmdef = "Assets/Game/Game.asmdef";
+    const string LuaDir = "Assets/Ripped/Lua";
+    const string Company = "Eclip5e", Product = "My Turn Revival";
+
+    // bundle name -> asset paths (P0: login screen only; grows with the port)
+    static readonly Dictionary<string, string[]> UiBundles = new Dictionary<string, string[]>
+    {
+        { "ui_login", new[] { "Assets/Ripped/AssetBundles/assets/hotres/ui/ui_maincommon/hotres/ui/ui_maincommon/ui_maincommon_signin/UI_Login_LoginLayer_Prefab.prefab" } },
+    };
+
+    static string Arg(string name, string def = null)
+    {
+        var a = Environment.GetCommandLineArgs();
+        int i = Array.IndexOf(a, name);
+        return i >= 0 && i + 1 < a.Length ? a[i + 1] : def;
+    }
+
+    static string PlatformFolder(BuildTarget t) =>
+        t == BuildTarget.Android ? "Android" : t == BuildTarget.StandaloneWindows64 ? "StandaloneWindows64" : t.ToString();
+
+    static string ProjectDir => Path.GetDirectoryName(Application.dataPath);
+
+    [MenuItem("Revival/Setup")]
+    public static void Setup()
+    {
+        PlayerSettings.companyName = Company;
+        PlayerSettings.productName = Product;
+        PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.eclip5e.myturn.native");
+        PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Standalone, "com.eclip5e.myturn.native");
+        foreach (var t in new[] { NamedBuildTarget.Standalone, NamedBuildTarget.Android })
+        {
+            PlayerSettings.SetScriptingBackend(t, ScriptingImplementation.IL2CPP);
+            PlayerSettings.SetApiCompatibilityLevel(t, ApiCompatibilityLevel.NET_Unity_4_8);
+            PlayerSettings.SetManagedStrippingLevel(t, ManagedStrippingLevel.Minimal);
+        }
+        PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+        PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
+        PlayerSettings.stripEngineCode = false;          // hot code may use any engine API
+        PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
+        PlayerSettings.allowedAutorotateToPortrait = false;
+        PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
+        PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+        PlayerSettings.defaultScreenWidth = 1280;
+        PlayerSettings.defaultScreenHeight = 720;
+        PlayerSettings.resizableWindow = true;
+        PlayerSettings.runInBackground = true;
+        PlayerSettings.insecureHttpOption = InsecureHttpOption.AlwaysAllowed;   // dev CDN is plain http; release uses https
+
+        // HybridCLR: Game is the hot-update assembly
+        var settings = HybridCLRSettings.instance;
+        settings.enable = true;
+        settings.hotUpdateAssemblyDefinitions = new[] { AssetDatabase.LoadAssetAtPath<AssemblyDefinitionAsset>(GameAsmdef) };
+        HybridCLRSettings.Save();
+        var installer = new HybridCLR.Installer.InstallerController();
+        if (!installer.HasInstalledHybridCLR())
+        {
+            Debug.Log("[NativeBuild] installing HybridCLR (il2cpp_plus + hybridclr sources)");
+            installer.InstallDefaultHybridCLR();
+        }
+
+        // (TextMesh Pro essentials: unpacked by tools/native_import.py; AssetDatabase.ImportPackage is async in batch mode)
+
+        // boot scene: one GameObject with the shell's Boot component
+        if (!File.Exists(BootScene))
+        {
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            new GameObject("Boot").AddComponent<Revival.Shell.Boot>();
+            EditorSceneManager.SaveScene(scene, BootScene);
+        }
+        EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(BootScene, true) };
+        AssetDatabase.SaveAssets();
+        Debug.Log("[NativeBuild] setup done");
+    }
+
+    [MenuItem("Revival/Build Content (active target)")]
+    public static void BuildContent()
+    {
+        var target = EditorUserBuildSettings.activeBuildTarget;
+        string version = Arg("-contentVersion", DateTime.UtcNow.ToString("yyyyMMdd.HHmm"));
+        string outDir = Path.GetFullPath(Arg("-out", Path.Combine(ProjectDir, "Build", "cdn", "native")));
+        string dir = Path.Combine(outDir, PlatformFolder(target));
+        if (Directory.Exists(dir)) Directory.Delete(dir, true);
+        Directory.CreateDirectory(Path.Combine(dir, "bundles"));
+
+        // 1. hot-update code
+        CompileDllCommand.CompileDll(target);
+        string dllDir = HybridCLR.SettingsUtil.GetHotUpdateDllsOutputDirByTarget(target);
+        File.Copy(Path.Combine(dllDir, "Game.dll"), Path.Combine(dir, "Game.dll.bytes"));
+
+        // 2. AOT metadata for generics used by hot code (IL2CPP); comes from the last shell build of this target
+        var aot = new List<string>();
+        string stripDir = HybridCLR.SettingsUtil.GetAssembliesPostIl2CppStripDir(target);
+        string refs = "Assets/" + HybridCLRSettings.instance.outputAOTGenericReferenceFile;
+        if (File.Exists(refs) && Directory.Exists(stripDir))
+        {
+            Directory.CreateDirectory(Path.Combine(dir, "aot"));
+            foreach (Match m in Regex.Matches(File.ReadAllText(refs), "\"([\\w.]+\\.dll)\""))
+            {
+                string src = Path.Combine(stripDir, m.Groups[1].Value);
+                if (!File.Exists(src)) continue;
+                string name = "aot/" + m.Groups[1].Value + ".bytes";
+                File.Copy(src, Path.Combine(dir, name), true);
+                aot.Add(name);
+            }
+        }
+        else Debug.LogWarning("[NativeBuild] no AOT metadata yet (build the shell for this target first)");
+
+        // 3. bundles: lua (all game Lua as TextAssets) + UI
+        var builds = new List<AssetBundleBuild>
+        {
+            new AssetBundleBuild { assetBundleName = "lua", assetNames = Directory.GetFiles(LuaDir, "*.bytes").Select(p => p.Replace('\\', '/')).ToArray() },
+        };
+        foreach (var kv in UiBundles) builds.Add(new AssetBundleBuild { assetBundleName = kv.Key, assetNames = kv.Value });
+        var tmp = Path.Combine(ProjectDir, "Build", "bundles_tmp", PlatformFolder(target));
+        Directory.CreateDirectory(tmp);
+        var manifest = BuildPipeline.BuildAssetBundles(tmp, builds.ToArray(), BuildAssetBundleOptions.ChunkBasedCompression, target);
+        if (manifest == null) throw new Exception("bundle build failed");
+        foreach (var b in manifest.GetAllAssetBundles()) File.Copy(Path.Combine(tmp, b), Path.Combine(dir, "bundles", b), true);
+
+        // 4. manifest.json
+        var files = Directory.GetFiles(dir, "*", SearchOption.AllDirectories).Select(p => new
+        {
+            name = p.Substring(dir.Length + 1).Replace('\\', '/'),
+            md5 = Md5(p),
+            size = new FileInfo(p).Length,
+        }).OrderBy(f => f.name).ToList();
+        string json = "{\n  \"version\": \"" + version + "\",\n  \"minShell\": 1,\n  \"downloadUrl\": \"https://myturn.eclip5e.com/\",\n" +
+                      "  \"entryAssembly\": \"Game\",\n  \"entryType\": \"Revival.Game.Entry\",\n" +
+                      "  \"aotMetadata\": [" + string.Join(", ", aot.Select(a => "\"" + a + "\"")) + "],\n  \"files\": [\n" +
+                      string.Join(",\n", files.Select(f => $"    {{\"name\": \"{f.name}\", \"md5\": \"{f.md5}\", \"size\": {f.size}}}")) +
+                      "\n  ]\n}\n";
+        File.WriteAllText(Path.Combine(dir, "manifest.json"), json);
+        Debug.Log($"[NativeBuild] content {version} for {target}: {files.Count} files -> {dir}");
+    }
+
+    [MenuItem("Revival/Build Shell (active target)")]
+    public static void BuildShell()
+    {
+        var target = EditorUserBuildSettings.activeBuildTarget;
+        string outDir = Path.GetFullPath(Arg("-out", Path.Combine(ProjectDir, "Build", "shell", PlatformFolder(target))));
+        // CDN baked into the shell (Android has no command line): -cdn <url>; without it Boot.DefaultCdn is used
+        const string cdnFile = "Assets/Shell/Resources/shell_cdn.txt";
+        string cdn = Arg("-cdn");
+        if (cdn != null)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(cdnFile));
+            File.WriteAllText(cdnFile, cdn);
+            AssetDatabase.ImportAsset(cdnFile);
+        }
+        else if (File.Exists(cdnFile)) AssetDatabase.DeleteAsset(cdnFile);
+        PrebuildCommand.GenerateAll();
+#if UNITY_EDITOR_WIN
+        // HybridCLR's AOT-strip step builds with "create Visual Studio solution" on; make sure the real build is an exe
+        UnityEditor.WindowsStandalone.UserBuildSettings.createSolution = false;
+#endif
+        EditorUserBuildSettings.buildScriptsOnly = false;
+        EditorUserBuildSettings.exportAsGoogleAndroidProject = false;
+        string path = target == BuildTarget.Android ? Path.Combine(outDir, "MyTurnRevival.apk") : Path.Combine(outDir, "MyTurnRevival.exe");
+        var opts = new BuildPlayerOptions
+        {
+            scenes = new[] { BootScene },
+            locationPathName = path,
+            target = target,
+            options = Arg("-development") != null || Environment.GetCommandLineArgs().Contains("-development") ? BuildOptions.Development : BuildOptions.None,
+        };
+        var report = BuildPipeline.BuildPlayer(opts);
+        if (report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded)
+            throw new Exception("shell build failed: " + report.summary.result);
+        Debug.Log($"[NativeBuild] shell -> {path} ({report.summary.totalSize / 1048576} MB)");
+    }
+
+    static string Md5(string path)
+    {
+        using (var s = File.OpenRead(path)) return string.Concat(MD5.Create().ComputeHash(s).Select(b => b.ToString("x2")));
+    }
+}

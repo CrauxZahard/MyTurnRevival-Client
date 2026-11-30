@@ -7,7 +7,7 @@ bodies anyway (the port writes them).
 - explicit `IList.get_Item`/`set_Item` (and IDictionary) accessor methods -> explicit indexers (CS0683/CS0535)
 - `BlendWeights` (removed engine enum) -> `SkinWeights` (CS0619)
 
-Usage: python -I tools/rip_fix_stubs.py <project>
+Usage: python -I tools/rip_fix_stubs.py <project or folder of .cs files>
 """
 import re
 import sys
@@ -54,7 +54,9 @@ def fix_accessors(txt):
 
 
 def main():
-    root = Path(sys.argv[1]) / 'Assets'
+    root = Path(sys.argv[1])
+    if (root / 'Assets').is_dir():
+        root = root / 'Assets'
     n = 0
     for cs in root.rglob('*.cs'):
         if 'PackageCache' in cs.parts:
