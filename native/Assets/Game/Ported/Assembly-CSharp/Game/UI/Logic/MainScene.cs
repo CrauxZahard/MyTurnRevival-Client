@@ -99,7 +99,8 @@ namespace Game.UI.Logic
 		private void ClearAppData()
 		{
 			Singleton<AssetBundleModel>.Ref();
-			CheckDownloadMgr.CheckAndClearAppVersion();
+			// REVIVAL: the old in-app updater (CheckDownloadMgr) does not run: the shell downloads and updates everything
+			// before this code starts. Original: CheckDownloadMgr.CheckAndClearAppVersion();
 		}
 
 		private void InitAssetBundleManager()
@@ -164,7 +165,8 @@ namespace Game.UI.Logic
 
 		private void ReplaceScene()
 		{
-			if (!GetSererlistSuccess && !new CheckDownloadMgr().CheckObb())
+			// REVIVAL: no OBB step (the shell delivers all content). Original: && !new CheckDownloadMgr().CheckObb()
+			if (!GetSererlistSuccess)
 			{
 				Singleton<LoginController>.Ref().LoginStep(LoginModel.LoginStep.LoginScene);
 				GameSceneManager.Instance.EnterLoginScene(false);

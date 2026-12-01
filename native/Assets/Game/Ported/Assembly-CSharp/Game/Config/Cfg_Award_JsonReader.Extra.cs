@@ -8,13 +8,41 @@ namespace Game.Config
 {
 	public partial class Cfg_Award_JsonReader
 	{
+		// Ported (2.1 arm64).
 		public List<ItemModel.Item> BuildAwardItemList(int rankAwardId)
 		{
-			return null;
+			List<ItemModel.Item> itemList = new List<ItemModel.Item>();
+			AddAwardItemToList(rankAwardId, ref itemList);
+			return itemList;
 		}
 
+		// Ported (2.1 arm64).
 		public void AddAwardItemToList(int rankAwardId, ref List<ItemModel.Item> itemList)
 		{
+			if (itemList == null)
+			{
+				return;
+			}
+			Cfg_Award_JsonData value = null;
+			if (mDataInFile.TryGetValue(rankAwardId, out value))
+			{
+				if (value.itemId1 != 0)
+				{
+					itemList.Add(new ItemModel.Item(value.itemId1, value.itemNum1));
+				}
+				if (value.itemId2 != 0)
+				{
+					itemList.Add(new ItemModel.Item(value.itemId2, value.itemNum2));
+				}
+				if (value.itemId3 != 0)
+				{
+					itemList.Add(new ItemModel.Item(value.itemId3, value.itemNum3));
+				}
+			}
+			else
+			{
+				UnityEngine.Debug.LogWarningFormat("{0} is not exsit in award table.", rankAwardId);
+			}
 		}
 
 		// Ported (2.1 arm64).

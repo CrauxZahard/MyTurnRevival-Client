@@ -1,4 +1,4 @@
-// Partly ported: GetChannelId (the rest of this Feiyu SDK wrapper is still a stub; the revival runs without the SDK).
+// Partly ported: GetChannelId, DoUserCenter/ServiceShowService -> revival website (the rest of this Feiyu SDK wrapper is still a stub; the revival runs without the SDK).
 namespace Game.SDK
 {
 	public class SDKFeiyu : SDKInterface
@@ -50,6 +50,16 @@ namespace Game.SDK
 
 		public void DoUserCenter(int roleId, string roleName)
 		{
+			// REVIVAL: the Feiyu account page is gone; open the revival website's account page (as the APK's RevivalWeb.userCenter)
+			UnityEngine.Application.OpenURL(RevivalSite() + "account.html");
+		}
+
+		// REVIVAL: website from the login reply's appUrl (the server decides), else the live site
+		private static string RevivalSite()
+		{
+			string url = Tools.Singleton<Game.Model.LoginModel>.Ref().appUrl;
+			if (string.IsNullOrEmpty(url)) url = "https://myturn.eclip5e.com/";
+			return url.EndsWith("/") ? url : url + "/";
 		}
 
 		public string GetChannelId()
@@ -84,6 +94,8 @@ namespace Game.SDK
 
 		public void ServiceShowService(int serverId, int playerId, string playerName, int playerLevel, int vipLevel, string gameVersion, string uuid, bool enterGame)
 		{
+			// REVIVAL: the Feiyu support page is gone; open the revival website (as the APK's RevivalWeb.support)
+			UnityEngine.Application.OpenURL(RevivalSite());
 		}
 
 		public void ConfirmMigrationCode(string migrationCode)

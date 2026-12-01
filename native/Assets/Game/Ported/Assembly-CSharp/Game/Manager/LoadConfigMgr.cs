@@ -1,6 +1,5 @@
 // Ported from the 2.1 arm64 IL2CPP code (Game.Manager.LoadConfigMgr incl. <>c and <LoadCfgAsync>b__70_1). All ported.
-// REVIVAL: LoadAll loads _configNameAry with LoadCfg (sequential) instead of LoadCfgAsync (docs/CLIENT_PATCHES.md);
-// LoadCfgAsync itself is kept as in the original.
+// Nothing changed: the APK's "load configs sequentially" patch is fixed at its cause instead (CfgMgr.Add locks).
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
@@ -301,10 +300,7 @@ namespace Game.Manager
 			LoadCfg(_configNameAryMainScene);
 			Singleton<LanguageMgr>.Ref().Init();
 			LoadCfg(_configNameArySpecial);
-			// REVIVAL: the original ends with LoadCfgAsync(_configNameAry): one Task per table, each calling
-			// CfgMgr.Add -> Dictionary.Add without a lock, which loses tables (then login fails with an NRE in
-			// HeroCard.InitSkin). It blocked on Task.WaitAll anyway, so load them one after another.
-			LoadCfg(_configNameAry);
+			LoadCfgAsync(_configNameAry);   // parallel, as the original (CfgMgr.Add now locks)
 		}
 
 		public static Cfg_GlobalConfig_JsonData GetGlobalConfig(string key)

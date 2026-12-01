@@ -363,6 +363,24 @@ def main():
     print(f'english images: {n_en} new _en bundles, {n_carried} carried' +
           (f', not found: {" ".join(missing_en)}' if missing_en else ''))
 
+    # 6a1. REVIVAL-TODO (stand-in): pictures the game looks for under a name the 2.1 bundles don't have. LoginLayer.OnEnter puts
+    #      Cfg_ResourceCode "UI_Lobby_SignIn_BG" (SglPic_Bg/UI_Lobby_SignIn_BG.png) on its background if that loads; in
+    #      2.1 it doesn't, and the characters on the login screen are the Spine KV animation over a faded backdrop. Without
+    #      Spine the backdrop alone shows, so ship the boot scene's static KV picture under that name. Proper: the
+    #      KV animation itself without Spine (its bone tracks baked into a Unity animation), then drop this.
+    for src_rel, dst_rel in [('Ripped/Resources/splash/GameBg.png', 'hotres/sglpic/sglpic_bg/UI_Lobby_SignIn_BG.png')]:
+        src, dst = NATIVE / 'Assets' / src_rel, NATIVE / 'Assets' / dst_rel
+        if not src.exists():
+            print(f'  {dst_rel}: source {src_rel} not imported')
+            continue
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, dst)
+        meta = Path(str(src) + '.meta').read_text(encoding='utf-8')
+        guid = hashlib.md5(('revival-extra:' + dst_rel.lower()).encode()).hexdigest()
+        Path(str(dst) + '.meta').write_text(GUID_RE.sub(f'guid: {guid}', meta, count=1), encoding='utf-8')
+        bundle_map['assets/' + Path(dst_rel).with_suffix('').as_posix().lower() + '.bundle'] = ['Assets/' + dst_rel]
+        print(f'  extra picture: {dst_rel} (from {src_rel})')
+
     # 6a2. content/native/sprites/<Sprite>.png: replace a sprite's picture inside its atlas (same size), e.g. the login logo
     from PIL import Image
     sprite_files = {p.stem.lower(): p for p in [*hot.rglob('*.asset'), *ripped.rglob('*.asset')]}

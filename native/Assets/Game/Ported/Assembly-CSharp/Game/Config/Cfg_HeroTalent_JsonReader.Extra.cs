@@ -19,10 +19,24 @@ namespace Game.Config
 			return false;
 		}
 
+		// Ported (2.1 arm64).
 		public static bool TryGetHeroTalentBySkill(int skillID, int heroID, int talentID, out Cfg_HeroTalent_JsonData talentCfg)
 		{
 			talentCfg = null;
-			return false;
+			Cfg_SkillDefine_JsonData config = Cfg_SkillDefine_JsonReader.GetConfig(skillID);
+			if (config == null)
+			{
+				return false;
+			}
+			if (config.skill_type == 7)
+			{
+				return false;
+			}
+			if (!GetHeroSkillList(heroID).Contains(skillID))
+			{
+				talentCfg = GetConfig(talentID);
+			}
+			return talentCfg != null;
 		}
 
 		// Ported (2.1 arm64).
@@ -38,9 +52,30 @@ namespace Game.Config
 			return value;
 		}
 
+		// Ported (2.1 arm64).
 		private static List<int> GetHeroSkillList(int heroID)
 		{
-			return null;
+			List<int> skillList = new List<int>();
+			Cfg_Hero_JsonData config = Cfg_Hero_JsonReader.GetConfig(heroID);
+			if (config != null)
+			{
+				if (!string.IsNullOrEmpty(config.skills))
+				{
+					System.Array.ForEach(config.skills.Split(';'), (string s) =>
+					{
+						skillList.Add(int.Parse(s));
+					});
+				}
+				if (!string.IsNullOrEmpty(config.derivedSkill))
+				{
+					string[] array = config.derivedSkill.Split(';');
+					for (int i = 0; i < array.Length; i++)
+					{
+						skillList.Add(int.Parse(array[i]));
+					}
+				}
+			}
+			return skillList;
 		}
 	}
 }

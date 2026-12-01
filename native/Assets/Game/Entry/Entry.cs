@@ -2,6 +2,7 @@
 // Starts the original game: loads our scene bundle and opens Scene_Main, whose MainScene (ported) does the original boot:
 // managers, main manifest + base bundles, configs, Lua, server list, then Scene_Login.
 // Test hooks: -autoLogin <s> presses the login button after <s> seconds (guest login, as a player would);
+// -autoClick <Method> then calls that button handler on the lobby's UI (e.g. OnClickEnterShop, OnClickSetting);
 // -shot <png> [-shotDelay <s>] [-quitAfterShot] saves a screenshot.
 using System;
 using System.Collections;
@@ -13,7 +14,7 @@ namespace Revival.Game
 {
     public static class Entry
     {
-        public const string GameCodeVersion = "p1-10";   // changes with this DLL; logged at start
+        public const string GameCodeVersion = "p1-11";   // changes with this DLL; logged at start
 
         public const string SceneBundle = "scenes.bundle";
         public const string FirstScene = "Scene_Main";
@@ -53,7 +54,8 @@ namespace Revival.Game
                 float delay = float.TryParse(Arg("-shotDelay"), out var d) ? d : 10f;
                 yield return new WaitForSecondsRealtime(delay);
                 yield return new WaitForEndOfFrame();
-                var tex = ScreenCapture.CaptureScreenshotAsTexture();
+                // -batchmode (no window, for tests): there is no screen to read, so render the cameras into a texture
+                var tex = Application.isBatchMode ? RenderCameras(1280, 720) : ScreenCapture.CaptureScreenshotAsTexture();
                 File.WriteAllBytes(shot, tex.EncodeToPNG());
                 Debug.Log("[Game] screenshot " + shot);
                 if (Array.IndexOf(Environment.GetCommandLineArgs(), "-quitAfterShot") >= 0)
@@ -67,6 +69,50 @@ namespace Revival.Game
             var layer = FindFirstObjectByType<global::Game.UI.Logic.LoginLayer>();
             Debug.Log("[Game] autoLogin: " + (layer != null ? "pressing start" : "no login layer"));
             if (layer != null) layer.OnClickStart();
+
+            // -autoClick <Method>: once the lobby is up, call that button handler of the lobby layer (as a tap would)
+            string click = Arg("-autoClick");
+            if (click == null) yield break;
+            global::Game.UI.Logic.UILobbyMainUILayer lobby = null;
+            for (float t = 0; t < 60 && lobby == null; t += 0.5f)
+            {
+                yield return new WaitForSecondsRealtime(0.5f);
+                lobby = FindFirstObjectByType<global::Game.UI.Logic.UILobbyMainUILayer>();
+            }
+            yield return new WaitForSecondsRealtime(2f);
+            // the handler may sit on the lobby layer or on one of its parts (top bar, rank panel, ...)
+            const System.Reflection.BindingFlags F = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+            foreach (var mb in FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None))
+            {
+                var m = mb.GetType().GetMethod(click, F);
+                if (m == null || !mb.isActiveAndEnabled) continue;
+                Debug.Log($"[Game] autoClick {click} on {mb.GetType().Name}");
+                m.Invoke(mb, m.GetParameters().Length == 0 ? null : new object[m.GetParameters().Length]);
+                yield break;
+            }
+            Debug.Log($"[Game] autoClick {click}: no active component has it");
+        }
+
+        static Texture2D RenderCameras(int w, int h)
+        {
+            var rt = RenderTexture.GetTemporary(w, h, 24, RenderTextureFormat.ARGB32);
+            var cams = Camera.allCameras;
+            Array.Sort(cams, (a, b) => a.depth.CompareTo(b.depth));
+            foreach (var cam in cams)
+            {
+                var prev = cam.targetTexture;
+                cam.targetTexture = rt;
+                cam.Render();
+                cam.targetTexture = prev;
+            }
+            var old = RenderTexture.active;
+            RenderTexture.active = rt;
+            var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+            tex.Apply();
+            RenderTexture.active = old;
+            RenderTexture.ReleaseTemporary(rt);
+            return tex;
         }
 
         static string Arg(string name)

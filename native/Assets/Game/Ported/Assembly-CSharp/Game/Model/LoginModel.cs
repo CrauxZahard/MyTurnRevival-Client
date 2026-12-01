@@ -316,7 +316,10 @@ namespace Game.Model
 			}
 			if (!string.IsNullOrEmpty(ip))
 			{
-				// REVIVAL: the usercenter hands out the host as the emulator/loopback sees it; map it to the usercenter's host.
+				// REVIVAL-TODO: the usercenter hands out the game host for the APK (the emulator's 10.0.2.2, or 127.0.0.1 for the
+				// APK's WebSocket relay), so it is mapped to the usercenter's host here. Proper: the client's own game transport
+				// (TCP for dev, wss://<server>/ws for the HTTPS-only live host, what the APK needed a Java relay for), and the
+				// server answering with what a native client should use.
 				Singleton<LoginController>.Ref().SetServerInfo(Revival.Game.RevivalConfig.MapGameHost(ip), port);
 			}
 		}

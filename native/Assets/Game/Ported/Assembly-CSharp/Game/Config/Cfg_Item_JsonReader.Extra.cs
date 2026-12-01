@@ -66,14 +66,20 @@ namespace Game.Config
 			return value;
 		}
 
+		// Ported (2.1 arm64).
 		public Cfg_Item_JsonData GetItemDataFromHeroCfgId(int cfgId)
 		{
-			return null;
+			Cfg_Item_JsonData value = null;
+			HeroItemTable.TryGetValue(cfgId, out value);
+			return value;
 		}
 
+		// Ported (2.1 arm64).
 		public Cfg_Item_JsonData GetItemDataFromBattleItemCfgId(int cfgId)
 		{
-			return null;
+			Cfg_Item_JsonData value = null;
+			BattleItemTable.TryGetValue(cfgId, out value);
+			return value;
 		}
 
 		public Dictionary<int, Cfg_Item_JsonData> GetAllBattleItems()
@@ -109,8 +115,21 @@ namespace Game.Config
 			return null;
 		}
 
+		// Ported (2.1 arm64).
 		public static Cfg_Item_JsonData GetConfigByItemType(ItemType itemType)
 		{
+			Cfg_Item_JsonReader cfg_Item_JsonReader = Tools.Singleton<Game.Manager.CfgMgr>.Ref().GetFile("Cfg_Item_Json.json") as Cfg_Item_JsonReader;
+			if (cfg_Item_JsonReader == null)
+			{
+				return null;
+			}
+			foreach (Cfg_Item_JsonData value in cfg_Item_JsonReader.mDataInFile.Values)
+			{
+				if (value.itemType == (int)itemType)
+				{
+					return value;
+				}
+			}
 			return null;
 		}
 

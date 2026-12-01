@@ -35,7 +35,13 @@ namespace Game.Manager
 					return;
 				}
 				cfgFileBase.Init(jsonObj);
-				_cfgFiles.Add(name, cfgFileBase);
+				// REVIVAL: LoadConfigMgr.LoadCfgAsync parses tables on worker threads and the original added them to this
+				// Dictionary without a lock, which loses tables (then login fails in HeroCard.InitSkin). Fixed here, where the
+				// bug is; the APK had to give up the parallel loading instead (docs/CLIENT_PATCHES.md).
+				lock (_cfgFiles)
+				{
+					_cfgFiles.Add(name, cfgFileBase);
+				}
 			}
 			catch (Exception ex)
 			{

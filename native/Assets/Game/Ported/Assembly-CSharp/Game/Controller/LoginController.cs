@@ -300,12 +300,8 @@ namespace Game.Controller
 
 		private void AppEventNormal(MonoBehaviour obj, bool isReconnect, Action<ClientSocket.EStatus> callback, LoginModel loginModel, LoginModel.ServerStatus codeStatus)
 		{
-			// CheckDownloadMgr is the old in-app hot update (replaced by the shell, see PORTING.md): Start is expected to say "nothing to do".
-			if (new CheckDownloadMgr().Start(obj))
-			{
-				callback?.Invoke(ClientSocket.EStatus.CONN_OK);
-				return;
-			}
+			// REVIVAL: no in-app resource update here (the shell is the updater). Original: if (new CheckDownloadMgr().Start(obj))
+			// { callback(CONN_OK); return; } -- it compared resVersion with the server's and showed the download layer.
 			switch (codeStatus)
 			{
 			case LoginModel.ServerStatus.Normal:

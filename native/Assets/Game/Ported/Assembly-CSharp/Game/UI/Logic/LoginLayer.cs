@@ -236,7 +236,10 @@ namespace Game.UI.Logic
 			}
 			else
 			{
-				if (!CheckName(UserNameField.text))
+				// REVIVAL: a guest login without an SDK. The name field is a developer account field shown only to
+				// whitelisted/debug builds; when it is hidden there is nothing to check (the server identifies the guest by
+				// loginWeb's phoneUuid). The original checked it always, so an empty hidden field refused every login.
+				if (UserNameField.gameObject.activeInHierarchy && !CheckName(UserNameField.text))
 				{
 					ToastManage.MakeUIText(LanguageMgr.LanguageUI("profile_11"));
 					return;
@@ -341,10 +344,7 @@ namespace Game.UI.Logic
 
 		private bool CheckName(string name)
 		{
-			// REVIVAL: always accept (docs/CLIENT_PATCHES.md "LoginLayer.CheckName -> true"). The dev user name field is
-			// hidden for normal players and empty; the server identifies a guest by loginWeb's phoneUuid. Original:
-			//   return new Regex("^[A-Za-z0-9]+$").IsMatch(name);
-			return true;
+			return new System.Text.RegularExpressions.Regex("^[A-Za-z0-9]+$").IsMatch(name);
 		}
 
 		private void ReplaceScene(bool haveBattle = false)

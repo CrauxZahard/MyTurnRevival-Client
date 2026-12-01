@@ -29,6 +29,14 @@ The rip gives every class of the original 2.1 client as a **stub**: names, field
   `ThrowNullReferenceException`, GC write barriers, array bounds checks.
 - **Calls into other game classes** stay calls, even when the callee is still a stub. Don't port callees outside the
   assigned classes; list them in your report instead.
+- **Do it right, not as a patch.** The Android client changes the game with byte patches, smali redirects and fake SDK
+  callbacks because its code could not be changed (`docs/CLIENT_PATCHES.md`). Here the code is source: implement the
+  revival behaviour properly where it belongs (a real class or method, the call path the feature should have), never
+  by imitating the patch (a redirect, a forced return value, a faked callback, an asset smuggled in under another
+  name). The faithful port stays the default for everything else; only where the revival changes behaviour, do it
+  cleanly. Example: payments are a `Revival.Game.RevivalSdk` behind the game's `SDKManager` that posts the order to the
+  server, not Feiyu's SDK with a redirected Java call. When a quick stand-in is unavoidable, mark it
+  `// REVIVAL-TODO:` with what the proper fix is.
 - **Revival behaviour** (`docs/CLIENT_PATCHES.md`) is made in source, with a `// REVIVAL:` comment:
   - Login host: the original `Constant.LOGIN_URL_PREFIX` = `"http://" + AppInfo.loginUrl + ":10819"` becomes
     `Revival.Game.RevivalConfig.Server`; the game-server IP from the usercenter goes through

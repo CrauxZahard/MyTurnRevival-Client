@@ -51,8 +51,31 @@ def main():
     for msg, items in nested.items():
         for short, old, _ in items:
             text = re.sub(rf'\b{old}\b', f'{msg}.{short}', text)
+    # fields the original class types with a top-level enum (e.g. request3000.RankType: EnumRankType) but the .proto has
+    # as int32 (same wire encoding): give them the enum type, so the generated class matches the original
+    top_enums = set(re.findall(r'^enum (\w+) \{', text, re.M))
+    n_retyped = 0
+    for m in list(re.finditer(r'^message (\w+) \{\n(.*?)^\}\n', text, re.M | re.S)):
+        stub = stubs / f'{m.group(1)}.cs'
+        if not stub.exists():
+            continue
+        props = {p.lower(): t for t, p in re.findall(r'public (\w+) (\w+)\s*\{', stub.read_text(encoding='utf-8'))
+                 if t in top_enums}
+        if not props:
+            continue
+        def retype_top(f):
+            nonlocal n_retyped
+            t, n = f.group(1), f.group(2)
+            if t in ('int32', 'uint32') and n.lower() in props:
+                n_retyped += 1
+                return f'  {props[n.lower()]} {n} ='
+            return f.group(0)
+        body = re.sub(r'^  (\w+) (\w+) =', retype_top, m.group(2), flags=re.M)
+        if body != m.group(2):
+            text = text.replace(m.group(0), f'message {m.group(1)} {{\n{body}}}\n', 1)
     out.write_text(text, encoding='utf-8', newline='\n')
-    print(f'proto: {sum(len(v) for v in nested.values())} enums nested back into {len(nested)} messages')
+    print(f'proto: {sum(len(v) for v in nested.values())} enums nested back into {len(nested)} messages, '
+          f'{n_retyped} fields typed with their enum')
 
 
 if __name__ == '__main__':

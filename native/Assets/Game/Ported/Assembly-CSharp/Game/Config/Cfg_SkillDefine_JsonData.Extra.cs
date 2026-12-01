@@ -11,9 +11,10 @@ namespace Game.Config
 		{
 		}
 
+		// Ported (2.1 arm64).
 		public List<int> GetKeyWords()
 		{
-			return null;
+			return keyWords;
 		}
 
 		public CardType GetSkillTarget()

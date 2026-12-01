@@ -1,5 +1,5 @@
 // Ported from the 2.1 arm64 build (Game.SDK.SDKManager incl. <>c__DisplayClass45_0).
-// All methods ported. Revival: Feiyu (FYSDK2Bridge) and AppsFlyer calls are no-ops; GetInstance still builds SDKFeiyu.
+// All methods ported. Revival: Feiyu (FYSDK2Bridge) and AppsFlyer calls are no-ops; GetInstance builds Revival.Game.RevivalSdk.
 using System;
 using Game.Manager;
 using UnityEngine;
@@ -83,7 +83,9 @@ namespace Game.SDK
 		{
 			if (_sdk == null)
 			{
-				_sdk = new SDKFeiyu();
+				// REVIVAL: the Feiyu SDK is gone (original: new SDKFeiyu()). RevivalSdk sends payments straight to the server
+				// (/usercenter/pay, crystals) and answers like the SDK's pay callback; the rest is the non-SDK behaviour.
+				_sdk = new Revival.Game.RevivalSdk();
 			}
 			return _sdk;
 		}

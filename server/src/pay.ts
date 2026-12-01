@@ -1,5 +1,5 @@
 // Crystal payments. The original products (Cfg_Recharge) were bought with real money through the Feiyu SDK; the revival
-// client posts the same order to /usercenter/pay instead (client/smali/RevivalPay.smali), and the server charges crystals:
+// client posts the same order to /usercenter/pay instead (APK: client/smali/RevivalPay.smali; Unity port: native RevivalSdk), and the server charges crystals:
 //   price = ceil(USD price * economy.json crystalsPerUsd)   (Cfg_Recharge.currencyNum is in US cents)
 // The product is then delivered and announced with a response1714 {rechargeId, awards} push on the player's game connection
 // (ShopController.OnRsp1714: shows the awards, records the purchase, fires RechargeSuccessEvent).
@@ -58,7 +58,7 @@ export function payWithCrystals(order: Record<string, unknown>, ip: string): Rec
   log.game(`pay order from ${ip}: ${JSON.stringify(order)}`);
   if (!s || sessIp !== ip) return { code: 1, msg: 'no game session for this player from this address' };
   // The HTTP call carries no secret (the SDK builds the order), so it must look like the player's own purchase: the game
-  // session opened a shop/Set screen in the last 10 minutes, and the order id (userId_shopId_clientMs) is fresh and new.
+  // session opened a shop/Set screen in the last 10 minutes, and the order id (userId_rechargeId_clientMs, Product.GgenerateOrderID) is fresh and new.
   if (!s.lastShopAt || Date.now() - s.lastShopAt > 10 * 60_000) return { code: 1, msg: 'no shop open in this session' };
   const oid = String(order.orderId ?? '');
   const [oUser, , oMs] = oid.split('_');
@@ -67,7 +67,7 @@ export function payWithCrystals(order: Record<string, unknown>, ip: string): Rec
   }
   usedOrders.add(oid);
   if (usedOrders.size > 50_000) usedOrders.clear();
-  // extra = "productId;amount;currency;rechargeId;serverId;userId;shopId" (SDKFeiyu.DoPay; shopId = the Cfg_Discount id).
+  // extra = "productId;amountExchange;currency;rechargeId;serverId;userId;shopId" (SDKFeiyu.DoPay / RevivalSdk.DoPay; shopId = the Cfg_Discount id).
   const extra = String(order.extra ?? '').split(';');
   const sells = (id: number) => table('Cfg_Recharge_Json')[id]?.productIdentity === order.productId;
   const rechargeId = [Number(extra[3])].find((id) => id && sells(id))
