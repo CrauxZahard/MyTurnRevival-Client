@@ -324,6 +324,73 @@ def main():
                 mat.write_text(new, encoding='utf-8', newline='\n')
 
 
+    # 6a. English images (content/images_en/<Asset>_en.png, as cdn/build.py ships them): Cfg_Language's en column points
+    #     at <Asset>_en.png next to the Chinese <Asset>.png; the game loads it from <path>/<asset>_en.bundle. Each becomes
+    #     that asset (the Chinese picture's import settings, a new GUID) in that bundle. image_translations.json "carriers":
+    #     the English picture replaces an unused picture in place; "bundle_sources": the Chinese picture to copy from
+    #     has another name.
+    import hashlib
+    spec = json.loads((ROOT / 'content' / 'image_translations.json').read_text(encoding='utf-8'))
+    carriers = {k.lower(): v.lower() for k, v in spec.get('carriers', {}).items() if not k.startswith('_')}
+    sources = {k.lower(): v.lower() for k, v in spec.get('bundle_sources', {}).items() if not k.startswith('_')}
+    pngs = {p.stem.lower(): p for p in hot.rglob('*.png')}
+    n_en = n_carried = 0
+    missing_en = []
+    for png in sorted((ROOT / 'content' / 'images_en').glob('*_en.png')):
+        stem = png.stem.lower()                      # e.g. sglpic_event_mainad0001_en
+        base = stem[:-len('_en')]
+        if base in carriers:
+            target = pngs.get(carriers[base])
+            if target is None:
+                missing_en.append(png.name)
+                continue
+            shutil.copy2(png, target)                # keeps the carrier's .meta / GUID: Cfg_Language points at its path
+            n_carried += 1
+            continue
+        src = pngs.get(sources.get(stem, base))
+        if src is None:
+            missing_en.append(png.name)
+            continue
+        # next to the Chinese picture; bundle_sources: in the source's folder under the English image's own name
+        dst = src.with_name(png.name) if src.stem.lower() != base else src.with_name(src.stem + '_en.png')
+        shutil.copy2(png, dst)
+        meta = Path(str(src) + '.meta').read_text(encoding='utf-8')
+        new_guid = hashlib.md5(('revival-en:' + dst.name.lower()).encode()).hexdigest()
+        Path(str(dst) + '.meta').write_text(GUID_RE.sub(f'guid: {new_guid}', meta, count=1), encoding='utf-8')
+        rel = 'Assets/' + dst.relative_to(NATIVE / 'Assets').as_posix()
+        bundle_map['assets/' + dst.relative_to(NATIVE / 'Assets').with_suffix('').as_posix().lower() + '.bundle'] = [rel]
+        n_en += 1
+    print(f'english images: {n_en} new _en bundles, {n_carried} carried' +
+          (f', not found: {" ".join(missing_en)}' if missing_en else ''))
+
+    # 6a2. content/native/sprites/<Sprite>.png: replace a sprite's picture inside its atlas (same size), e.g. the login logo
+    from PIL import Image
+    sprite_files = {p.stem.lower(): p for p in [*hot.rglob('*.asset'), *ripped.rglob('*.asset')]}
+    tex_by_guid = {}
+    for meta in [*hot.rglob('*.png.meta'), *ripped.rglob('*.png.meta')]:
+        g = GUID_RE.search(meta.read_text(encoding='utf-8', errors='replace'))
+        if g:
+            tex_by_guid[g.group(1)] = Path(str(meta)[:-len('.meta')])
+    for png in sorted((ROOT / 'content' / 'native' / 'sprites').glob('*.png')):
+        sp = sprite_files.get(png.stem.lower())
+        if sp is None:
+            print(f'  sprite {png.stem}: not in the import')
+            continue
+        y = sp.read_text(encoding='utf-8')
+        rect = re.search(r'm_Rect:\s*serializedVersion: \d+\s*x: ([\d.]+)\s*y: ([\d.]+)\s*width: ([\d.]+)\s*height: ([\d.]+)', y)
+        tex = tex_by_guid.get(re.search(r'texture: \{fileID: \d+, guid: (\w+)', y).group(1))
+        new = Image.open(png).convert('RGBA')
+        x0, y0, w, h = (int(float(v)) for v in rect.groups())
+        if tex is None or new.size != (w, h):
+            print(f'  sprite {png.stem}: atlas not found or size {new.size} != {(w, h)}')
+            continue
+        atlas = Image.open(tex).convert('RGBA')
+        top = atlas.height - y0 - h                  # Unity's sprite rect is bottom-up
+        atlas.paste(Image.new('RGBA', (w, h)), (x0, top))
+        atlas.paste(new, (x0, top))
+        atlas.save(tex)
+        print(f'  sprite {png.stem}: replaced in {tex.name}')
+
     # 6b. Chinese text baked into the CN prefabs/scenes -> English, with the map the Android content build uses
     #     (tools/ui_fill_fields.text_map: content/ui_text.json over exact Cfg_Language zh->en matches). Single-line
     #     m_Text (UGUI) / m_text (TMP) values only; the game sets most texts from LanguageMgr keys at run time anyway.

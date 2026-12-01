@@ -53,6 +53,6 @@ P0 done (2026-11-30): shell + hot update on Windows and Android.
 P1 (2026-12-01): login to the lobby on **Windows and Android** from the same build (`docs/img/native_windows_lobby.png`,
 `native_android_lobby.png`), ported C# in `Assets/Game/Ported` (~380 classes), the game's Lua running (tolua wraps for the
 original 351 types, lua-protobuf 0.3.2), CN prefab texts translated at import. Open:
-- English images (`_en` bundles from `content/images_en`, e.g. the lobby event banner) and the CN logo on the login screen
+- (done: English images `content/images_en` -> `_en` bundles; login logo from `content/native/sprites`)
 - `LoopListView.SetListItemCount` before `InitListView` (UIActivityTaskShow on 2506): check against the original
 - the screens behind the lobby buttons (shop, collection, battle, ...): port on demand, same workflow
