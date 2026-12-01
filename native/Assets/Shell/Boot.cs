@@ -36,7 +36,7 @@ namespace Revival.Shell
     public class Boot : MonoBehaviour
     {
         public const int ShellVersion = 1;                      // bump when this binary changes in a way content depends on
-        public const string DefaultCdn = "http://127.0.0.1:10822/native/";
+        public const string DefaultCdn = "http://127.0.0.1:10824/native/";
 
         public static string Cdn { get; private set; }
         public static string HotDir => Path.Combine(Application.persistentDataPath, "hot");
@@ -103,22 +103,65 @@ namespace Revival.Shell
                 yield break;
             }
 
-            // 2. changed files only
+            // 2. changed files only. A file the last complete update wrote with the same md5 is trusted without hashing it
+            //    again (hashing all of them on every start is slow on phones); anything else is checked or downloaded.
+            var known = new Dictionary<string, string>();
+            if (File.Exists(localManifest))
+            {
+                try { foreach (var f in JsonUtility.FromJson<HotManifest>(File.ReadAllText(localManifest)).files) known[f.name] = f.md5; }
+                catch (Exception e) { Log("old manifest unreadable: " + e.Message); }
+            }
+            var todo = new List<HotFile>();
             foreach (var f in Manifest.files)
             {
                 string path = Path.Combine(HotDir, f.name);
-                if (File.Exists(path) && new FileInfo(path).Length == f.size && Md5(path) == f.md5) continue;
-                Status = "downloading " + f.name;
-                using (var req = UnityWebRequest.Get(baseUrl + f.name + "?v=" + f.md5))
+                if (File.Exists(path) && new FileInfo(path).Length == f.size &&
+                    ((known.TryGetValue(f.name, out var m) && m == f.md5) || Md5(path) == f.md5)) continue;
+                todo.Add(f);
+            }
+            if (todo.Count > 0)
+            {
+                long total = todo.Sum(f => f.size), done = 0;
+                int next = 0, running = 0, finished = 0;
+                string error = null;
+                Log($"updating {todo.Count} files ({total / 1048576.0:F1} MB)");
+                IEnumerator Get(HotFile f)
                 {
-                    yield return req.SendWebRequest();
-                    if (req.result != UnityWebRequest.Result.Success) { Fail($"download {f.name}: {req.error}"); yield break; }
-                    var data = req.downloadHandler.data;
-                    if (Md5(data) != f.md5) { Fail($"download {f.name}: checksum mismatch"); yield break; }
-                    Directory.CreateDirectory(Path.GetDirectoryName(path));
-                    File.WriteAllBytes(path, data);
-                    Log($"updated {f.name} ({data.Length} bytes)");
+                    for (int attempt = 0; attempt < 2; attempt++)
+                    {
+                        using (var req = UnityWebRequest.Get(baseUrl + f.name + "?v=" + f.md5))
+                        {
+                            req.timeout = 120;
+                            yield return req.SendWebRequest();
+                            if (req.result == UnityWebRequest.Result.Success && Md5(req.downloadHandler.data) == f.md5)
+                            {
+                                string path = Path.Combine(HotDir, f.name);
+                                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                                File.WriteAllBytes(path, req.downloadHandler.data);
+                                done += f.size;
+                                finished++;
+                                running--;
+                                yield break;
+                            }
+                            if (attempt == 1)
+                                error = $"download {f.name}: " + (req.result == UnityWebRequest.Result.Success ? "checksum mismatch" : req.error);
+                        }
+                    }
+                    running--;
                 }
+                const int Parallel = 8;
+                while ((next < todo.Count || running > 0) && error == null)
+                {
+                    while (running < Parallel && next < todo.Count)
+                    {
+                        running++;
+                        StartCoroutine(Get(todo[next++]));
+                    }
+                    Status = $"downloading {finished}/{todo.Count} ({done / 1048576.0:F1} / {total / 1048576.0:F1} MB)";
+                    yield return null;
+                }
+                if (error != null) { Fail(error); yield break; }
+                Log($"updated {todo.Count} files");
             }
             File.WriteAllText(localManifest, json);
 

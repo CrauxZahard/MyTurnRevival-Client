@@ -160,7 +160,7 @@ public static class NativeBuild
             assetBundleName = kv.Key,
             assetNames = ((List<object>)kv.Value).Cast<string>().ToArray(),
         }).ToArray();
-        var tmp = Path.Combine(ProjectDir, "Build", "bundles_tmp", PlatformFolder(target), ManifestName);
+        var tmp = Path.Combine(ProjectDir, "Build", "bundles", PlatformFolder(target) + "-out", ManifestName);
         Directory.CreateDirectory(tmp);
         var manifest = BuildPipeline.BuildAssetBundles(tmp, builds, BuildAssetBundleOptions.ChunkBasedCompression, target);
         if (manifest == null) throw new Exception("bundle build failed");

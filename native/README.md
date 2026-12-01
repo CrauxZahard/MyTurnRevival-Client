@@ -26,34 +26,33 @@ Plan and background: `docs/WINDOWS_PORT.md`; how the original assets were ripped
 Prerequisites: Unity 6000.3.29f1 with Windows IL2CPP + Android modules, Visual Studio Build Tools with C++ (IL2CPP Windows),
 the AssetRipper export (`tools/rip_assets.py`), the extracted 2.1 Lua and cfg (`tools/rebuild.py extracted` -> `extracted/2.1/`)
 and protoc (`tools/bin/protoc/`: the official Google.Protobuf.Tools 3.21.12 package from nuget.org, unpacked).
+
+One project, one source: every platform is built from the same code and assets; only the outputs are per platform (the app,
+and the bundles, whose textures/shaders Unity compiles per platform). One command builds all of them:
 ```
-python -I tools/native_import.py     # rip -> Assets/hotres, Assets/Ripped, Game/Generated (+ protoc), Plugins/Ripped
-python -I tools/build_tolua.py       # Windows tolua.dll with the game's lua-protobuf (Android: the game's own libtolua.so)
-Unity -batchmode -quit -projectPath native -buildTarget Win64 -executeMethod NativeBuild.Setup
-Unity -batchmode -quit -projectPath native -buildTarget Win64 -executeMethod NativeBuild.GenLua   # tolua wraps, after each import
-Unity -batchmode -quit -projectPath native -buildTarget Win64 -executeMethod NativeBuild.BuildShell -development
-Unity -batchmode -quit -projectPath native -buildTarget Win64 -executeMethod NativeBuild.BuildContent -contentVersion 3.1.0-r1 [-gameServer http://127.0.0.1:10819]
-python -m http.server 10824 --bind 127.0.0.1 --directory native/Build/cdn    # dev CDN (10822 is the test server's WebSocket port)
-native/Build/shell/StandaloneWindows64/MyTurnRevival.exe -cdn http://127.0.0.1:10824/native/ [-gameServer http://host:port] [-autoLogin 8] [-shot x.png -shotDelay 30 -quitAfterShot]
+python -I tools/native_build.py --version 3.1.0-r1                        # content for every platform (the normal update)
+python -I tools/native_build.py --version 3.1.0-r1 --shell --dev          # + the apps (exe/apk), only when the shell changed
+python -I tools/native_build.py --import --version 3.1.0-r1               # after changing what is imported from the rip
+python -m http.server 10824 --bind 127.0.0.1 --directory native/Build/cdn # dev CDN (10822 is the test server's WebSocket port)
+native/Build/shell/StandaloneWindows64/MyTurnRevival.exe [-cdn ...] [-gameServer http://host:port] [-autoLogin 8] [-shot x.png -shotDelay 30 -quitAfterShot]
 ```
-Same with `-buildTarget Android` for the APK (add `-cdn http://10.0.2.2:10822/native/` for the emulator: Android has no
-command line, so BuildShell bakes the CDN into `Assets/Shell/Resources/shell_cdn.txt`). Dev package id: `com.eclip5e.myturn.port`. Build the shell before the first content build of a platform: the content
-build takes the AOT metadata HybridCLR produced for that shell.
+Per-platform settings (server/CDN address as each platform sees them: the Android emulator reaches this PC as 10.0.2.2) are
+in `tools/native_build.py`. Once per machine: `python -I tools/build_tolua.py` (Windows tolua.dll; Android uses the game's own
+libtolua.so) and `Unity ... -executeMethod NativeBuild.Setup`. Dev package id: `com.eclip5e.myturn.port`.
 
 ## Updates
 - **Content** (`BuildContent`): `Game.dll` (all game C#), Lua, bundles, AOT metadata, `manifest.json` (md5 per file). The shell
-  downloads only changed files on start. This is the normal way to ship anything.
+  downloads only changed files on start, 8 at a time; files the last complete update wrote are not re-hashed. First start on
+  Windows from the local CDN: ~10 s for all 350 MB / 1,973 files; a start with nothing to download: ~4 s.
 - **Shell** (`BuildShell`): only for engine upgrades, new native plugins, store requirements, or changes to `Assets/Shell`,
   `Assets/ToLua`. Bump `Boot.ShellVersion`; content that needs the new shell sets `minShell` and players get `downloadUrl`.
 - Hot code can only call engine APIs the shell kept: `Assets/Shell/link.xml` keeps whole modules for that reason.
 
 ## Status
 P0 done (2026-11-30): shell + hot update on Windows and Android.
-P1 (2026-12-01), Windows: login to the lobby from ported C# (`Assets/Game/Ported`, ~380 classes). Scene_Main -> bundles, configs
-(`content/` patches + English) -> server list -> login screen -> guest login -> TCP -> 1002 -> player record -> Scene_Home -> the
-lobby (`docs/img/native_windows_lobby.png`) with the server's data. The game's Lua runs (tolua wraps for the original 351 types,
-lua-protobuf 0.3.2). CN prefab texts are translated at import. Open:
+P1 (2026-12-01): login to the lobby on **Windows and Android** from the same build (`docs/img/native_windows_lobby.png`,
+`native_android_lobby.png`), ported C# in `Assets/Game/Ported` (~380 classes), the game's Lua running (tolua wraps for the
+original 351 types, lua-protobuf 0.3.2), CN prefab texts translated at import. Open:
 - English images (`_en` bundles from `content/images_en`, e.g. the lobby event banner) and the CN logo on the login screen
 - `LoopListView.SetListItemCount` before `InitListView` (UIActivityTaskShow on 2506): check against the original
 - the screens behind the lobby buttons (shop, collection, battle, ...): port on demand, same workflow
-- Android build of this stage (shell + content; the game's own libtolua.so is already in place)
