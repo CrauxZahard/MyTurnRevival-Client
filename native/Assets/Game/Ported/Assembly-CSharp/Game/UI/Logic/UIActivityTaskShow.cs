@@ -1,5 +1,5 @@
 // Ported from the 2.1 arm64 build (Game.UI.Logic.UIActivityTaskShow incl. <InitUI>d__22, <>c__DisplayClass29_0).
-// All methods ported. Revival: none.
+// All methods ported. Revival: RefreshUI waits for InitUI (see there).
 using System.Collections;
 using System.Collections.Generic;
 using DG.Tweening;
@@ -91,6 +91,7 @@ namespace Game.UI.Logic
 		private IEnumerator InitUI()
 		{
 			yield return new WaitForEndOfFrame();
+			_iconPaths = Singleton<ActivityModel>.Ref().ActivityLobbyIcons;   // REVIVAL: pick up a refresh that came before Init
 			ScrollListView.Init(OnGetItemByIndex, _iconPaths.Count, true, OnBeginDrag, OnEndDrag, OnSnapNearestChanged);
 			if (ScrollListView != null)
 			{
@@ -103,6 +104,12 @@ namespace Game.UI.Logic
 		public void RefreshUI(object[] param)
 		{
 			_iconPaths = Singleton<ActivityModel>.Ref().ActivityLobbyIcons;
+			// REVIVAL: the activity list (2506) can arrive before InitUI has set up the list (a local server answers
+			// within the same frames); InitUI then builds the list from the current icons, so there is nothing to refresh.
+			if (ScrollListView == null || ScrollListView.LoopListView == null || !ScrollListView.LoopListView.IsListViewInited)
+			{
+				return;
+			}
 			bool resetPos = false;
 			if (_pageIndex >= _iconPaths.Count)
 			{

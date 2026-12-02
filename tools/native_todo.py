@@ -30,11 +30,12 @@ def main():
     ap.add_argument('prefabs', nargs='+')
     ap.add_argument('--depth', type=int, default=2)
     a = ap.parse_args()
-    stub_by_guid, ported = {}, set()
+    stub_by_guid, ported, any_by_guid = {}, set(), {}
     for d, is_stub in ((NATIVE / 'Game' / 'Generated', True), (NATIVE / 'Game' / 'Ported', False)):
         for meta in d.rglob('*.cs.meta'):
             g = GUID_RE.search(meta.read_text(encoding='utf-8')).group(1)
             cs = Path(str(meta)[:-5])
+            any_by_guid[g] = class_of(cs)
             if is_stub:
                 stub_by_guid[g] = class_of(cs)
             else:
@@ -47,10 +48,10 @@ def main():
         if p is None:
             print(f'{name}: no such prefab in the import')
             continue
-        found = sorted({stub_by_guid[g] for g in GUID_RE.findall(p.read_text(encoding='utf-8', errors='replace'))
-                        if g in stub_by_guid})
+        guids = set(GUID_RE.findall(p.read_text(encoding='utf-8', errors='replace')))
+        found = sorted({stub_by_guid[g] for g in guids if g in stub_by_guid})
         print(f'{name}: {len(found)} stub scripts: ' + ' '.join(c.split('.')[-1] for c in found))
-        roots |= set(found)
+        roots |= {any_by_guid[g] for g in guids if g in any_by_guid}   # walk from every script, ported or not
     if not roots:
         return
     # call graph from those classes, keeping to classes that are still stubs

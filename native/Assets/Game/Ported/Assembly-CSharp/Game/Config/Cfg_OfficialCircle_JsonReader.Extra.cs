@@ -18,9 +18,10 @@ namespace Game.Config
 			return 0;
 		}
 
+		// Ported (2.1 arm64).
 		public static bool IsOfficial(int id)
 		{
-			return false;
+			return id > 100000000;
 		}
 
 		public static Cfg_OfficialCircle_JsonData GetConfig(int id)

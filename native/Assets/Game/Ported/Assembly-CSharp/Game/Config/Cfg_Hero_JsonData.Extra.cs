@@ -29,9 +29,12 @@ namespace Game.Config
 			return null;
 		}
 
+		// Ported (2.1 arm64).
 		public string GetHeroCV()
 		{
-			return null;
+			Game.Manager.LanguageMgr languageMgr = Tools.Singleton<Game.Manager.LanguageMgr>.Ref();
+			string languageShort = languageMgr.GetLanguageShort(Tools.Singleton<Game.Manager.LanguageMgr>.Ref().GetVocalLanguage());
+			return Game.Manager.LanguageMgr.Language(hero_cv.Replace("{0}", languageShort));
 		}
 
 		public void Refresh()

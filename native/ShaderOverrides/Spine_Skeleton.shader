@@ -1,5 +1,5 @@
 // Minimal stand-in for spine-unity's "Spine/Skeleton" (premultiplied alpha, vertex colour), same properties.
-// Only used by the login card-fan, which the port rebuilds without Spine; kept so nothing renders pink meanwhile.
+// Used by the login KV skeleton, which Revival.Game.KvSkeleton (Assets/Game/Revival/Spine) draws in place of spine-unity.
 Shader "Spine/Skeleton" {
 	Properties {
 		_Cutoff ("Shadow alpha cutoff", Range(0, 1)) = 0.1

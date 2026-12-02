@@ -47,7 +47,8 @@ SCENE_BUNDLE = 'scenes.bundle'
 TMP_DLL_GUID = '67dfb1fdfb2b407222eda8e23ac8b724'   # Unity.TextMeshPro.dll in the rip
 # DLLs from the rip that are not used: TMP is in ugui 2.0; CString/Debugger come with real tolua
 DROP_DLLS = {'Unity.TextMeshPro.dll', 'CString.dll', 'Debugger.dll', 'System.Runtime.CompilerServices.Unsafe.dll',
-             'Google.Protobuf.dll'}   # real Google.Protobuf in native/Assets/Plugins/Protobuf
+             'Google.Protobuf.dll',   # real Google.Protobuf in native/Assets/Plugins/Protobuf
+             'DOTween.dll', 'DOTween43.dll', 'DOTween46.dll'}   # real DOTween in native/Assets/Plugins/DOTween
 # stub files replaced by real tolua (native/Assets/ToLua) or by the shell
 DROP_STUB_DIRS = {'LuaInterface', 'Properties'}   # Properties/AssemblyInfo.cs: two of them would clash in one assembly
 DROP_STUB_FILES = {'LuaClient.cs', 'LuaResLoader.cs', 'LuaLooper.cs', 'LuaCoroutine.cs', 'LuaProfiler.cs', 'LuaConst.cs',
@@ -363,17 +364,6 @@ def main():
     print(f'english images: {n_en} new _en bundles, {n_carried} carried' +
           (f', not found: {" ".join(missing_en)}' if missing_en else ''))
 
-    # 6a1. REVIVAL-TODO (stand-in until the login KV animation is rebuilt without Spine): the login screen's effects layer
-    #      draws a faded tavern backdrop (BG mesh, texture ..._VFX_2_Texture_7_png) and the characters on it are the Spine
-    #      KV animation, which this port does not render. The boot scene's static KV picture (GameBg, same 1560x720 frame)
-    #      is that backdrop with the characters, so it takes the backdrop's place (same file, same GUID).
-    kv_src = NATIVE / 'Assets' / 'Ripped' / 'Resources' / 'splash' / 'GameBg.png'
-    kv_dst = hot / 'ui' / 'ui_maincommon' / 'ui_maincommon_signin' / 'effect' / 'UI_Login_LoginLayer_1_VFX_2_Texture_7_png.png'
-    if kv_src.exists() and kv_dst.exists():
-        shutil.copy2(kv_src, kv_dst)
-        print('  login backdrop: the static KV picture (stand-in for the Spine KV)')
-    else:
-        print('  login backdrop: GameBg or the VFX backdrop texture not imported')
 
     # 6a2. content/native/sprites/<Sprite>.png: replace a sprite's picture inside its atlas (same size), e.g. the login logo
     from PIL import Image
@@ -402,6 +392,11 @@ def main():
         atlas.paste(new, (x0, top))
         atlas.save(tex)
         print(f'  sprite {png.stem}: replaced in {tex.name}')
+
+    # 6a3. Spine: the port has no spine-unity runtime (licence); the one skeleton the game uses (the login KV) is played
+    #      by our KvSkeleton (native/Assets/Game/Revival/Spine). Prefabs get it in place of SkeletonAnimation.
+    n_spine = spine_to_kv([*hot.rglob('*.prefab'), *ripped.rglob('*.prefab')], [hot, ripped])
+    print(f'spine: {n_spine} SkeletonAnimation -> KvSkeleton')
 
     # 6b. Chinese text baked into the CN prefabs/scenes -> English, with the map the Android content build uses
     #     (tools/ui_fill_fields.text_map: content/ui_text.json over exact Cfg_Language zh->en matches). Single-line
@@ -474,6 +469,100 @@ def unpack_unitypackage(pkg: Path, project: Path):
         if 'asset.meta' in e:
             Path(str(dst) + '.meta').write_bytes(e['asset.meta'])
     print(f'unpacked {pkg.name}: {n} files')
+
+
+# spine-unity.dll (stub in the rip) and its MonoBehaviours, by the fileID Unity gives a class in a DLL
+SPINE_DLL_GUID = 'ebe353a9e51fc6708625f16edcb81e06'
+SPINE_SKELETON_ANIMATION, SPINE_SKELETON_UTILITY, SPINE_SKELETON_UTILITY_BONE = 354902358, 982883874, 1671444937
+# our replacements (native/Assets/Game/Revival/Spine/*.cs.meta)
+def _script_guid(name):
+    # read from the .meta (in git): a GUID hard-coded here goes stale if Unity ever regenerates the .meta
+    meta = NATIVE / 'Assets' / 'Game' / 'Revival' / 'Spine' / f'{name}.cs.meta'
+    return GUID_RE.search(meta.read_text(encoding='utf-8')).group(1)
+
+
+KV_SKELETON_GUID = _script_guid('KvSkeleton')
+KV_BONE_FOLLOWER_GUID = _script_guid('KvBoneFollower')
+
+
+def spine_to_kv(prefabs, roots):
+    """SkeletonAnimation -> KvSkeleton (skeleton JSON + atlas TextAssets and material from its SkeletonDataAsset and atlas
+    asset, scale, animation, loop, time scale, z spacing), SkeletonUtilityBone (follow mode) -> KvBoneFollower (boneName),
+    SkeletonUtility (only builds and updates those children) removed. The JSON (.json) and atlas (.txt) are TextAssets
+    already and stay in the bundle they were in. Returns the number of skeletons replaced."""
+    by_guid = None
+    n = 0
+
+    def asset(guid):
+        nonlocal by_guid
+        if by_guid is None:
+            by_guid = {}
+            for r in roots:
+                for meta in r.rglob('*.meta'):
+                    g = GUID_RE.search(meta.read_text(encoding='utf-8', errors='replace'))
+                    if g:
+                        by_guid[g.group(1)] = Path(str(meta)[:-len('.meta')])
+        p = by_guid.get(guid)
+        if p is None or not p.is_file():
+            raise SystemExit(f'spine: asset {guid} not imported')
+        return p.read_text(encoding='utf-8', errors='replace')
+
+    def ref_guid(text, field):     # `field: {fileID: .., guid: X, type: ..}` or the first entry of a list under `field:`
+        m = re.search(rf'^\s*{field}:\s*(?:\n\s*-\s*)?\{{fileID: -?\d+, guid: ([0-9a-f]{{32}})', text, re.M)
+        if not m:
+            raise SystemExit(f'spine: no {field} reference')
+        return m.group(1)
+
+    def scalar(text, field, default):
+        m = re.search(rf'^\s*{field}: ?(.*)$', text, re.M)
+        return m.group(1).strip() if m and m.group(1).strip() else default
+
+    for f in prefabs:
+        txt = f.read_text(encoding='utf-8', errors='replace')
+        if SPINE_DLL_GUID not in txt:
+            continue
+        docs = re.split(r'(?m)^(?=--- !u!)', txt)
+        out, dropped = [], set()
+        for d in docs:
+            m = re.search(rf'^  m_Script: \{{fileID: (-?\d+), guid: {SPINE_DLL_GUID}, type: 3\}}\n', d, re.M)
+            if not m:
+                out.append(d)
+                continue
+            head = d[:m.start()]
+            kind = int(m.group(1))
+            if kind == SPINE_SKELETON_ANIMATION:
+                data = asset(ref_guid(d, 'skeletonDataAsset'))
+                atlas = asset(ref_guid(data, 'atlasAssets'))
+                anim = scalar(d, '_animationName', '')
+                out.append(head +
+                           f'  m_Script: {{fileID: 11500000, guid: {KV_SKELETON_GUID}, type: 3}}\n'
+                           '  m_Name: \n  m_EditorClassIdentifier: \n'
+                           f'  skeletonJson: {{fileID: 4900000, guid: {ref_guid(data, "skeletonJSON")}, type: 3}}\n'
+                           f'  atlasText: {{fileID: 4900000, guid: {ref_guid(atlas, "atlasFile")}, type: 3}}\n'
+                           f'  material: {{fileID: 2100000, guid: {ref_guid(atlas, "materials")}, type: 2}}\n'
+                           f'  scale: {scalar(data, "scale", "0.01")}\n'
+                           f'  animationName: {anim}\n'
+                           f'  loop: {scalar(d, "loop", "0")}\n'
+                           f'  timeScale: {scalar(d, "timeScale", "1")}\n'
+                           f'  zSpacing: {scalar(d, "zSpacing", "0")}\n')
+                n += 1
+            elif kind == SPINE_SKELETON_UTILITY_BONE:
+                if scalar(d, 'mode', '0') != '0':
+                    print(f'  spine: {f.name}: SkeletonUtilityBone {scalar(d, "boneName", "")} not in follow mode, follows anyway')
+                out.append(head +
+                           f'  m_Script: {{fileID: 11500000, guid: {KV_BONE_FOLLOWER_GUID}, type: 3}}\n'
+                           '  m_Name: \n  m_EditorClassIdentifier: \n'
+                           f'  boneName: {scalar(d, "boneName", "")}\n')
+            elif kind == SPINE_SKELETON_UTILITY:
+                dropped.add(re.match(r'--- !u!\d+ &(\d+)', d).group(1))
+            else:
+                print(f'  spine: {f.name}: spine-unity component {kind} left as it is (missing script)')
+                out.append(d)
+        new = ''.join(out)
+        for fid in dropped:
+            new = new.replace(f'  - component: {{fileID: {fid}}}\n', '')
+        f.write_text(new, encoding='utf-8', newline='\n')
+    return n
 
 
 SHADER_NAME_RE = re.compile(r'^\s*Shader\s+"([^"]+)"', re.M)
