@@ -3,7 +3,7 @@
 // managers, main manifest + base bundles, configs, Lua, server list, then Scene_Login.
 // Test hooks: -autoLogin <s> presses the login button after <s> seconds (guest login, as a player would);
 // -autoClick <Method> then calls that button handler on the lobby's UI (e.g. OnClickEnterShop, OnClickSetting);
-// -shot <png> [-shotDelay <s>] [-quitAfterShot] saves a screenshot.
+// -shot <png> [-shotDelay <s>] [-quitAfterShot] [-dumpUI] saves a screenshot (and logs the canvases and layers).
 using System;
 using System.Collections;
 using System.IO;
@@ -14,7 +14,7 @@ namespace Revival.Game
 {
     public static class Entry
     {
-        public const string GameCodeVersion = "p1-18";   // changes with this DLL; logged at start
+        public const string GameCodeVersion = "p1-22";   // changes with this DLL; logged at start
 
         public const string SceneBundle = "scenes.bundle";
         public const string FirstScene = "Scene_Main";
@@ -58,6 +58,7 @@ namespace Revival.Game
                 var tex = Application.isBatchMode ? RenderCameras(1280, 720) : ScreenCapture.CaptureScreenshotAsTexture();
                 File.WriteAllBytes(shot, tex.EncodeToPNG());
                 Debug.Log("[Game] screenshot " + shot);
+                if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dumpUI") >= 0) DumpUI();
                 if (Array.IndexOf(Environment.GetCommandLineArgs(), "-quitAfterShot") >= 0)
                     Application.Quit();
             }
@@ -91,6 +92,32 @@ namespace Revival.Game
                 yield break;
             }
             Debug.Log($"[Game] autoClick {click}: no active component has it");
+        }
+
+        // -dumpUI: log every canvas and its direct children (active, scale, alpha), to see what a shot should contain
+        static void DumpUI()
+        {
+            var sb = new System.Text.StringBuilder("[Game] UI dump\n");
+            foreach (var c in FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (!c.isRootCanvas) continue;
+                sb.Append($"canvas {c.name} active={c.gameObject.activeInHierarchy} mode={c.renderMode} cam={(c.worldCamera ? c.worldCamera.name : "-")} order={c.sortingOrder}\n");
+                foreach (Transform t in c.transform)
+                    DumpNode(sb, t, 1, t.name.StartsWith("UI_Lobby_Main") ? 2 : 6);
+            }
+            Debug.Log(sb.ToString());
+        }
+
+        static void DumpNode(System.Text.StringBuilder sb, Transform t, int depth, int maxDepth)
+        {
+            var g = t.GetComponent<CanvasGroup>();
+            var cv = t.GetComponent<Canvas>();
+            var gr = t.GetComponent<UnityEngine.UI.Graphic>();
+            sb.Append(new string(' ', depth * 2)).Append($"{t.name} active={t.gameObject.activeSelf} layer={t.gameObject.layer} scale={t.localScale} pos={t.localPosition}")
+              .Append(g ? $" groupAlpha={g.alpha}" : "").Append(cv ? $" canvas(override={cv.overrideSorting} order={cv.sortingOrder} layer={cv.sortingLayerName})" : "")
+              .Append(gr ? $" {gr.GetType().Name}(color={gr.color} enabled={gr.enabled})" : "").AppendLine();
+            if (depth >= maxDepth) return;
+            foreach (Transform c in t) DumpNode(sb, c, depth + 1, maxDepth);
         }
 
         static Texture2D RenderCameras(int w, int h)

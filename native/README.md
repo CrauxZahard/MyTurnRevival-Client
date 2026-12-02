@@ -54,5 +54,16 @@ P1 (2026-12-01): login to the lobby on **Windows and Android** from the same bui
 `native_android_lobby.png`), ported C# in `Assets/Game/Ported` (~380 classes), the game's Lua running (tolua wraps for the
 original 351 types, lua-protobuf 0.3.2), CN prefab texts translated at import. Open:
 - (done: English images `content/images_en` -> `_en` bundles; login logo from `content/native/sprites`)
-- `LoopListView.SetListItemCount` before `InitListView` (UIActivityTaskShow on 2506): check against the original
-- the screens behind the lobby buttons (shop, collection, battle, ...): port on demand, same workflow
+- (done 2026-12-03: login KV characters animate (`Assets/Game/Revival/Spine`, own player for the one Spine skeleton);
+  lobby screens checked headless: shop, summon, collection, Chronicles, tasks, modes, settings, profile, mail,
+  friends, Circle, leaderboard, news (Lua windows))
+- Remaining stubs reached from the lobby: card/skin viewers (`UICardViewer`, `UISkinOverviewLayer`, ...), callup
+  reward items, `TutorialController`, `PvpSceneController` (watching a friend's battle), battle (P3)
+
+Test hooks (hot-update `Entry.cs`): `-batchmode -autoLogin 6 -autoClick <handler> -shot x.png -shotDelay 26
+-quitAfterShot [-dumpUI]` runs the game without a window, presses a lobby button and saves a camera-rendered shot;
+`-dumpUI` logs the canvases and layers (active, sorting, colours) to the Player.log.
+
+Shell versions: `Boot.ShellVersion` goes up when the binary changes in a way content depends on (a plugin, an AOT
+assembly, a native lib); content records it as the manifest's `minShell`, so an older app asks for an update instead
+of crashing. 2 = DOTween 1.3.045.

@@ -182,7 +182,7 @@ public static class NativeBuild
             md5 = Md5(p),
             size = new FileInfo(p).Length,
         }).OrderBy(f => f.name).ToList();
-        string json = "{\n  \"version\": \"" + version + "\",\n  \"minShell\": 1,\n  \"downloadUrl\": \"https://myturn.eclip5e.com/\",\n" +
+        string json = "{\n  \"version\": \"" + version + "\",\n  \"minShell\": " + Revival.Shell.Boot.ShellVersion + ",\n  \"downloadUrl\": \"https://myturn.eclip5e.com/\",\n" +
                       "  \"entryAssembly\": \"Game\",\n  \"entryType\": \"Revival.Game.Entry\",\n" +
                       "  \"aotMetadata\": [" + string.Join(", ", aot.Select(a => "\"" + a + "\"")) + "],\n  \"files\": [\n" +
                       string.Join(",\n", files.Select(f => $"    {{\"name\": \"{f.name}\", \"md5\": \"{f.md5}\", \"size\": {f.size}}}")) +
