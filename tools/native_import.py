@@ -545,14 +545,24 @@ SHEET_RE = re.compile(r'(\n  spriteSheet:\n    serializedVersion: 2\n    sprites
 def sprite_rects(assets: Path):
     import hashlib
     n_sprites = n_files = 0
+    # every exported sprite by the texture it is cut from: a sprite need not share its picture's name
+    # (sglpic_card_h002c2.png holds SglPic_Card_H002S2_0)
+    by_texture = {}
+    for a in assets.rglob('*.asset'):
+        with open(a, encoding='utf-8', errors='replace') as fh:
+            head = fh.read(4096)
+        if '--- !u!213 ' not in head:
+            continue
+        tex = re.search(r'texture: \{fileID: \d+, guid: ([0-9a-f]{32})', a.read_text(encoding='utf-8', errors='replace'))
+        if tex:
+            by_texture.setdefault(tex.group(1), []).append(a)
     for meta in assets.rglob('*.png.meta'):
         text = meta.read_text(encoding='utf-8')
         if 'spriteMode: 2' not in text:
             continue
         guid = GUID_RE.search(text).group(1)
-        stem = meta.name[:-len('.png.meta')]
         entries = []
-        for a in sorted(meta.parent.glob(stem + '*.asset')):
+        for a in sorted(by_texture.get(guid, [])):
             at = a.read_text(encoding='utf-8', errors='replace')
             tex = re.search(r'texture: \{fileID: \d+, guid: ([0-9a-f]{32})', at)
             r = SPRITE_RECT_RE.search(at)

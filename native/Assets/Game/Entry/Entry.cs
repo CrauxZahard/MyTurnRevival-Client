@@ -14,7 +14,7 @@ namespace Revival.Game
 {
     public static class Entry
     {
-        public const string GameCodeVersion = "p1-38";   // changes with this DLL; logged at start
+        public const string GameCodeVersion = "p1-42";   // changes with this DLL; logged at start
 
         public const string SceneBundle = "scenes.bundle";
         public const string FirstScene = "Scene_Main";
@@ -55,9 +55,10 @@ namespace Revival.Game
                 yield return new WaitForSecondsRealtime(delay);
                 yield return new WaitForEndOfFrame();
                 // -batchmode (no window, for tests): there is no screen to read, so render the cameras into a texture
-                var tex = Application.isBatchMode ? RenderCameras(1280, 720) : ScreenCapture.CaptureScreenshotAsTexture();
+                // the size the game lays itself out for (batch mode defaults to 1721x720: pass -screen-width/-screen-height)
+                var tex = Application.isBatchMode ? RenderCameras(Screen.width, Screen.height) : ScreenCapture.CaptureScreenshotAsTexture();
                 File.WriteAllBytes(shot, tex.EncodeToPNG());
-                Debug.Log("[Game] screenshot " + shot);
+                Debug.Log($"[Game] screenshot {shot} (screen {Screen.width}x{Screen.height}, cameras: {string.Join(", ", Array.ConvertAll(Camera.allCameras, c => c.name + " aspect " + c.aspect.ToString("0.00")))})");
                 if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dumpUI") >= 0) DumpUI();
                 if (Array.IndexOf(Environment.GetCommandLineArgs(), "-quitAfterShot") >= 0)
                     Application.Quit();

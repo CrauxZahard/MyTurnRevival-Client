@@ -172,7 +172,7 @@ namespace Game.Manager
 			}
 			if (!(rRequest.assetBundle != null))
 			{
-				Debug.LogWarningFormat("Fail load Mainmanifest's all assets at {0}", mainPath);
+				Debug.LogWarningFormat("Fail load Mainmanifest's  all assets at {0}", mainPath);
 				callback?.Invoke();
 				yield break;
 			}
@@ -911,8 +911,8 @@ namespace Game.Manager
 				DownloadHandlerTexture texDl = new DownloadHandlerTexture(true);
 				webRequest.downloadHandler = texDl;
 				yield return webRequest.SendWebRequest();
-				// Unity 6: isNetworkError / isHttpError became result checks.
-				if (webRequest.result != UnityWebRequest.Result.ConnectionError && webRequest.result != UnityWebRequest.Result.ProtocolError && img != null && img.rectTransform != null)
+				// Unity 6: isNetworkError (ConnectionError or DataProcessingError) / isHttpError (ProtocolError) became result checks.
+				if (webRequest.result != UnityWebRequest.Result.ConnectionError && webRequest.result != UnityWebRequest.Result.DataProcessingError && webRequest.result != UnityWebRequest.Result.ProtocolError && img != null && img.rectTransform != null)
 				{
 					Vector2 sizeDelta = img.rectTransform.sizeDelta;
 					int height = texDl.texture.height;

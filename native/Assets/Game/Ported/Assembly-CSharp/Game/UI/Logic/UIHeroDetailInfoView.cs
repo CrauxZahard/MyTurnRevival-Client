@@ -598,7 +598,7 @@ namespace Game.UI.Logic
 				Sequence attackSequence = DOTween.Sequence();
 				attackSequence.Append(Attack.transform.DOScale(1.4f, _numberScaleAnimTime));
 				attackSequence.Append(Attack.transform.DOScale(1f, _numberScaleAnimTime));
-				// PORT?: the arm64 passes the HP loop count (hpAdded) to SetLoops here too.
+				// Faithful: the arm64 passes the HP loop count (hpAdded, <>c__DisplayClass96_0+0x18) to SetLoops here too.
 				attackSequence.OnStart(delegate
 				{
 					SetAttackAnimEnabled(false);

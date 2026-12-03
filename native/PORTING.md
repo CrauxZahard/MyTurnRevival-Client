@@ -16,6 +16,9 @@ The rip gives every class of the original 2.1 client as a **stub**: names, field
    It prints each method whole (to the next method's start). Until 2026-12-03 it stopped after 400 instructions
    unless a limit was given, silently: ports made before then may miss the tail of a long method. A limit still works
    (`... "<Class>$$<Method>" 400`) and then prints a `# CUT SHORT` line.
+   A name matches by substring and without --all prints only the first match: for an overloaded method (or one whose
+   name is a prefix of another, e.g. DrawPoint/DrawPointAndLine) use --all or the method's address (`0x<RVA>`).
+   Audited 2026-12-03: all 137 ported methods longer than 400 instructions from before that date are complete.
    Field offsets (`[x0, #0x18]`) are in `work/il2cpp_2.1/dump.cs` of the main repo (`// 0x18` after each field), as are
    static fields (offsets into the class's static data) and method RVAs. `tools/il2cpp_callgraph.py` lists what a method
    reaches; `tools/il2cpp_xref.py` finds who uses a string or method.

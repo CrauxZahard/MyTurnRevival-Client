@@ -88,12 +88,13 @@ def disasm(start, max_n, methods, names, meta, segs, data):
         elif ins.mnemonic == 'adrp':
             r, imm = ops.split(', #')
             adrp[r] = int(imm, 16)
-        elif ins.mnemonic in ('ldr', 'add') and '#' in ops:
+        elif ins.mnemonic in ('ldr', 'add') and ('#' in ops or ins.mnemonic == 'ldr'):
             parts = [p.strip() for p in ops.replace('[', '').replace(']', '').split(',')]
-            base = parts[1] if len(parts) > 2 else None
+            # "ldr x8, [x8]": a slot at the page start (offset 0) has no immediate
+            base = parts[1] if len(parts) > 2 else (parts[1] if len(parts) == 2 and ins.mnemonic == 'ldr' else None)
             if base in adrp:
                 try:
-                    addr = adrp[base] + int(parts[-1].lstrip('#'), 16)
+                    addr = adrp[base] + (int(parts[-1].lstrip('#'), 16) if len(parts) > 2 else 0)
                     if addr in meta:
                         note = meta[addr]
                 except ValueError:

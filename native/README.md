@@ -57,8 +57,11 @@ original 351 types, lua-protobuf 0.3.2), CN prefab texts translated at import. O
 - (done 2026-12-03: login KV characters animate (`Assets/Game/Revival/Spine`, own player for the one Spine skeleton);
   lobby screens checked headless: shop, summon, collection, Chronicles, tasks, modes, settings, profile, mail,
   friends, Circle, leaderboard, news (Lua windows))
-- Remaining stubs reached from the lobby: card/skin viewers (`UICardViewer`, `UISkinOverviewLayer`, ...), callup
-  reward items, `TutorialController`, `PvpSceneController` (watching a friend's battle), battle (P3)
+- (done 2026-12-03: battle (P3) and the rest of the game's own classes: ~930 classes ported; the 458 stubs left are SDKs
+  (Feiyu/AppsFlyer/Adjust/Bugly/TianTi/UniWebView), FMOD, the old downloader and enums/data-only types. All 46 dummy
+  shaders rewritten from the original GLES3 programs. Long methods ported before the disassembler fix were audited.
+  `tools/native_screens.sh` runs 19 screens + a battle headless: no exceptions (docs/img/native_windows_screens_all.png))
+- Open: Android run of this build; playing a full battle to the result screen; ranked/peak/draft modes untested.
 
 Test hooks (hot-update `Entry.cs`): `-batchmode -autoLogin 6 -autoClick <steps> -shot x.png -shotDelay 26
 -quitAfterShot [-dumpUI]` runs the game without a window, logs in, taps through `<steps>` and saves a camera-rendered
