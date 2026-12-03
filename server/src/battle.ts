@@ -139,7 +139,11 @@ function makeCell(team: BTeam, pos: number, heroId: number, lv: number, roleuid:
 /** The team's battle items as Cfg_Item ids, for BTeam.items: the client keeps them as Team.Items and the result screen
  *  (UIBattleResultInfoHeroPos.InitItem -> CommonCardSimple.Init -> InitByItemID) draws one card per item from them. */
 const teamItems = new WeakMap<BTeam, number[]>();
+/** The lineup's item slots as they are (0 = empty slot), for BTeam.items/bagItems: the 2.1 client indexes them
+ *  (UIBattleResultInfoHeroPos.ShowAIStar reads Items[0]), so an empty lineup must still send its two slots. */
+const teamSlots = new WeakMap<BTeam, number[]>();
 function setItems(t: BTeam, itemIds: number[]) {
+  teamSlots.set(t, itemIds.map((id) => (id && table('Cfg_Item_Json')[id] ? id : 0)));
   const ids = itemIds.filter((id) => id && table('Cfg_Item_Json')[id]);
   teamItems.set(t, ids);
   t.initItems = itemSkills(ids);
@@ -274,12 +278,12 @@ function bTeam(b: Battle, t: BTeam, withInit = false, viewer?: BTeam | { watchin
     nowskills: withInit ? [] : t.cardsNow.map((c) => card(c, 0)), // during the mulligan the hand is the offer (initskills)
     initskills: withInit && b.inits?.get(t) ? b.inits.get(t)!.map((c) => card(c, 4)) : [],
     initendtime: withInit && b.inits?.get(t) ? b.initDeadline ?? 0 : 0, playerLv: m.playerLv, initItems: t.initItems,
-    avatar: m.avatar, matchScore: 0, signature: '', isAI: t.isNPC, items: teamItems.get(t) ?? [], rank: 0,
+    avatar: m.avatar, matchScore: 0, signature: '', isAI: t.isNPC, items: teamSlots.get(t) ?? [0, 0], rank: 0,
     // the team's battle items with their flash cards. The 2.1 client (PvpSceneModel.InitFlashCards) keeps one flash card
     // per entry and assumes 3 empty ones when the list is empty; CheckSameFlashCardTypeIndex has 10 slots for heroes +
     // their gear + these, so with 4 heroes an empty list overflows it (IndexOutOfRange, the rest of battle setup skipped).
-    // The original server's exact rule is not known: send the items, padded with empty slots (item 0) to 2.
-    bagItems: [...(teamItems.get(t) ?? []), 0, 0].slice(0, Math.max(2, (teamItems.get(t) ?? []).length))
+    // Sent as the lineup's item slots (empty slot = item 0), like items above.
+    bagItems: (teamSlots.get(t) ?? [0, 0])
       .map((itemid) => ({ itemid, itemnum: itemid ? 1 : 0, flashCard: itemid ? m.flashCards?.[itemid] ?? 0 : 0 })), myCollects: m.myCollects ?? [],
     isDifficultUp: false, difficultUpIds: [], cardsLib: hide ? [] : e.libCards(t), // the own draw pile (sorted); the other side's stays hidden
   };

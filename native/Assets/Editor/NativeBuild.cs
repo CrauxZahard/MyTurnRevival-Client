@@ -171,6 +171,11 @@ public static class NativeBuild
             File.Copy(Path.Combine(tmp, b), dst, true);
         }
 
+        // 3a. asset -> bundle index (lowercased asset path, tab, bundle name) for AssetBundleManager: the game learns an
+        //     asset's bundle only once that bundle is loaded, so an asset whose bundle no earlier step loaded was not found
+        File.WriteAllLines(Path.Combine(dir, "assetmap.tsv"), builds.SelectMany(b => b.assetNames.Select(a =>
+            a.ToLowerInvariant() + "\t" + b.assetBundleName)));
+
         // 3b. server address for the hot code (Revival.Game.RevivalConfig): -gameServer http://host:port
         string server = Arg("-gameServer");
         if (server != null) File.WriteAllText(Path.Combine(dir, "server.txt"), server);

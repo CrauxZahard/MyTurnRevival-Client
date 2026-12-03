@@ -465,7 +465,8 @@ def main():
     #    bundle (bundles of the original share a few assets, e.g. TMP shaders; Unity allows one bundle per asset)
     seen = set()
     for b in bundle_map:
-        bundle_map[b] = [p for p in bundle_map[b] if (NATIVE / p).exists() and not (p in seen or seen.add(p))]
+        bundle_map[b] = [p for p in bundle_map[b] if (NATIVE / p).exists() and p not in DROPPED_SPRITE_ASSETS
+                         and not (p in seen or seen.add(p))]
     (NATIVE / 'BundleMap.json').write_text(json.dumps(bundle_map, indent=1), encoding='utf-8')
     print(f'bundles: {len(bundle_map)} ({sum(map(len, bundle_map.values()))} assets) -> native/BundleMap.json')
 
@@ -542,51 +543,120 @@ SHEET_RE = re.compile(r'(\n  spriteSheet:\n    serializedVersion: 2\n    sprites
                       r'(?=\n?    outline:)')
 
 
-def sprite_rects(assets: Path):
+DROPPED_SPRITE_ASSETS = set()   # exported sprites replaced by their picture's sub-sprite: left out of the bundles
+
+
+def _sheet_entry(name, rect, pivot, border, internal_id):
     import hashlib
-    n_sprites = n_files = 0
-    # every exported sprite by the texture it is cut from: a sprite need not share its picture's name
-    # (sglpic_card_h002c2.png holds SglPic_Card_H002S2_0)
-    by_texture = {}
+    h = hashlib.md5(name.encode('utf-8')).hexdigest()
+    return (f'    - serializedVersion: 2\n      name: {name}\n      rect:\n        serializedVersion: 2\n'
+            f'        x: {rect[0]}\n        y: {rect[1]}\n        width: {rect[2]}\n        height: {rect[3]}\n'
+            f'      alignment: 9\n      pivot: {{x: {pivot[0]}, y: {pivot[1]}}}\n'
+            f'      border: {{x: {border[0]}, y: {border[1]}, z: {border[2]}, w: {border[3]}}}\n'
+            f'      customData: \n      outline: []\n      physicsShape: []\n      tessellationDetail: -1\n      bones: []\n'
+            f'      spriteID: {h}\n      internalID: {internal_id}\n'
+            f'      vertices: []\n      indices: \n      edges: []\n      weights: []\n')
+
+
+def _name_file_id_table(text, ids):
+    # Unity 6 takes a sprite's fileID from the sheet's nameFileIdTable, and adds one with IDs of its own when it is
+    # missing (overriding the entries' internalID): write it with the IDs the repointed references use.
+    table = '    nameFileIdTable:\n' + ''.join(f'      {n}: {i}\n' for n, i in ids.items())
+    text = re.sub(r'    nameFileIdTable:\n(?:      .*\n)*', '', text)
+    return text.replace('\n  spritePackingTag:', '\n' + table.rstrip('\n') + '\n  spritePackingTag:', 1)
+
+
+def sprite_rects(assets: Path):
+    # Pictures listed in native/SpriteSheets.json (the original bundles' sprites, tools/native_sprites.py): their sheet is
+    # the original one: same sprites, same order (the game picks "path.png|i" = LoadAllAssets<Sprite>()[i]), original
+    # rect/pivot/border/pixelsPerUnit, internal IDs 21300000 + 2*i. The rip's exported <Sprite>.asset carries the
+    # tight-mesh bounds as its rect (portraits came out zoomed into part of the figure): every reference to such an
+    # export is repointed to the picture's sub-sprite of that name, and the exports are left out of the bundles.
+    sheets_file = NATIVE / 'SpriteSheets.json'
+    sheets = json.loads(sheets_file.read_text(encoding='utf-8')) if sheets_file.exists() else {}
+    by_texture = {}   # texture guid -> exported sprite assets cut from it
     for a in assets.rglob('*.asset'):
         with open(a, encoding='utf-8', errors='replace') as fh:
             head = fh.read(4096)
         if '--- !u!213 ' not in head:
             continue
-        tex = re.search(r'texture: \{fileID: \d+, guid: ([0-9a-f]{32})', a.read_text(encoding='utf-8', errors='replace'))
-        if tex:
-            by_texture.setdefault(tex.group(1), []).append(a)
+        at = a.read_text(encoding='utf-8', errors='replace')
+        tex = re.search(r'texture: \{fileID: \d+, guid: ([0-9a-f]{32})', at)
+        name = re.search(r'm_Name: (.*)', at)
+        if tex and name:
+            by_texture.setdefault(tex.group(1), []).append((a, name.group(1).strip()))
+    repoint = {}   # exported sprite guid -> (picture guid, internal id)
+    n_pics = n_sprites = n_fallback = 0
     for meta in assets.rglob('*.png.meta'):
         text = meta.read_text(encoding='utf-8')
-        if 'spriteMode: 2' not in text:
+        if 'TextureImporter:' not in text:
             continue
         guid = GUID_RE.search(text).group(1)
-        entries = []
-        for a in sorted(by_texture.get(guid, [])):
-            at = a.read_text(encoding='utf-8', errors='replace')
-            tex = re.search(r'texture: \{fileID: \d+, guid: ([0-9a-f]{32})', at)
-            r = SPRITE_RECT_RE.search(at)
-            if not tex or tex.group(1) != guid or not r or '--- !u!213 ' not in at:
-                continue   # not a sprite of this picture (e.g. cut from an atlas)
-            pivot = re.search(r'm_Pivot: (\{[^}]*\})', at)
-            border = re.search(r'm_Border: (\{[^}]*\})', at)
-            h = hashlib.md5(a.stem.encode('utf-8')).digest()
-            entries.append(
-                f'    - serializedVersion: 2\n      name: {a.stem}\n      rect:\n        serializedVersion: 2\n'
-                f'        x: {r.group(1)}\n        y: {r.group(2)}\n        width: {r.group(3)}\n        height: {r.group(4)}\n'
-                f'      alignment: 9\n      pivot: {pivot.group(1) if pivot else "{x: 0.5, y: 0.5}"}\n'
-                f'      border: {border.group(1) if border else "{x: 0, y: 0, z: 0, w: 0}"}\n'
-                f'      customData: \n      outline: []\n      physicsShape: []\n      tessellationDetail: -1\n      bones: []\n'
-                f'      spriteID: {h.hex()}\n      internalID: {int.from_bytes(h[:8], "little", signed=True) | 1}\n'
-                f'      vertices: []\n      indices: \n      edges: []\n      weights: []\n')
-        if not entries:
+        key = 'assets/' + meta.relative_to(assets).as_posix()[:-len('.meta')].lower()
+        entries = sheets.get(key)
+        if entries:
+            ids = {}
+            body = ''
+            for i, e in enumerate(entries):
+                iid = 21300000 + 2 * i
+                ids.setdefault(e['name'], iid)
+                body += _sheet_entry(e['name'], e['rect'], e['pivot'], e['border'], iid)
+            new = re.sub(r'(\n  spriteMode: )\d', r'\g<1>2', text, count=1)
+            new = re.sub(r'(\n  spritePixelsToUnits: )\S+', lambda m: m.group(1) + str(entries[0]['ppu']), new, count=1)
+            new = re.sub(r'(\n  textureType: )\d+', r'\g<1>8', new, count=1)
+            new, n = SHEET_RE.subn(lambda m: m.group(1) + '\n' + body.rstrip('\n'), new, count=1)
+            new = _name_file_id_table(new, ids)
+            if n:
+                if new != text:
+                    meta.write_text(new, encoding='utf-8')
+                n_pics += 1
+                n_sprites += len(entries)
+                for a, name in by_texture.get(guid, []):
+                    if name in ids:
+                        ag = GUID_RE.search((Path(str(a) + '.meta')).read_text(encoding='utf-8')).group(1)
+                        repoint[ag] = (guid, ids[name])
+                        DROPPED_SPRITE_ASSETS.add('Assets/' + a.relative_to(assets).as_posix())
             continue
-        new, n = SHEET_RE.subn(lambda m: m.group(1) + '\n' + ''.join(entries).rstrip('\n'), text, count=1)
-        if n and new != text:
-            n_files += 1
-            n_sprites += len(entries)
-            meta.write_text(new, encoding='utf-8')
-    print(f'sprites: {n_sprites} sheet sprites from the original sprites, in {n_files} pictures')
+        # not in the original bundles' list (e.g. an atlas page): keep the exported sprites' own rects
+        if 'spriteMode: 2' not in text:
+            continue
+        body = ''
+        for i, (a, name) in enumerate(sorted(by_texture.get(guid, []))):
+            at = a.read_text(encoding='utf-8', errors='replace')
+            r = SPRITE_RECT_RE.search(at)
+            if not r:
+                continue
+            pv = re.search(r'm_Pivot: \{x: (\S+), y: (\S+)\}', at)
+            bd = re.search(r'm_Border: \{x: (\S+), y: (\S+), z: (\S+), w: (\S+)\}', at)
+            body += _sheet_entry(name, r.groups(), pv.groups() if pv else ('0.5', '0.5'),
+                                 bd.groups() if bd else ('0', '0', '0', '0'), 21300000 + 2 * i)
+        if body:
+            new, n = SHEET_RE.subn(lambda m: m.group(1) + '\n' + body.rstrip('\n'), text, count=1)
+            if n and new != text:
+                meta.write_text(new, encoding='utf-8')
+                n_fallback += 1
+    # repoint references (prefabs, scenes, materials, animations, atlases, other assets) to the sub-sprites
+    ref = re.compile(r'\{fileID: 21300000, guid: ([0-9a-f]{32}), type: 2\}')
+    n_refs = 0
+    for f in assets.rglob('*'):
+        if f.suffix not in YAML_EXT or not f.is_file():
+            continue
+        t = f.read_text(encoding='utf-8', errors='replace')
+        if 'fileID: 21300000' not in t:
+            continue
+
+        def sub(m):
+            nonlocal n_refs
+            hit = repoint.get(m.group(1))
+            if not hit:
+                return m.group(0)
+            n_refs += 1
+            return f'{{fileID: {hit[1]}, guid: {hit[0]}, type: 3}}'
+        new = ref.sub(sub, t)
+        if new != t:
+            f.write_text(new, encoding='utf-8')
+    print(f'sprites: {n_sprites} original sprites in {n_pics} pictures, {n_fallback} other sheets from the exports, '
+          f'{n_refs} references repointed, {len(DROPPED_SPRITE_ASSETS)} exports left out of the bundles')
 
 
 def _script_guid(name):

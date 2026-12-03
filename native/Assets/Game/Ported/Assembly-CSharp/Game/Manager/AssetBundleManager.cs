@@ -362,6 +362,7 @@ namespace Game.Manager
 			assetName = newName;
 			string abName;
 			_assetBundleModel.AssetPathMap.TryGetValue(assetName, out abName);
+			if (string.IsNullOrEmpty(abName)) abName = RevivalBundleOf(assetName);   // REVIVAL: see RevivalBundleOf
 			if (string.IsNullOrEmpty(abName))
 			{
 				string heroCom = "Hero_Com".ToLower();
@@ -615,6 +616,7 @@ namespace Game.Manager
 			ParseAssetFileName(assetName, out newName, out index);
 			string abName;
 			_assetBundleModel.AssetPathMap.TryGetValue(newName, out abName);
+			if (string.IsNullOrEmpty(abName)) abName = RevivalBundleOf(newName);   // REVIVAL: see RevivalBundleOf
 			AssetBundle assetBundle = null;
 			if (string.IsNullOrEmpty(abName))
 			{
@@ -777,6 +779,31 @@ namespace Game.Manager
 				index = result;
 			}
 			newName = AliasByExtension(newName);
+		}
+
+		// REVIVAL: the game learns which bundle holds an asset only once that bundle has been loaded (AssetPathMap is filled
+		// from loaded bundles' asset names); for an asset no earlier step loaded it guesses a bundle named after the file,
+		// which fails (e.g. the battle's idle tutorial tip outside tutorial levels). The content ships the full index
+		// (assetmap.tsv: asset path, tab, bundle; written by NativeBuild from the bundle map): consulted only when the
+		// map has no entry, so everything that already resolved resolves as before.
+		private static System.Collections.Generic.Dictionary<string, string> _revivalAssetIndex;
+
+		private static string RevivalBundleOf(string assetName)
+		{
+			if (_revivalAssetIndex == null)
+			{
+				_revivalAssetIndex = new System.Collections.Generic.Dictionary<string, string>();
+				string file = System.IO.Path.Combine(Revival.Game.Entry.HotDir ?? string.Empty, "assetmap.tsv");
+				if (System.IO.File.Exists(file))
+				{
+					foreach (string line in System.IO.File.ReadAllLines(file))
+					{
+						int tab = line.IndexOf('	');
+						if (tab > 0) _revivalAssetIndex[line.Substring(0, tab)] = line.Substring(tab + 1);
+					}
+				}
+			}
+			return assetName != null && _revivalAssetIndex.TryGetValue(assetName, out string b) ? b : null;
 		}
 
 		// REVIVAL: the rebuilt bundles keep the original asset paths, but AssetRipper exported some assets under another

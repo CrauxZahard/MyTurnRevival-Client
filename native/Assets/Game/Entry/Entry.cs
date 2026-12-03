@@ -14,7 +14,7 @@ namespace Revival.Game
 {
     public static class Entry
     {
-        public const string GameCodeVersion = "p1-42";   // changes with this DLL; logged at start
+        public const string GameCodeVersion = "p1-50";   // changes with this DLL; logged at start
 
         public const string SceneBundle = "scenes.bundle";
         public const string FirstScene = "Scene_Main";
@@ -32,6 +32,7 @@ namespace Revival.Game
             var go = new GameObject("RevivalEntry");
             UnityEngine.Object.DontDestroyOnLoad(go);
             go.AddComponent<GameRunner>();
+            go.AddComponent<ScreenAspect>();   // desktop: keep 16:9 across resizes and fullscreen
         }
 
         public static AssetBundle LoadBundle(string name) => AssetBundle.LoadFromFile(Path.Combine(HotDir, "bundles", name));
@@ -53,12 +54,21 @@ namespace Revival.Game
             {
                 float delay = float.TryParse(Arg("-shotDelay"), out var d) ? d : 10f;
                 yield return new WaitForSecondsRealtime(delay);
-                yield return new WaitForEndOfFrame();
-                // -batchmode (no window, for tests): there is no screen to read, so render the cameras into a texture
-                // the size the game lays itself out for (batch mode defaults to 1721x720: pass -screen-width/-screen-height)
-                var tex = Application.isBatchMode ? RenderCameras(Screen.width, Screen.height) : ScreenCapture.CaptureScreenshotAsTexture();
-                File.WriteAllBytes(shot, tex.EncodeToPNG());
-                Debug.Log($"[Game] screenshot {shot} (screen {Screen.width}x{Screen.height}, cameras: {string.Join(", ", Array.ConvertAll(Camera.allCameras, c => c.name + " aspect " + c.aspect.ToString("0.00")))})");
+                // -shotEvery <s> -shotCount <n>: n shots <shot>_1.png .. _n.png, <s> seconds apart (follow a whole battle)
+                int count = int.TryParse(Arg("-shotCount"), out var c0) ? c0 : 1;
+                float every = float.TryParse(Arg("-shotEvery"), out var e0) ? e0 : 0f;
+                for (int i = 1; i <= count; i++)
+                {
+                    if (i > 1) yield return new WaitForSecondsRealtime(every);
+                    yield return new WaitForEndOfFrame();
+                    string file = count > 1 ? Path.Combine(Path.GetDirectoryName(shot) ?? "", Path.GetFileNameWithoutExtension(shot) + "_" + i + Path.GetExtension(shot)) : shot;
+                    // -batchmode (no window, for tests): there is no screen to read, so render the cameras into a texture
+                    // the size the game lays itself out for (batch mode defaults to 1721x720: pass -screen-width/-screen-height)
+                    var tex = Application.isBatchMode ? RenderCameras(Screen.width, Screen.height) : ScreenCapture.CaptureScreenshotAsTexture();
+                    File.WriteAllBytes(file, tex.EncodeToPNG());
+                    Destroy(tex);
+                    Debug.Log($"[Game] screenshot {file} (screen {Screen.width}x{Screen.height}, cameras: {string.Join(", ", Array.ConvertAll(Camera.allCameras, c => c.name + " aspect " + c.aspect.ToString("0.00")))})");
+                }
                 if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dumpUI") >= 0) DumpUI();
                 if (Array.IndexOf(Environment.GetCommandLineArgs(), "-quitAfterShot") >= 0)
                     Application.Quit();
@@ -86,9 +96,26 @@ namespace Revival.Game
             yield return new WaitForSecondsRealtime(2f);
             foreach (string click in clicks.Split(','))
             {
+                // "~<s>": wait that many seconds before the next step (e.g. for a battle to end)
+                if (click.StartsWith("~") && float.TryParse(click.Substring(1), out var wait)) { yield return new WaitForSecondsRealtime(wait); continue; }
+                // "?<Type>": wait (up to 10 min) until an active component of that type exists (e.g. ?UxBattleResultLayer)
+                if (click.StartsWith("?"))
+                {
+                    string type = click.Substring(1);
+                    for (float t = 0; t < 600 && !HasActive(type); t += 1f) yield return new WaitForSecondsRealtime(1f);
+                    Debug.Log($"[Game] autoClick waited for {type}: {(HasActive(type) ? "there" : "timed out")}");
+                    continue;
+                }
                 if (!Click(click)) Debug.Log($"[Game] autoClick {click}: no active component has it");
                 yield return new WaitForSecondsRealtime(3f);
             }
+        }
+
+        static bool HasActive(string type)
+        {
+            foreach (var mb in FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None))
+                if (mb.isActiveAndEnabled && mb.GetType().Name == type) return true;
+            return false;
         }
 
         // <Method> or <Type>.<Method> (e.g. CommonCardItem.OnClick); among several, the one highest up, then leftmost
@@ -97,6 +124,10 @@ namespace Revival.Game
         {
             const System.Reflection.BindingFlags F = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
             // <...>:<int> passes that number as the first int parameter (UITabGroup.SelectTabIndex:2)
+            // <...>@<n>: the n-th match on screen (0-based), e.g. CommonCardItem.OnClick@3
+            int at = step.IndexOf('@');
+            int nth = at > 0 && int.TryParse(step.Substring(at + 1), out var nv2) ? nv2 : 0;
+            if (at > 0) step = step.Substring(0, at);
             int colon = step.IndexOf(':');
             int? number = colon > 0 && int.TryParse(step.Substring(colon + 1), out var nv) ? nv : (int?)null;
             if (colon > 0) step = step.Substring(0, colon);
@@ -113,6 +144,7 @@ namespace Revival.Game
                 if (!mb.isActiveAndEnabled || (type != null && mb.GetType().Name != type)) continue;
                 var m = Array.Find(mb.GetType().GetMethods(F), x => x.Name == method);
                 if (m == null) continue;
+                if (nth-- > 0) continue;
                 var ps = m.GetParameters();
                 var args = new object[ps.Length];
                 for (int i = 0; i < ps.Length; i++)

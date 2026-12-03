@@ -152,7 +152,8 @@ export function grantStarter(p: PlayerRecord, full = config.skipTutorial) {
         equipId: full ? equips[i] ?? 0 : 0,
         talentId: 0,
       })),
-      itemsid: globalInts('initBattleItem'),
+      // a skipped tutorial grants what finishing it would (finishTutorialGrant): the default battle items
+      itemsid: full ? globalInts('ItemIdsDefaultValue').slice(0, 2) : globalInts('initBattleItem'),
     });
   }
 }
