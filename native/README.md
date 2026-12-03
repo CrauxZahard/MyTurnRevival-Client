@@ -60,9 +60,14 @@ original 351 types, lua-protobuf 0.3.2), CN prefab texts translated at import. O
 - Remaining stubs reached from the lobby: card/skin viewers (`UICardViewer`, `UISkinOverviewLayer`, ...), callup
   reward items, `TutorialController`, `PvpSceneController` (watching a friend's battle), battle (P3)
 
-Test hooks (hot-update `Entry.cs`): `-batchmode -autoLogin 6 -autoClick <handler> -shot x.png -shotDelay 26
--quitAfterShot [-dumpUI]` runs the game without a window, presses a lobby button and saves a camera-rendered shot;
-`-dumpUI` logs the canvases and layers (active, sorting, colours) to the Player.log.
+Test hooks (hot-update `Entry.cs`): `-batchmode -autoLogin 6 -autoClick <steps> -shot x.png -shotDelay 26
+-quitAfterShot [-dumpUI]` runs the game without a window, logs in, taps through `<steps>` and saves a camera-rendered
+shot. `<steps>` is a comma list, 3 s apart, each `Method`, `Type.Method` or `...:<int>` (an int argument), called on
+the active component highest up and leftmost on screen, e.g.
+`OnClickEnterCard,CommonCardItem.OnClick,OnSkinClicked` (collection, first card, skins) or
+`...,UITabGroup.SelectTabIndex:2`. `-dumpUI` logs canvases and layers (active, sorting, colours, sprite/texture/rect).
+Test server: `server/` here is a copy of the main repo's server (`npx tsx src/index.ts` in `server/`, data in
+`server/data`); sync it from there when the server changes.
 
 Shell versions: `Boot.ShellVersion` goes up when the binary changes in a way content depends on (a plugin, an AOT
 assembly, a native lib); content records it as the manifest's `minShell`, so an older app asks for an update instead

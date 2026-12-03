@@ -14,7 +14,7 @@ namespace Revival.Game
 {
     public static class Entry
     {
-        public const string GameCodeVersion = "p1-28";   // changes with this DLL; logged at start
+        public const string GameCodeVersion = "p1-30";   // changes with this DLL; logged at start
 
         public const string SceneBundle = "scenes.bundle";
         public const string FirstScene = "Scene_Main";
@@ -90,19 +90,36 @@ namespace Revival.Game
             }
         }
 
-        static bool Click(string method)
+        // <Method> or <Type>.<Method> (e.g. CommonCardItem.OnClick); among several, the one highest up, then leftmost
+        // on screen (the first card of a list)
+        static bool Click(string step)
         {
             const System.Reflection.BindingFlags F = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
-            foreach (var mb in FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None))
+            // <...>:<int> passes that number as the first int parameter (UITabGroup.SelectTabIndex:2)
+            int colon = step.IndexOf(':');
+            int? number = colon > 0 && int.TryParse(step.Substring(colon + 1), out var nv) ? nv : (int?)null;
+            if (colon > 0) step = step.Substring(0, colon);
+            int dot = step.LastIndexOf('.');
+            string type = dot > 0 ? step.Substring(0, dot) : null, method = dot > 0 ? step.Substring(dot + 1) : step;
+            var all = FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None);
+            Array.Sort(all, (a, b) =>
             {
-                if (!mb.isActiveAndEnabled) continue;
+                Vector3 pa = a.transform.position, pb = b.transform.position;
+                return pa.y != pb.y ? pb.y.CompareTo(pa.y) : pa.x.CompareTo(pb.x);
+            });
+            foreach (var mb in all)
+            {
+                if (!mb.isActiveAndEnabled || (type != null && mb.GetType().Name != type)) continue;
                 var m = Array.Find(mb.GetType().GetMethods(F), x => x.Name == method);
                 if (m == null) continue;
                 var ps = m.GetParameters();
                 var args = new object[ps.Length];
                 for (int i = 0; i < ps.Length; i++)
+                {
+                    if (number != null && ps[i].ParameterType == typeof(int)) { args[i] = number.Value; number = null; continue; }
                     args[i] = ps[i].ParameterType.IsInstanceOfType(mb) ? mb
                         : ps[i].ParameterType.IsValueType ? Activator.CreateInstance(ps[i].ParameterType) : null;
+                }
                 Debug.Log($"[Game] autoClick {method} on {mb.GetType().Name} ({mb.name})");
                 m.Invoke(mb, args);
                 return true;
