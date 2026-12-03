@@ -14,7 +14,7 @@ namespace Revival.Game
 {
     public static class Entry
     {
-        public const string GameCodeVersion = "p1-22";   // changes with this DLL; logged at start
+        public const string GameCodeVersion = "p1-27";   // changes with this DLL; logged at start
 
         public const string SceneBundle = "scenes.bundle";
         public const string FirstScene = "Scene_Main";
@@ -103,7 +103,7 @@ namespace Revival.Game
                 if (!c.isRootCanvas) continue;
                 sb.Append($"canvas {c.name} active={c.gameObject.activeInHierarchy} mode={c.renderMode} cam={(c.worldCamera ? c.worldCamera.name : "-")} order={c.sortingOrder}\n");
                 foreach (Transform t in c.transform)
-                    DumpNode(sb, t, 1, t.name.StartsWith("UI_Lobby_Main") ? 2 : 6);
+                    DumpNode(sb, t, 1, t.name.StartsWith("UI_Lobby_Main") ? 2 : 14);
             }
             Debug.Log(sb.ToString());
         }
@@ -115,7 +115,8 @@ namespace Revival.Game
             var gr = t.GetComponent<UnityEngine.UI.Graphic>();
             sb.Append(new string(' ', depth * 2)).Append($"{t.name} active={t.gameObject.activeSelf} layer={t.gameObject.layer} scale={t.localScale} pos={t.localPosition}")
               .Append(g ? $" groupAlpha={g.alpha}" : "").Append(cv ? $" canvas(override={cv.overrideSorting} order={cv.sortingOrder} layer={cv.sortingLayerName})" : "")
-              .Append(gr ? $" {gr.GetType().Name}(color={gr.color} enabled={gr.enabled})" : "").AppendLine();
+              .Append(gr ? $" {gr.GetType().Name}(color={gr.color} enabled={gr.enabled} mat={(gr.material ? gr.material.name + "/" + gr.material.shader.name : "-")}" +
+                    (gr is UnityEngine.UI.Image im ? $" sprite={(im.sprite ? im.sprite.name + "[" + (im.sprite.texture ? im.sprite.texture.name + " " + im.sprite.texture.format + " " + im.sprite.textureRect : "no texture") + "]" : "-")}" : "") + ")" : "").AppendLine();
             if (depth >= maxDepth) return;
             foreach (Transform c in t) DumpNode(sb, c, depth + 1, maxDepth);
         }

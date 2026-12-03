@@ -279,6 +279,8 @@ def main():
     py = [sys.executable, '-I']
     subprocess.run(py + [str(ROOT / 'tools' / 'rip_remap_dll.py'), str(NATIVE), TMP_DLL_GUID, str(ugui_tmp)], check=True)
     subprocess.run(py + [str(ROOT / 'tools' / 'rip_fix_stubs.py'), str(gen)], check=True)
+    texture_settings(NATIVE / 'Assets')
+    sprite_rects(NATIVE / 'Assets')
 
     # 6a. TextMesh Pro essentials (settings, default font, TMP shaders) from Unity's own .unitypackage (tar.gz of
     #     <guid>/{asset, asset.meta, pathname}); unpacked here because ImportPackage is asynchronous in batch mode
@@ -475,6 +477,85 @@ def unpack_unitypackage(pkg: Path, project: Path):
 SPINE_DLL_GUID = 'ebe353a9e51fc6708625f16edcb81e06'
 SPINE_SKELETON_ANIMATION, SPINE_SKELETON_UTILITY, SPINE_SKELETON_UTILITY_BONE = 354902358, 982883874, 1671444937
 # our replacements (native/Assets/Game/Revival/Spine/*.cs.meta)
+# 5a. texture import settings as the original textures were. The rip's .meta files name the original format (top-level
+#     textureFormat) but leave Unity's defaults on, which change the pictures:
+#     - alphaIsTransparency fills the colour of fully transparent pixels from their neighbours. The game draws many
+#       textures premultiplied or additive (Spine KV: Blend One OneMinusSrcAlpha; light effects: Blend One One), where
+#       those pixels then show: fringes on the login characters, hard-edged lighting quads in the lobby. Off.
+#     - every texture compressed: the game shipped some uncompressed (RGBA32/RGB24/Alpha8: the KV, gradients, lights)
+#       on purpose; those stay uncompressed. The rest (ETC/ETC2/ASTC in the original) stay compressed, HQ.
+UNCOMPRESSED_FORMATS = {'1', '3', '4', '5', '7', '13', '14'}   # Alpha8, RGB24, RGBA32, ARGB32, RGB565, RGBA4444, BGRA32
+
+
+def texture_settings(assets: Path):
+    n_alpha = n_raw = 0
+    for meta in assets.rglob('*.meta'):
+        if meta.name[:-5].rsplit('.', 1)[-1].lower() not in ('png', 'tga', 'jpg', 'psd', 'exr'):
+            continue
+        text = meta.read_text(encoding='utf-8')
+        if 'TextureImporter:' not in text:
+            continue
+        new = text.replace('alphaIsTransparency: 1', 'alphaIsTransparency: 0')
+        fmt = re.search(r'^  textureFormat: (-?\d+)', new, re.M)
+        if fmt and fmt.group(1) in UNCOMPRESSED_FORMATS:
+            new2 = re.sub(r'^(    textureCompression: )\d+', r'\g<1>0', new, flags=re.M)
+            n_raw += new2 != new
+            new = new2
+        if new != text:
+            n_alpha += 'alphaIsTransparency: 1' in text
+            meta.write_text(new, encoding='utf-8')
+    print(f'textures: alphaIsTransparency off on {n_alpha}, uncompressed as in the original: {n_raw}')
+
+
+# 5b. sprite rectangles. A picture with several sprites (spriteMode 2) comes from the rip with an empty sprite sheet;
+#     Unity then makes one sprite spanning the whole picture. The original sprites are exported beside it as
+#     <Sprite>.asset (same texture) and cut out a part: card art (SglPic_Card/CharM/CharL/CardBack: the art without its
+#     padding), units, card effects. The game loads the picture's sprite by name, so it got the uncut picture (white
+#     padding around item cards, zoomed-out portraits). The sheet is written from the original sprites: name, rect,
+#     pivot, border (internal IDs derived from the name, stable across imports).
+SPRITE_RECT_RE = re.compile(r'm_Rect:\s*\n\s*serializedVersion: 2\s*\n\s*x: (\S+)\s*\n\s*y: (\S+)\s*\n\s*width: (\S+)\s*\n'
+                            r'\s*height: (\S+)')
+SHEET_RE = re.compile(r'(\n  spriteSheet:\n    serializedVersion: 2\n    sprites:)(?: \[\]|\n(?:    [- ] .*\n|      .*\n)*?)'
+                      r'(?=\n?    outline:)')
+
+
+def sprite_rects(assets: Path):
+    import hashlib
+    n_sprites = n_files = 0
+    for meta in assets.rglob('*.png.meta'):
+        text = meta.read_text(encoding='utf-8')
+        if 'spriteMode: 2' not in text:
+            continue
+        guid = GUID_RE.search(text).group(1)
+        stem = meta.name[:-len('.png.meta')]
+        entries = []
+        for a in sorted(meta.parent.glob(stem + '*.asset')):
+            at = a.read_text(encoding='utf-8', errors='replace')
+            tex = re.search(r'texture: \{fileID: \d+, guid: ([0-9a-f]{32})', at)
+            r = SPRITE_RECT_RE.search(at)
+            if not tex or tex.group(1) != guid or not r or '--- !u!213 ' not in at:
+                continue   # not a sprite of this picture (e.g. cut from an atlas)
+            pivot = re.search(r'm_Pivot: (\{[^}]*\})', at)
+            border = re.search(r'm_Border: (\{[^}]*\})', at)
+            h = hashlib.md5(a.stem.encode('utf-8')).digest()
+            entries.append(
+                f'    - serializedVersion: 2\n      name: {a.stem}\n      rect:\n        serializedVersion: 2\n'
+                f'        x: {r.group(1)}\n        y: {r.group(2)}\n        width: {r.group(3)}\n        height: {r.group(4)}\n'
+                f'      alignment: 9\n      pivot: {pivot.group(1) if pivot else "{x: 0.5, y: 0.5}"}\n'
+                f'      border: {border.group(1) if border else "{x: 0, y: 0, z: 0, w: 0}"}\n'
+                f'      customData: \n      outline: []\n      physicsShape: []\n      tessellationDetail: -1\n      bones: []\n'
+                f'      spriteID: {h.hex()}\n      internalID: {int.from_bytes(h[:8], "little", signed=True) | 1}\n'
+                f'      vertices: []\n      indices: \n      edges: []\n      weights: []\n')
+        if not entries:
+            continue
+        new, n = SHEET_RE.subn(lambda m: m.group(1) + '\n' + ''.join(entries).rstrip('\n'), text, count=1)
+        if n and new != text:
+            n_files += 1
+            n_sprites += len(entries)
+            meta.write_text(new, encoding='utf-8')
+    print(f'sprites: {n_sprites} sheet sprites from the original sprites, in {n_files} pictures')
+
+
 def _script_guid(name):
     # read from the .meta (in git): a GUID hard-coded here goes stale if Unity ever regenerates the .meta
     meta = NATIVE / 'Assets' / 'Game' / 'Revival' / 'Spine' / f'{name}.cs.meta'
