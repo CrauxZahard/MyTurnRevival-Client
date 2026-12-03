@@ -51,7 +51,7 @@ def main():
     argv = [a for a in sys.argv[1:] if a != '--all']
     every = len(argv) != len(sys.argv) - 1
     so, dump_dir, target = argv[0], argv[1], argv[2]
-    max_n = int(argv[3]) if len(argv) > 3 else 400
+    max_n = int(argv[3]) if len(argv) > 3 else None   # default: the whole method (to the next method's start)
     methods, names, meta, segs, data = load(so, dump_dir)
     if target.startswith('0x'):
         starts = [int(target, 16)]
@@ -71,12 +71,14 @@ def disasm(start, max_n, methods, names, meta, segs, data):
     idx = [a for a, _ in methods]
     import bisect
     i = bisect.bisect_right(idx, start)
-    end = idx[i] if i < len(idx) else start + 4 * max_n
-    end = min(end, start + 4 * max_n)
+    full_end = idx[i] if i < len(idx) else start + 4 * (max_n or 4000)
+    end = full_end if max_n is None else min(full_end, start + 4 * max_n)
     off = va2off(segs, start)
     md = Cs(CS_ARCH_ARM64, CS_MODE_ARM)
     adrp = {}
     print(f'== {names.get(start, hex(start))}  [{start:#x}-{end:#x}]')
+    if end < full_end:
+        print(f'# CUT SHORT at {max_n} instructions: the method runs to {full_end:#x}')
     for ins in md.disasm(data[off:off + (end - start)], start):
         note = ''
         ops = ins.op_str

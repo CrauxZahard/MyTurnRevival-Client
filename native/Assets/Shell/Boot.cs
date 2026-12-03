@@ -37,8 +37,8 @@ namespace Revival.Shell
     {
         // Bump when this binary changes in a way content depends on (a plugin, an AOT assembly, a native lib): content
         // built afterwards asks for at least this shell (NativeBuild writes it as the manifest's minShell).
-        // 2: DOTween 1.3.045 instead of the ripped stubs.
-        public const int ShellVersion = 2;
+        // 2: DOTween 1.3.045 instead of the ripped stubs. 3: SharpZipLib 1.4.2.
+        public const int ShellVersion = 3;
         public const string DefaultCdn = "http://127.0.0.1:10824/native/";
 
         public static string Cdn { get; private set; }

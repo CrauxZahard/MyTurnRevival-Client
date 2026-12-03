@@ -41,8 +41,13 @@ BUNDLES = [
 # ... and every bundle under these prefixes (one picture per bundle: the game derives the bundle name from the asset path)
 BUNDLE_PREFIXES = ['assets/hotres/sglpic/', 'assets/hotres/ui/']
 # Scenes (in data.unity3d in the original; here in a scene bundle of our own because they use hot-update scripts)
+# The game's scenes, loaded by name from scenes.bundle. Not Scene_Obb/Scene_Upgrade: the old in-app update is the shell's.
 SCENES = ['Assets/Scenes/Scene_Main/Scene_Main.unity', 'Assets/Scenes/Scene_Login/Scene_Login.unity',
-          'Assets/Scenes/Scene_Home/Scene_Home.unity']
+          'Assets/Scenes/Scene_Home/Scene_Home.unity', 'Assets/Scenes/Scene_Loading/Scene_Loading.unity',
+          'Assets/Scenes/Scene_Common/Scene_Common.unity', 'Assets/Scenes/Scene_PVP/Scene_Pvp.unity',
+          'Assets/Scenes/Scene_BattleLoading/Scene_BattleLoading.unity',
+          'Assets/Scenes/Scene_ReconnectBsttleLoading/Scene_ReconnectBattleLoading.unity',
+          'Assets/Scenes/Scene_VS/Scene_VS.unity']
 SCENE_BUNDLE = 'scenes.bundle'
 TMP_DLL_GUID = '67dfb1fdfb2b407222eda8e23ac8b724'   # Unity.TextMeshPro.dll in the rip
 # DLLs from the rip that are not used: TMP is in ugui 2.0; CString/Debugger come with real tolua
@@ -50,7 +55,8 @@ DROP_DLLS = {'Unity.TextMeshPro.dll', 'CString.dll', 'Debugger.dll', 'System.Run
              'Google.Protobuf.dll',   # real Google.Protobuf in native/Assets/Plugins/Protobuf
              'DOTween.dll', 'DOTween43.dll', 'DOTween46.dll'}   # real DOTween in native/Assets/Plugins/DOTween
 # stub files replaced by real tolua (native/Assets/ToLua) or by the shell
-DROP_STUB_DIRS = {'LuaInterface', 'Properties'}   # Properties/AssemblyInfo.cs: two of them would clash in one assembly
+DROP_STUB_DIRS = {'LuaInterface', 'Properties',   # Properties/AssemblyInfo.cs: two of them would clash in one assembly
+                  'ICSharpCode'}   # SharpZipLib: the real library is in native/Assets/Plugins/SharpZipLib
 DROP_STUB_FILES = {'LuaClient.cs', 'LuaResLoader.cs', 'LuaLooper.cs', 'LuaCoroutine.cs', 'LuaProfiler.cs', 'LuaConst.cs',
                    'DelegateFactory.cs', 'LuaBinder.cs'}
 GUID_RE = re.compile(r'guid: ([0-9a-f]{32})')

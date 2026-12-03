@@ -71,4 +71,4 @@ Test server: `server/` here is a copy of the main repo's server (`npx tsx src/in
 
 Shell versions: `Boot.ShellVersion` goes up when the binary changes in a way content depends on (a plugin, an AOT
 assembly, a native lib); content records it as the manifest's `minShell`, so an older app asks for an update instead
-of crashing. 2 = DOTween 1.3.045.
+of crashing. 2 = DOTween 1.3.045, 3 = SharpZipLib 1.4.2.
