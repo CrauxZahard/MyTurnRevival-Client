@@ -14,7 +14,7 @@ namespace Revival.Game
 {
     public static class Entry
     {
-        public const string GameCodeVersion = "p1-27";   // changes with this DLL; logged at start
+        public const string GameCodeVersion = "p1-28";   // changes with this DLL; logged at start
 
         public const string SceneBundle = "scenes.bundle";
         public const string FirstScene = "Scene_Main";
@@ -71,9 +71,11 @@ namespace Revival.Game
             Debug.Log("[Game] autoLogin: " + (layer != null ? "pressing start" : "no login layer"));
             if (layer != null) layer.OnClickStart();
 
-            // -autoClick <Method>: once the lobby is up, call that button handler of the lobby layer (as a tap would)
-            string click = Arg("-autoClick");
-            if (click == null) yield break;
+            // -autoClick <Method>[,<Method>...]: once the lobby is up, call those button handlers one after another,
+            // 3 s apart, each on the first active component that has it (as taps would). A parameter of the
+            // component's own type gets the component (CommonCardItem.OnClick(CommonCardItem)); others get defaults.
+            string clicks = Arg("-autoClick");
+            if (clicks == null) yield break;
             global::Game.UI.Logic.UILobbyMainUILayer lobby = null;
             for (float t = 0; t < 60 && lobby == null; t += 0.5f)
             {
@@ -81,17 +83,31 @@ namespace Revival.Game
                 lobby = FindFirstObjectByType<global::Game.UI.Logic.UILobbyMainUILayer>();
             }
             yield return new WaitForSecondsRealtime(2f);
-            // the handler may sit on the lobby layer or on one of its parts (top bar, rank panel, ...)
+            foreach (string click in clicks.Split(','))
+            {
+                if (!Click(click)) Debug.Log($"[Game] autoClick {click}: no active component has it");
+                yield return new WaitForSecondsRealtime(3f);
+            }
+        }
+
+        static bool Click(string method)
+        {
             const System.Reflection.BindingFlags F = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
             foreach (var mb in FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None))
             {
-                var m = mb.GetType().GetMethod(click, F);
-                if (m == null || !mb.isActiveAndEnabled) continue;
-                Debug.Log($"[Game] autoClick {click} on {mb.GetType().Name}");
-                m.Invoke(mb, m.GetParameters().Length == 0 ? null : new object[m.GetParameters().Length]);
-                yield break;
+                if (!mb.isActiveAndEnabled) continue;
+                var m = Array.Find(mb.GetType().GetMethods(F), x => x.Name == method);
+                if (m == null) continue;
+                var ps = m.GetParameters();
+                var args = new object[ps.Length];
+                for (int i = 0; i < ps.Length; i++)
+                    args[i] = ps[i].ParameterType.IsInstanceOfType(mb) ? mb
+                        : ps[i].ParameterType.IsValueType ? Activator.CreateInstance(ps[i].ParameterType) : null;
+                Debug.Log($"[Game] autoClick {method} on {mb.GetType().Name} ({mb.name})");
+                m.Invoke(mb, args);
+                return true;
             }
-            Debug.Log($"[Game] autoClick {click}: no active component has it");
+            return false;
         }
 
         // -dumpUI: log every canvas and its direct children (active, scale, alpha), to see what a shot should contain
