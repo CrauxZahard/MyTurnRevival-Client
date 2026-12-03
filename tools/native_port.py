@@ -26,7 +26,8 @@ def main():
             continue
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(src, dst)
-        shutil.move(str(src) + '.meta', str(dst) + '.meta')
+        if Path(str(src) + '.meta').exists():   # plain (non-MonoBehaviour) classes may have none
+            shutil.move(str(src) + '.meta', str(dst) + '.meta')
         print(f'{rel} -> Ported/')
 
 

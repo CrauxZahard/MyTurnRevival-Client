@@ -22,6 +22,7 @@ Usage: python -I tools/native_import.py [--rip work/rip/cn21/ExportedProject] [-
 """
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -39,7 +40,10 @@ BUNDLES = [
     'assets/hotres/ui/ui_lobby.bundle',
 ]
 # ... and every bundle under these prefixes (one picture per bundle: the game derives the bundle name from the asset path)
-BUNDLE_PREFIXES = ['assets/hotres/sglpic/', 'assets/hotres/ui/']
+# Every content folder of the 2.1 manifest except fmod (FMOD is not used; all sound goes through AudioMgr). The battle
+# needs battleground/hero/char (scenes, heroes, actors and their fx), music, vocal (hero voices) and uncompressed.
+BUNDLE_PREFIXES = ['assets/hotres/sglpic/', 'assets/hotres/ui/', 'assets/hotres/battleground/', 'assets/hotres/hero/',
+                   'assets/hotres/char/', 'assets/hotres/music/', 'assets/hotres/vocal/', 'assets/hotres/uncompressed/']
 # Scenes (in data.unity3d in the original; here in a scene bundle of our own because they use hot-update scripts)
 # The game's scenes, loaded by name from scenes.bundle. Not Scene_Obb/Scene_Upgrade: the old in-app update is the shell's.
 SCENES = ['Assets/Scenes/Scene_Main/Scene_Main.unity', 'Assets/Scenes/Scene_Login/Scene_Login.unity',
@@ -172,6 +176,19 @@ def main():
             t = renamed[f]
         owner[t] = f
         copy_with_meta(f, t)
+    # 1a. a bundle holding both <X>.fbx and <X>.prefab: the rip writes the model as <X>.prefab and the real prefab as
+    #     <X>_0.prefab, so the game loaded the bare model (battlegrounds without "Location", the turn button without its
+    #     scripts). native/FbxPrefabSwaps.json lists them (found from the original bundles' containers); swap the two
+    #     files with their .meta, so GUID references follow the content.
+    for rel in json.loads((NATIVE / 'FbxPrefabSwaps.json').read_text(encoding='utf-8')):
+        model = NATIVE / rel
+        real = model.with_name(model.stem + '_0.prefab')
+        if model.exists() and real.exists():
+            tmp = model.with_name(model.stem + '__swap.prefab')
+            for suffix in ('', '.meta'):
+                os.replace(str(model) + suffix, str(tmp) + suffix)
+                os.replace(str(real) + suffix, str(model) + suffix)
+                os.replace(str(tmp) + suffix, str(real) + suffix)
     bundle_map = {b: sorted(asset_path(f) for f in bundle_files(b)) for b in bundles}
     bundle_map[SCENE_BUNDLE] = [asset_path(src_assets / sc[len('Assets/'):]) for sc in SCENES]
     print(f'assets: {len(files)} files')

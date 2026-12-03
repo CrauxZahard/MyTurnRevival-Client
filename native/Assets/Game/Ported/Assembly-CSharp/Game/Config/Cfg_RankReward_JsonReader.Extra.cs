@@ -1,5 +1,5 @@
-// Ported: the members of Cfg_RankReward_JsonReader outside the generated config pattern (constructor, field initializer,
-// GetRankRewardFromMonth, GetRankRewardListFromMonth, BuildListData). tools/native_gen_cfg.py creates this file once and never overwrites it.
+// Ported from the 2.1 arm64 build (Game.Config.Cfg_RankReward_JsonReader, the members outside the generated config pattern). All members ported.
+// tools/native_gen_cfg.py creates this file once and never overwrites it.
 using System.Collections.Generic;
 using MojoUnity;
 
@@ -14,6 +14,7 @@ namespace Game.Config
 			finishInitCallback = (OnFinishInitCallback)System.Delegate.Combine(finishInitCallback, new OnFinishInitCallback(BuildListData));
 		}
 
+		// Ported (RVA 0x120b2b4): the original body is only "return null" (mov x0, xzr; ret).
 		public Cfg_RankReward_JsonData GetRankRewardFromMonth(int month, int mods = 5)
 		{
 			return null;

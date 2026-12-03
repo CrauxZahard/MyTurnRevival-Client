@@ -1,4 +1,4 @@
-// Not ported yet: the members of Cfg_Item_JsonData outside the generated config pattern (stubs from the rip).
+// Ported from the 2.1 arm64 build (Game.Config.Cfg_Item_JsonData, the members outside the generated config pattern). All members ported.
 // Hand-port them here; tools/native_gen_cfg.py creates this file once and never overwrites it.
 
 namespace Game.Config

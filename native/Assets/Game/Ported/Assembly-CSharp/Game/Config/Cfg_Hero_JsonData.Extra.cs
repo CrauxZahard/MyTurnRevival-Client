@@ -1,4 +1,4 @@
-// Not ported yet: the members of Cfg_Hero_JsonData outside the generated config pattern (stubs from the rip).
+// Ported from the 2.1 arm64 build (Game.Config.Cfg_Hero_JsonData, the members outside the generated config pattern). All members ported.
 // Hand-port them here; tools/native_gen_cfg.py creates this file once and never overwrites it.
 using System.Collections.Generic;
 
@@ -6,9 +6,10 @@ namespace Game.Config
 {
 	public partial class Cfg_Hero_JsonData
 	{
-		private static readonly string[] ms_RareName;
+		// Ported (2.1 arm64): .cctor.
+		private static readonly string[] ms_RareName = new string[5] { "common_???", "common_normal", "common_rare", "common_epic", "common_legend" };
 
-		private static readonly string[] ms_HeroTypeName;
+		private static readonly string[] ms_HeroTypeName = new string[6] { "common_???", "common_defense", "common_physic", "common_magic", "common_assist", "common_expert" };
 
 		public HeroType eHeroType
 		{
@@ -19,14 +20,24 @@ namespace Game.Config
 			}
 		}
 
+		// Ported (2.1 arm64).
 		public string GetRareName()
 		{
-			return null;
+			if (rare < ms_RareName.Length && rare >= 1)
+			{
+				return Game.Manager.LanguageMgr.LanguageUI(ms_RareName[rare]);
+			}
+			return Game.Manager.LanguageMgr.LanguageUI("common_???");
 		}
 
+		// Ported (2.1 arm64).
 		public string GetHeroTypeName()
 		{
-			return null;
+			if (heroType < ms_HeroTypeName.Length && heroType >= 1)
+			{
+				return Game.Manager.LanguageMgr.LanguageUI(ms_HeroTypeName[heroType]);
+			}
+			return Game.Manager.LanguageMgr.LanguageUI("common_???");
 		}
 
 		// Ported (2.1 arm64).
@@ -37,8 +48,49 @@ namespace Game.Config
 			return Game.Manager.LanguageMgr.Language(hero_cv.Replace("{0}", languageShort));
 		}
 
+		// Ported (2.1 arm64): fills SkillIdToUnlockLv from skills/skillUnlockLv. In the original only the Lua wrap calls it.
 		public void Refresh()
 		{
+			int result = 0;
+			if (string.IsNullOrEmpty(skills) || string.IsNullOrEmpty(skillUnlockLv))
+			{
+				return;
+			}
+			string[] array = skills.Split(';');
+			string[] array2 = skillUnlockLv.Split(';');
+			if (array.Length == array2.Length)
+			{
+				for (int i = 0; i < array.Length; i++)
+				{
+					int result2 = 0;
+					if (int.TryParse(array[i], out result))
+					{
+						if (int.TryParse(array2[i], out result2))
+						{
+							if (SkillIdToUnlockLv.ContainsKey(result))
+							{
+								UnityEngine.Debug.LogWarningFormat("Hero Table Error at Hero name:{0}, skillID = {1} redefined!", hero_name, result);
+							}
+							else
+							{
+								SkillIdToUnlockLv.Add(result, result2);
+							}
+						}
+						else
+						{
+							UnityEngine.Debug.LogWarningFormat("Hero Table Error at Hero name:{0}, TryParse skillUnlockLv error! skillID = {1}", hero_name, array2[i]);
+						}
+					}
+					else
+					{
+						UnityEngine.Debug.LogWarningFormat("Hero Table Error at Hero name:{0}, TryParse skillID error! skillID = {1}", hero_name, array[i]);
+					}
+				}
+			}
+			else
+			{
+				UnityEngine.Debug.LogWarningFormat("Hero Table Error at Hero name:{0}, skills no match with skillUnlockLv", hero_name);
+			}
 		}
 
 		// Ported (2.1 arm64): the skin getters below (no null check on the skin config, like the original).

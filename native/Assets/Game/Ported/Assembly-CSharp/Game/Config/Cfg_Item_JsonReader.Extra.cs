@@ -1,4 +1,4 @@
-// Not ported yet: the members of Cfg_Item_JsonReader outside the generated config pattern (stubs from the rip).
+// Ported from the 2.1 arm64 build (Game.Config.Cfg_Item_JsonReader, the members outside the generated config pattern). All members ported.
 // Hand-port them here; tools/native_gen_cfg.py creates this file once and never overwrites it.
 using System.Collections.Generic;
 using MojoUnity;
@@ -87,14 +87,42 @@ namespace Game.Config
 			return BattleItemTable;
 		}
 
+		// Ported (2.1 arm64).
 		public static List<Cfg_Item_JsonData> GetItemsByType(ItemType itemType)
 		{
-			return null;
+			List<Cfg_Item_JsonData> list = null;
+			Cfg_Item_JsonReader cfg_Item_JsonReader = Tools.Singleton<Game.Manager.CfgMgr>.Ref().GetFile("Cfg_Item_Json.json") as Cfg_Item_JsonReader;
+			if (cfg_Item_JsonReader != null)
+			{
+				list = new List<Cfg_Item_JsonData>();
+				foreach (Cfg_Item_JsonData value in cfg_Item_JsonReader.mDataInFile.Values)
+				{
+					if (value.itemType == (int)itemType)
+					{
+						list.Add(value);
+					}
+				}
+			}
+			return list;
 		}
 
+		// Ported (2.1 arm64).
 		public static int GetItemCountByType(ItemType itemType, bool checkBeginDate = true)
 		{
-			return 0;
+			int num = 0;
+			Cfg_Item_JsonReader cfg_Item_JsonReader = Tools.Singleton<Game.Manager.CfgMgr>.Ref().GetFile("Cfg_Item_Json.json") as Cfg_Item_JsonReader;
+			if (cfg_Item_JsonReader == null)
+			{
+				return 0;
+			}
+			foreach (Cfg_Item_JsonData value in cfg_Item_JsonReader.mDataInFile.Values)
+			{
+				if (value.itemType == (int)itemType && (!checkBeginDate || Tools.Singleton<Tools.TimeTools>.Ref().IsEqualOrGreaterThan(value.beginDate)))
+				{
+					num++;
+				}
+			}
+			return num;
 		}
 
 		// Ported (2.1 arm64).
@@ -110,8 +138,21 @@ namespace Game.Config
 			return value;
 		}
 
+		// Ported (2.1 arm64).
 		public static Cfg_Item_JsonData GetConfigByParam(int param)
 		{
+			Cfg_Item_JsonReader cfg_Item_JsonReader = Tools.Singleton<Game.Manager.CfgMgr>.Ref().GetFile("Cfg_Item_Json.json") as Cfg_Item_JsonReader;
+			if (cfg_Item_JsonReader == null)
+			{
+				return null;
+			}
+			foreach (Cfg_Item_JsonData value in cfg_Item_JsonReader.mDataInFile.Values)
+			{
+				if (value.para1 == param)
+				{
+					return value;
+				}
+			}
 			return null;
 		}
 

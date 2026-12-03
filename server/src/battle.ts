@@ -28,6 +28,7 @@ interface TeamMeta {
   playerLv: number;
   equipLv: Map<string, number>;
   myCollects?: number[]; // card back, monument, emotes in use (collects.ts); the opponent sees them
+  flashCards?: Record<string, number>; // item id -> flash card on it (PlayerRecord.flashCards), for BTeam.bagItems
 }
 
 interface Battle {
@@ -273,7 +274,13 @@ function bTeam(b: Battle, t: BTeam, withInit = false, viewer?: BTeam | { watchin
     nowskills: withInit ? [] : t.cardsNow.map((c) => card(c, 0)), // during the mulligan the hand is the offer (initskills)
     initskills: withInit && b.inits?.get(t) ? b.inits.get(t)!.map((c) => card(c, 4)) : [],
     initendtime: withInit && b.inits?.get(t) ? b.initDeadline ?? 0 : 0, playerLv: m.playerLv, initItems: t.initItems,
-    avatar: m.avatar, matchScore: 0, signature: '', isAI: t.isNPC, items: teamItems.get(t) ?? [], rank: 0, bagItems: [], myCollects: m.myCollects ?? [],
+    avatar: m.avatar, matchScore: 0, signature: '', isAI: t.isNPC, items: teamItems.get(t) ?? [], rank: 0,
+    // the team's battle items with their flash cards. The 2.1 client (PvpSceneModel.InitFlashCards) keeps one flash card
+    // per entry and assumes 3 empty ones when the list is empty; CheckSameFlashCardTypeIndex has 10 slots for heroes +
+    // their gear + these, so with 4 heroes an empty list overflows it (IndexOutOfRange, the rest of battle setup skipped).
+    // The original server's exact rule is not known: send the items, padded with empty slots (item 0) to 2.
+    bagItems: [...(teamItems.get(t) ?? []), 0, 0].slice(0, Math.max(2, (teamItems.get(t) ?? []).length))
+      .map((itemid) => ({ itemid, itemnum: itemid ? 1 : 0, flashCard: itemid ? m.flashCards?.[itemid] ?? 0 : 0 })), myCollects: m.myCollects ?? [],
     isDifficultUp: false, difficultUpIds: [], cardsLib: hide ? [] : e.libCards(t), // the own draw pile (sorted); the other side's stays hidden
   };
 }
@@ -427,7 +434,7 @@ function teamOfUser(b: Battle, userId: number): BTeam | undefined {
 }
 
 function humanMeta(p: PlayerRecord): TeamMeta {
-  return { userId: p.userId, avatar: p.avatar, playerLv: p.playerLv, equipLv: new Map(), myCollects: myCollectsOf(p) };
+  return { userId: p.userId, avatar: p.avatar, playerLv: p.playerLv, equipLv: new Map(), myCollects: myCollectsOf(p), flashCards: p.flashCards };
 }
 
 /** Shop "Try" (request1501 ty 9 = BattleType.Trial): a practice battle with one hero wearing a skin. */
