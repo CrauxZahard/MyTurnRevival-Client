@@ -6,9 +6,10 @@
 //   5 gear (para1 = equip id, likewise), 8 skin (para1 = skin id, added to the hero), 23 random pack (para1 = award id, opened now);
 //   everything else (currencies, stones, emotes, cosmetics) is a bag item.
 import { grantGlowspar, GLOWSPAR_ITEM } from './glowspar.ts';
-import { table } from './cfg.ts';
+import { table, globalStr } from './cfg.ts';
 import { addItem, rolesOf, equipsOf, type PlayerRecord } from './players.ts';
 import { missingPortraits } from './portraits.ts';
+import { log } from './log.ts';
 
 export interface ItemGrant {
   itemId: number;
@@ -42,9 +43,17 @@ export function resolveAward(awardId: number): ItemGrant[] {
     const id = n(row[`itemId${i}`]);
     if (id) out.push({ itemId: id, num: n(row[`itemNum${i}`]) || 1 });
   }
+  // The drop slots are alternatives: one roll, walked through their rates (out of 10000). Every award with two slots has
+  // 5000 + 5000; rolling each slot on its own gave nothing a quarter of the time (a summon slot that never opens: the client
+  // sat on its crystal) and two cards another quarter.
+  const roll = Math.random() * 10000;
+  let upTo = 0;
   for (let i = 1; i <= 3; i++) {
     const drop = n(row[`dropId${i}`]);
-    if (!drop || Math.random() * 10000 >= n(row[`dropRate${i}`])) continue;
+    if (!drop) continue;
+    const from = upTo;
+    upTo += n(row[`dropRate${i}`]);
+    if (roll < from || roll >= upTo) continue;
     const rows = Object.values(table('Cfg_Drop_Json')).filter((d) => n(d.dropId) === drop);
     const released = rows.filter((d) => isReleased(n(d.itemId)));
     const pick = weighted(released.length ? released : rows, 'dropWeight');
@@ -54,9 +63,70 @@ export function resolveAward(awardId: number): ItemGrant[] {
 }
 
 /** The Cfg_SelectAward choice `itemId` of a selectId, if it is one of its options. */
-export function selectOption(selectId: number, itemId: number): ItemGrant | null {
-  const r = Object.values(table('Cfg_SelectAward_Json')).find((x) => n(x.selectId) === selectId && n(x.itemId) === itemId);
-  return r ? { itemId: n(r.itemId), num: n(r.itemNum) || 1 } : null;
+/** One option of a choice box (Cfg_SelectAward selectId). The client (UI_Lobby_Basic_MutilSelectAwardLayer) sends the option's
+ *  ROW id (e.g. 103041), not its item id; both are accepted. An option with needOwnItem (a hero's Soul Prism, offered for
+ *  heroes the player already has) needs that item, when the player record is given. */
+export function selectOption(selectId: number, pick: number, p?: PlayerRecord): ItemGrant | null {
+  const rows = Object.values(table('Cfg_SelectAward_Json')).filter((x) => n(x.selectId) === selectId);
+  const r = rows.find((x) => n(x.id) === pick) ?? rows.find((x) => n(x.itemId) === pick);
+  if (!r) return null;
+  const need = n(r.needOwnItem);
+  if (need && p && !ownsItem(p, need)) return null;
+  return { itemId: n(r.itemId), num: n(r.itemNum) || 1 };
+}
+
+/**
+ * Madust (itemType 20, e.g. Cosmic Madust 120615): "shaped into any hero you own". A reward that contains it lets the player pick
+ * a hero (client: ItemModel.GetTargetedItems over Cfg_SelectAward selectId = the Madust's para1, owned heroes only, ownFilter 2)
+ * and gives that hero's card copies instead: option itemNum x Madust count / dustNumOfGoldCard (6), at least 1. The client then
+ * shows the Madust merging into the card (UIItemMergeLayer, MagicDustItemId = the reply's itemId).
+ * Returns the items with every Madust replaced, and the Madust item id; null when the pick is not a valid option. Without a pick
+ * the items are returned as they are.
+ */
+export function shapeDust(p: PlayerRecord, items: ItemGrant[], pick: number): { items: ItemGrant[]; dustItemId: number } | null {
+  if (!pick) return { items, dustItemId: 0 };
+  let dustItemId = 0;
+  const out: ItemGrant[] = [];
+  for (const g of items) {
+    const it = table('Cfg_Item_Json')[g.itemId] ?? {};
+    const choice = choiceSelectId(g.itemId);
+    if (choice) {
+      // a choice box ("Star Pick: Silver Hero" 120630 at pass levels 31/41/51): the picked option instead of the box, which can't
+      // be opened anywhere (it showed as "Items received: Name / Description / New skin")
+      const opt = selectOption(choice, pick, p);
+      if (!opt) return null;
+      out.push({ itemId: opt.itemId, num: opt.num * g.num });
+      continue;
+    }
+    if (n(it.itemType) !== 20) {
+      out.push(g);
+      continue;
+    }
+    const opt = selectOption(n(it.para1), pick, p);
+    if (!opt || !ownsItem(p, opt.itemId)) return null; // only heroes the player owns can be shaped
+    const per = n(globalStr('dustNumOfGoldCard')) || 6;
+    out.push({ itemId: opt.itemId, num: Math.max(1, Math.floor((opt.num * g.num) / per)) });
+    dustItemId = g.itemId;
+  }
+  return { items: out, dustItemId };
+}
+
+/** Choice boxes (itemType 24: "Star Pick: Silver/Gold Hero" 120628-120630): para1 is their Cfg_SelectAward selectId. */
+export function choiceSelectId(itemId: number): number {
+  const it = table('Cfg_Item_Json')[itemId];
+  return n(it?.itemType) === 24 ? n(it?.para1) : 0;
+}
+
+/** Items that can't be used from the bag and must be turned into a pick when given: choice boxes (24) and Madust (20). */
+export const mustPick = (g: ItemGrant) => [20, 24].includes(n(table('Cfg_Item_Json')[g.itemId]?.itemType));
+
+/** Whether the player has an item: a hero / gear card item as the hero or gear itself, anything else in the bag. */
+function ownsItem(p: PlayerRecord, itemId: number): boolean {
+  const it = table('Cfg_Item_Json')[itemId] ?? {};
+  const type = n(it.itemType), para = n(it.para1);
+  if (type === 3) return p.roles.some((r) => r.rolecfgid === para);
+  if (type === 5) return p.equips.some((e) => e.equipId === para);
+  return p.items.some((i) => i.itemid === itemId && i.itemnum > 0);
 }
 
 /** Give items to a player (caller saves). Returns CAwardMsg list: originAward = amount won, realAward = the new total. */
@@ -115,6 +185,8 @@ export function grant(p: PlayerRecord, items: ItemGrant[], depth = 0): Record<st
       msgs.push({ originAward: { bagitem: { itemid: itemId, itemnum: num, flashCard: 0 } }, realAward: { bagitem: { itemid: itemId, itemnum: 0, flashCard: 0 } } });
       continue;
     }
+    // choice boxes and Madust can't be opened from the bag: every reward that holds one must take the pick first (shapeDust)
+    if ((type === 20 || type === 24) && depth === 0) log.warn(`user ${p.userId}: ${num} x ${itemId} (itemType ${type}) given without a pick`);
     const total = addItem(p, itemId, num);
     // a new hero or skin brings its portrait (portraits.ts); kept out of the reward list so a summon still shows its 1 / 10 cards
     if (type === 3 || type === 8) for (const it of missingPortraits(p)) addItem(p, it, 1);

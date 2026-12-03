@@ -9,7 +9,8 @@ import { glowsparActive } from './glowspar.ts';
 import { log } from './log.ts';
 import { table, globalStr } from './cfg.ts';
 import { loadPlayer, savePlayer, addItem, type PlayerRecord } from './players.ts';
-import { resolveAward, grant } from './awards.ts';
+import { resolveAward, grant, selectOption, isReleased } from './awards.ts';
+import { sendMail } from './mail.ts';
 import { taskProgress } from './tasks.ts';
 import { careerEvent } from './career.ts';
 
@@ -79,6 +80,8 @@ const STANDARD_POOL = 27;
 const ROTATING_TYPES = new Set([4, 5]);
 const ROTATION_SECS = 7 * DAY;
 const ROTATION_EPOCH = Date.UTC(2026, 0, 5) / 1000; // a Monday
+let drawIdSet: Set<number> | undefined;
+const drawIds = () => (drawIdSet ??= new Set(Object.values(table('Cfg_Draw_Json')).map((x) => n(x.drawId))));
 export function activePools(p?: PlayerRecord): { row: Record<string, unknown>; endTime: number }[] {
   const rows = Object.values(table('Cfg_DrawShop_Json'));
   const out: { row: Record<string, unknown>; endTime: number }[] = [];
@@ -97,6 +100,9 @@ export function activePools(p?: PlayerRecord): { row: Record<string, unknown>; e
     const t = n(r.cardPoolType);
     const key = `${t}:${JSON.stringify(r.upItems)}`;
     if (!ROTATING_TYPES.has(t) || n(r.duration) <= 0 || seen.has(key)) continue;
+    // A banner whose draw tables are missing (every featured-gear pool, type 5: Cfg_Draw has no 1150-1154 / 2150-2154 /
+    // 3150-3154 in any build) would take the price and pull nothing: not offered.
+    if (!drawIds().has(n(r.singDraw))) continue;
     seen.add(key);
     byType.set(t, [...(byType.get(t) ?? []), r]);
   }
@@ -129,8 +135,20 @@ function weighted<T extends Record<string, unknown>>(rows: T[], key: string): T 
 }
 
 /** One pull from a Cfg_Draw group. `minRatio` 1 = at least gold, 2 = up gold. Returns the Cfg_Draw row. */
+/** Whether a Cfg_Award can give anything: a fixed item or a drop group that has rows. */
+function awardGives(awardId: number): boolean {
+  const row = table('Cfg_Award_Json')[awardId];
+  if (!row) return false;
+  if ([1, 2, 3, 4, 5, 6].some((i) => n(row[`itemId${i}`]))) return true;
+  const drops = [1, 2, 3].map((i) => n(row[`dropId${i}`])).filter(Boolean);
+  return drops.some((d) => Object.values(table('Cfg_Drop_Json')).some((x) => n(x.dropId) === d));
+}
+
 function pull(drawId: number, minRatio = 0) {
-  const rows = Object.values(table('Cfg_Draw_Json')).filter((r) => n(r.drawId) === drawId);
+  // Every summon table (Cfg_Draw 1001-1027 and the pity tables 2001-2027) has a guarantyRatioType 1 row whose award is empty in
+  // the shipped config (10016, 10026, ... 10276: no items, no drop group). Picking it gave a pull with nothing in it (about 1 in
+  // 95, and half of the guaranteed-gold pulls): the reveal screen waited on that orb forever. Such rows are never picked.
+  const rows = Object.values(table('Cfg_Draw_Json')).filter((r) => n(r.drawId) === drawId && awardGives(n(r.award)));
   const pool = minRatio ? rows.filter((r) => n(r.guarantyRatioType) >= minRatio) : rows;
   return weighted(pool.length ? pool : rows, 'dropWeight');
 }
@@ -138,7 +156,8 @@ function pull(drawId: number, minRatio = 0) {
 /** Rarity of a pulled item: Cfg_Award.rare of the row's award (2 silver, 3 gold), used for the silver guarantee and pity. */
 const goldRow = (r?: Record<string, unknown>) => n(r?.guarantyRatioType) >= 1;
 
-function draw(p: PlayerRecord, shopId: number, type: number) {
+/** One summon (request1713). Exported for tools/test_summon.ts. */
+export function draw(p: PlayerRecord, shopId: number, type: number) {
   const pool = activePools(p).find((x) => n(x.row.id) === shopId)?.row;
   if (!pool) return { err: 1 };
   event('summon', p.userId, { pool: shopId, count: type === 2 ? 10 : 1 });
@@ -199,10 +218,13 @@ function draw(p: PlayerRecord, shopId: number, type: number) {
     return { awardId: n(r.award), award: msgs[0] ?? {} };
   });
   s.records = s.records.slice(0, 200);
-  // Every draw also pays the pool's gift (Fantasy Plume: singDrawGiftAward / drawsGiftAward).
+  // Every draw also pays the pool's gift (Fantasy Plume: singDrawGiftAward / drawsGiftAward). It goes in response1713.backAwards,
+  // not with the pulls: the reveal screen (UIDrawCardsLayer) makes one entry per award (AwardModel.CreateCardAwardDetailList) and
+  // only finishes when every entry was opened, but has one orb per pull, so a ten-pull with the gift as an 11th award could never
+  // be finished (stuck on the last orb).
   const gift = grant(p, resolveAward(n(type === 2 ? pool.drawsGiftAward : pool.singDrawGiftAward)));
   return { err: 0, shopData: { shopId, buyCount: done + count, endTime: activePools(p).find((x) => n(x.row.id) === shopId)?.endTime ?? 0 },
-    awards: [...awards, ...gift.map((g) => ({ awardId: 0, award: g }))], cost: costs };
+    awards, cost: costs, gift };
 }
 
 // ------------------------------------------------------------------------------------------------ general shops (SHOP page)
@@ -212,6 +234,12 @@ function draw(p: PlayerRecord, shopId: number, type: number) {
  * special/commonBuyNums of buyNeedItemId for the whole bundle. Rows behind an unreachable condition (needConNum 999999999) are
  * left out; gold-pass rows are in (every player owns the Gold Pass).
  */
+/** The items a Cfg_Award always gives (itemId1..6; random drops are left out). */
+function resolveFixed(awardId: number): number[] {
+  const row = table('Cfg_Award_Json')[awardId];
+  return row ? [1, 2, 3, 4, 5, 6].map((i) => n(row[`itemId${i}`])).filter(Boolean) : [];
+}
+
 function rollShop(p: PlayerRecord, shopType: number): Slot[] {
   const rows = Object.values(table('Cfg_Shop_Json')).filter((r) => n(r.shopType) === shopType && n(r.needConNum) < 999999999) // goldPassExclusive rows included: everyone has the Gold Pass
     .sort((a, b) => n(a.position) - n(b.position));
@@ -224,9 +252,16 @@ function rollShop(p: PlayerRecord, shopType: number): Slot[] {
     const prices = (special ? r.specialBuyNums : r.commonBuyNums) as number[];
     let pick = 0;
     let item = { itemId: 0, num: 0 };
+    // entries naming an unreleased item (Cfg_Item.beginDate in the future, e.g. Shinobi 120266, dated 2031, no card art) are out
+    const open = ids.map((id, i) => ({ i, w: weights[i] ?? 1 })).filter((x) => {
+      const fixed = resolveFixed(ids[x.i]);
+      return fixed.length === 0 || fixed.every(isReleased);
+    });
+    if (!open.length) continue;
     for (let tries = 0; tries < 8; tries++) {
-      pick = weighted(ids.map((id, i) => ({ i, w: weights[i] ?? 1 })), 'w')?.i ?? 0;
+      pick = weighted(open, 'w')?.i ?? open[0].i;
       item = resolveAward(ids[pick])[0] ?? item;
+      if (!isReleased(item.itemId)) { item = { itemId: 0, num: 0 }; continue; }
       const owned = shopType === 2 && p.items.some((x) => x.itemid === item.itemId && x.itemnum > 0);
       if (!n(r.avoidDuplication) || (!taken.has(item.itemId) && !owned)) break;
     }
@@ -242,13 +277,85 @@ function rollShop(p: PlayerRecord, shopType: number): Slot[] {
 function generalShop(p: PlayerRecord, shopType: number) {
   const s = shopOf(p);
   const key = String(shopType);
-  if (!s.general[key] || s.general[key].until <= nowSec()) {
+  // a shop rolled before unreleased items were left out: roll it again unless something in it was bought
+  const stale = s.general[key]?.slots.some((x) => !isReleased(x.itemId)) && s.general[key]!.slots.every((x) => !x.buyTimes);
+  if (!s.general[key] || s.general[key].until <= nowSec() || stale) {
     s.general[key] = { until: shopType === 3 ? nextMonday() : nextMidnight(), slots: rollShop(p, shopType) };
   }
   return s.general[key];
 }
 const slotMsg = (x: Slot) => ({ shopId: x.shopId, index: x.index, special: x.special, bagItem: { itemid: x.itemId, itemnum: x.num },
   isBuy: x.buyTimes >= x.limit, buyTimes: x.buyTimes });
+
+/**
+ * Repair (once per player): before 2026-11-28 a Chosen Summon purchase gave the box item instead of the picked card, and a box
+ * cannot be opened afterwards (which card was picked is not known). Each box is taken back, its price refunded by mail, and the
+ * purchase given back to this period's limit.
+ */
+/** response1716: one page of the draw history (50 records, the client's UIDrawCardRecordsLayer.MaxItemsPerPage; it shows them 10
+ *  per screen page and asks for the next 50 when it reaches the end of what it has). */
+export function historyPage(p: PlayerRecord | null | undefined, cardPoolType: number, pageIndex: number) {
+  const all = p ? shopOf(p).records.filter((x) => !cardPoolType || x.poolType === cardPoolType) : [];
+  const page = Math.max(0, pageIndex);
+  return { cardPoolType, pageIndex: page, count: all.length,
+    drawCardRecords: all.slice(page * 50, page * 50 + 50).map((x) => ({ cardItem: { itemid: x.itemid, itemnum: x.itemnum }, isUp: x.isUp,
+      drawTime: x.drawTime, isNew: x.isNew })) };
+}
+
+export function refundChoiceBoxes(p: PlayerRecord) {
+  const r = p as PlayerRecord & { choiceBoxRefund?: number };
+  if (r.choiceBoxRefund) return;
+  r.choiceBoxRefund = 1;
+  const rows = Object.values(table('Cfg_Shop_Json'));
+  const refund = new Map<number, number>();
+  for (const it of p.items) {
+    if (it.itemnum <= 0 || !choiceOf(it.itemid)) continue;
+    const row = rows.find((x) => ((x.commonAwardIds as number[]) ?? []).some((a) => resolveAward(a).some((g) => g.itemId === it.itemid)));
+    if (!row) continue;
+    const priceItem = n(row.buyNeedItemId);
+    refund.set(priceItem, (refund.get(priceItem) ?? 0) + it.itemnum * n((row.commonBuyNums as number[])?.[0]));
+    const slot = shopOf(p).general[String(n(row.shopType))]?.slots.find((x) => x.shopId === n(row.id));
+    if (slot) slot.buyTimes = Math.max(0, slot.buyTimes - it.itemnum);
+    log.info(`user ${p.userId}: refunding ${it.itemnum} x item ${it.itemid} (Chosen Summon box, no card was given)`);
+    it.itemnum = 0;
+  }
+  p.items = p.items.filter((it) => it.itemnum > 0);
+  if (refund.size) {
+    sendMail(p, 'Chosen Summon refund',
+      'Sorry! Your Chosen Summon purchase did not give you the card you picked. The price is refunded here, and the purchase no '
+      + 'longer counts against the limit. Please pick your card again in the shop.',
+      [...refund].map(([itemId, num]) => ({ itemId, num })));
+  }
+}
+
+/**
+ * One-time repair (2026-12-01): Season Pass levels 31/41/51 ("choose a Silver hero") gave the choice box 120630 itself, which can't
+ * be opened ("Items received: Name / Description"). Each box still in the bag is taken back and its Chosen Summon price (the shop
+ * sells the same box) is mailed, so the player can pick the hero in the shop. The pass now asks for the pick (awards.ts shapeDust).
+ */
+export function refundPassChoiceBoxes(p: PlayerRecord) {
+  const r = p as PlayerRecord & { passBoxRefund?: number };
+  if (r.passBoxRefund) return;
+  r.passBoxRefund = 1;
+  const rows = Object.values(table('Cfg_Shop_Json'));
+  const refund = new Map<number, number>();
+  for (const it of p.items) {
+    if (it.itemnum <= 0 || !choiceOf(it.itemid)) continue;
+    const row = rows.find((x) => ((x.commonAwardIds as number[]) ?? []).some((a) => resolveAward(a).some((g) => g.itemId === it.itemid)));
+    if (!row) continue;
+    const priceItem = n(row.buyNeedItemId);
+    refund.set(priceItem, (refund.get(priceItem) ?? 0) + it.itemnum * n((row.commonBuyNums as number[])?.[0]));
+    log.info(`user ${p.userId}: ${it.itemnum} x choice box ${it.itemid} from the pass replaced by its shop price`);
+    it.itemnum = 0;
+  }
+  p.items = p.items.filter((it) => it.itemnum > 0);
+  if (refund.size) {
+    sendMail(p, 'Season Pass hero choice',
+      'Sorry! A Season Pass reward gave you a "choose a hero" box that could not be opened. It was replaced by its price: pick your '
+      + 'hero with Chosen Summon in the shop. From now on the pass asks you to pick the hero when you claim the reward.',
+      [...refund].map(([itemId, num]) => ({ itemId, num })));
+  }
+}
 
 export function generalShopsMsg(p: PlayerRecord) {
   const [card, coll, rainbow] = [1, 2, 3].map((t) => generalShop(p, t));
@@ -260,11 +367,19 @@ export function generalShopsMsg(p: PlayerRecord) {
   };
 }
 
-function buyGeneral(p: PlayerRecord, shopId: number) {
+/** "Chosen Summon" / "Star Pick" boxes (itemType 24, para1 = Cfg_SelectAward selectId): the shop slot sells the choice itself,
+ *  the client sends the picked card as request1742.itemId and the card is what the player gets (not the box). */
+const CHOICE_BOX = 24;
+const choiceOf = (itemId: number) => (n(table('Cfg_Item_Json')[itemId]?.itemType) === CHOICE_BOX ? n(table('Cfg_Item_Json')[itemId]?.para1) : 0);
+
+export function buyGeneral(p: PlayerRecord, shopId: number, pickId = 0) {
   const type = n(table('Cfg_Shop_Json')[shopId]?.shopType);
   if (!type) return null;
   const slot = generalShop(p, type).slots.find((x) => x.shopId === shopId);
   if (!slot || slot.buyTimes >= slot.limit) return null;
+  const selectId = choiceOf(slot.itemId);
+  const picked = selectId ? selectOption(selectId, pickId, p) : null;
+  if (selectId && !picked) return null; // no valid pick: nothing is charged
   // Glowspar: Madust (itemType 20) at distillerMagicDustDiscount % (UIShopCardItem.GetItemPrice shows the same).
   const madust = n(table('Cfg_Item_Json')[slot.itemId]?.itemType) === 20 && glowsparActive(p);
   const price = madust ? Math.ceil((n(globalStr('distillerMagicDustDiscount')) || 100) * slot.price / 100) : slot.price;
@@ -273,8 +388,8 @@ function buyGeneral(p: PlayerRecord, shopId: number) {
   const left = addItem(p, slot.priceItem, -price);
   slot.buyTimes++;
   if (n(table('Cfg_Shop_Json')[shopId]?.shopType) === 1) careerEvent(p, 34); // career "buy in the card shop"
-  const awards = grant(p, [{ itemId: slot.itemId, num: slot.num }]);
-  return { slot, awards, cost: { originAward: { bagitem: { itemid: slot.priceItem, itemnum: price, flashCard: 0 } },
+  const awards = grant(p, picked ? [{ itemId: picked.itemId, num: picked.num * slot.num }] : [{ itemId: slot.itemId, num: slot.num }]);
+  return { slot, awards, itemId: picked?.itemId ?? slot.itemId, cost: { originAward: { bagitem: { itemid: slot.priceItem, itemnum: price, flashCard: 0 } },
     realAward: { bagitem: { itemid: slot.priceItem, itemnum: left, flashCard: 0 } } } };
 }
 
@@ -384,18 +499,15 @@ export function registerShop() {
         { uid: hdr.uid, errcode: res.err || 1 });
     }
     savePlayer(p);
-    s.send(1713, { shopResult: { shopData: res.shopData, awards: res.awards, cost: res.cost }, backAwards: [] }, { uid: hdr.uid });
+    s.send(1713, { shopResult: { shopData: res.shopData, awards: res.awards, cost: res.cost }, backAwards: (res as { gift?: unknown[] }).gift ?? [] }, { uid: hdr.uid });
   });
 
-  // request1716 {cardPoolType, pageIndex}: draw history, 10 per page.
+  // request1716 {cardPoolType, pageIndex}: draw history, 50 per page (the client's
+  // UIDrawCardRecordsLayer.MaxItemsPerPage: it shows them 10 per screen page and asks for the next 50 when it runs out).
   on(1716, (s, req, hdr) => {
     const r = req as { cardPoolType?: number; pageIndex?: number };
     const p = loadPlayer(s.userId);
-    const all = p ? shopOf(p).records.filter((x) => !n(r.cardPoolType) || x.poolType === n(r.cardPoolType)) : [];
-    const page = Math.max(0, n(r.pageIndex));
-    s.send(1716, { cardPoolType: n(r.cardPoolType), pageIndex: page, count: all.length,
-      drawCardRecords: all.slice(page * 10, page * 10 + 10).map((x) => ({ cardItem: { itemid: x.itemid, itemnum: x.itemnum }, isUp: x.isUp,
-        drawTime: x.drawTime, isNew: x.isNew })) }, { uid: hdr.uid });
+    s.send(1716, historyPage(p, n(r.cardPoolType), n(r.pageIndex)), { uid: hdr.uid });
   });
 
   // request1740 {index}: buy gold with crystals (buyGoldNums[index] for goldPrices[index]).
@@ -425,12 +537,12 @@ export function registerShop() {
   on(1742, (s, req, hdr) => {
     const r = req as { shopId?: number; itemId?: number; animType?: number };
     const p = loadPlayer(s.userId);
-    const res = p ? buyGeneral(p, n(r.shopId)) : null;
+    const res = p ? buyGeneral(p, n(r.shopId), n(r.itemId)) : null;
     if (!p || !res) return s.send(1742, { shopId: n(r.shopId), cards: [], animType: n(r.animType), itemId: n(r.itemId), buyTimes: 0 },
       { uid: hdr.uid, errcode: 1 });
     savePlayer(p);
     s.send(1742, { shopId: n(r.shopId), cost: res.cost, cards: res.awards.map((award) => ({ awardId: 0, award })), animType: n(r.animType),
-      itemId: res.slot.itemId, buyTimes: res.slot.buyTimes }, { uid: hdr.uid });
+      itemId: res.itemId, buyTimes: res.slot.buyTimes }, { uid: hdr.uid });
   });
 
   // Real-money products: refused (no payments in the revival).

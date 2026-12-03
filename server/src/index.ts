@@ -11,7 +11,7 @@ import { getOrCreatePlayer, toPlayerMessage, loadPlayer } from './players.ts';
 import { registerLobby } from './lobby.ts';
 import { registerBattle, activeBattle, resumeBattle } from './battle.ts';
 import { registerRanking } from './ranking.ts';
-import { registerShop } from './shop.ts';
+import { registerShop, refundChoiceBoxes, refundPassChoiceBoxes } from './shop.ts';
 import { registerActive } from './active.ts';
 import { registerTasks, taskProgress } from './tasks.ts';
 import { registerMail } from './mail.ts';
@@ -20,7 +20,7 @@ import { registerCollects } from './collects.ts';
 import { registerSocial } from './social.ts';
 import { registerCircle } from './circle.ts';
 import { registerFriendBattle } from './friendbattle.ts';
-import { registerSignIn, activitiesMsg } from './signin.ts';
+import { registerSignIn, activitiesMsg, repairSignInBoxes } from './signin.ts';
 import { checkSession, revokeReplaced, wasReplaced } from './accounts.ts';
 import { startBackups } from './backup.ts';
 import { registerCareer } from './career.ts';
@@ -28,12 +28,17 @@ import { registerUpgrade } from './upgrade.ts';
 import { registerHomeHero } from './homehero.ts';
 import { registerPeak } from './peak.ts';
 import { registerRankedMode } from './rankedmode.ts';
+import { registerLinkWindow } from './linkwindow.ts';
+import { registerDevLua } from './devlua.ts';
+import { registerGuilds } from './guild.ts';
 import { registerTutorial } from './tutorial.ts';
 import { registerProfile } from './profile.ts';
 import { registerComeback } from './comeback.ts';
 import { registerEvents } from './events.ts';
 import { savePlayer } from './players.ts';
 import { functionSwitches } from './economy.ts';
+import { cleanName } from './names.ts';
+import { repairDustClaims } from './active.ts';
 
 const nMsgs = Object.keys((root.lookup('Protocol') as unknown as { nested: object }).nested).length;
 log.info(`loaded ${nMsgs} protobuf types`);
@@ -86,8 +91,12 @@ on(1002, (s, req, hdr) => {
   s.token = token;
   event(isNew ? 'account' : 'login', userId, { ip: s.ip });
   if (isNew) event('login', userId, { ip: s.ip });
-  const p = getOrCreatePlayer(userId, { uuid: r.uuid ?? '', deviceUuid: r.deviceUuid ?? '', nickname: r.nickName ?? '' });
+  const p = getOrCreatePlayer(userId, { uuid: r.uuid ?? '', deviceUuid: r.deviceUuid ?? '', nickname: cleanName(r.nickName ?? '') });
   taskProgress(p, 103, 1); // pass task "log in"
+  refundChoiceBoxes(p); // one-time repair: Chosen Summon boxes bought before the fix
+  refundPassChoiceBoxes(p); // one-time repair: choice boxes the Season Pass gave instead of the picked hero
+  repairDustClaims(p); // one-time repair: pass levels that gave Madust instead of the picked hero's copies
+  repairSignInBoxes(p); // one-time repair: sign-in days that gave the unopenable Star Pick box
   savePlayer(p);
   s.send(
     1002,
@@ -132,6 +141,9 @@ registerUpgrade();
 registerHomeHero();
 registerPeak();
 registerRankedMode();
+registerLinkWindow();
+registerDevLua();
+registerGuilds();
 registerTutorial();
 registerProfile();
 registerComeback();

@@ -1,10 +1,13 @@
 // Player storage + construction of the Protocol.Player message (ShareData.proto).
 // Dev storage: one JSON file per user in server/data/players/ (gitignored). Replaced by a real DB later in M1.
+import { shownName } from './names.ts';
 import fs from 'node:fs';
 import { glowsparExpires } from './glowspar.ts';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { config } from './config.ts';
+import { log } from './log.ts';
+import { noteGain } from './pstats.ts';
 import { table, globalInts } from './cfg.ts';
 import { newArenaMsg, rankingMsg, STANDARD, RANKED } from './arena.ts';
 import { shopMsg } from './shop.ts';
@@ -13,7 +16,7 @@ import { activeMsg } from './active.ts';
 import { taskProgress } from './tasks.ts';
 import { mailsMsg } from './mail.ts';
 import { signDataMsg } from './signin.ts';
-import { achievementMsg } from './career.ts';
+import { achievementMsg, syncLevel } from './career.ts';
 import { cardsMsg } from './cards.ts';
 import { swapsMsg, coolsMsg, duelsMsg } from './circle.ts';
 import { renameCool } from './profile.ts';
@@ -44,6 +47,16 @@ export interface PlayerRecord {
   lineups: LineupRecord[];
   /** Flash cards on battle-item cards, by battle item id (request1612 itype 3). */
   flashCards?: Record<string, number>;
+}
+
+/** The profile's "Favorite hero" (1614 sets it). Never chosen: the highest-level hero (the first owned on a tie), so the profile
+ * shows a real card instead of the empty template ("Name" / "Description"). */
+export function favouriteCardOf(p: PlayerRecord): number {
+  const set = (p as PlayerRecord & { favouriteCardId?: number }).favouriteCardId ?? 0;
+  if (set) return set;
+  let best: RoleRecord | undefined;
+  for (const r of p.roles ?? []) if (!best || r.rolelv > best.rolelv) best = r;
+  return best?.rolecfgid ?? 0;
 }
 
 export interface RoleRecord {
@@ -198,12 +211,18 @@ export function allPlayers(): PlayerRecord[] {
 }
 
 /** Atomic save: write a temp file, keep the previous save as .bak, then rename (a crash never leaves a half-written file). */
+/** Run after every save (career.ts pushes changed Chronicles progress to the player's client). */
+export const saveHooks: ((p: PlayerRecord) => void)[] = [];
+
 export function savePlayer(p: PlayerRecord) {
   const f = file(p.userId);
   const tmp = `${f}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(p, null, 2));
   if (fs.existsSync(f)) fs.copyFileSync(f, `${f}.bak`);
   fs.renameSync(tmp, f);
+  for (const h of saveHooks) {
+    try { h(p); } catch (e) { log.warn(`save hook: ${(e as Error).message}`); }
+  }
 }
 
 /** Admin delete: the save (and its .bak) moves to <dataDir>/deleted/<id>-<time>.json, out of every list, recoverable by hand. */
@@ -266,7 +285,7 @@ export function getOrCreatePlayer(userId: number, init: { uuid: string; deviceUu
 /** Protocol.Player for response1002. Fields are filled in as the client turns out to need them. */
 export function toPlayerMessage(p: PlayerRecord, serverId: number, languageStr: string, channel: string) {
   return {
-    actinfo: { uuid: p.uuid, deviceUuid: p.deviceUuid, userId: p.userId, nickname: p.nickname, password: '',
+    actinfo: { uuid: p.uuid, deviceUuid: p.deviceUuid, userId: p.userId, nickname: shownName(p.userId, p.nickname, p), password: '',
       subExpires: String(glowsparExpires(p)), comebackAwardTime: comebackTime(p) },
     baseinfo: {
       userState: 0,
@@ -280,7 +299,7 @@ export function toPlayerMessage(p: PlayerRecord, serverId: number, languageStr: 
       serverId,
       battleCount: 0,
       countAwardFlag: 0,
-      playerLv: p.playerLv,
+      playerLv: syncLevel(p), // = Chronicles chapter (career.ts)
       playerExp: p.playerExp,
       signature: p.signature,
       avatar: p.avatar,
@@ -291,7 +310,7 @@ export function toPlayerMessage(p: PlayerRecord, serverId: number, languageStr: 
       loginDate: p.lastLoginDate,
       cheeseUpdateTime: '0',
       myCollects: (p as PlayerRecord & { myCollects?: number[] }).myCollects ?? [], // cosmetics in use (collects.ts)
-      favouriteCardId: (p as PlayerRecord & { favouriteCardId?: number }).favouriteCardId ?? 0,
+      favouriteCardId: favouriteCardOf(p),
       signData: signDataMsg(p), // daily sign-in (signin.ts)
     },
     tutorials: p.tutorials,
@@ -364,6 +383,7 @@ export function addItem(p: PlayerRecord, itemid: number, n: number): number {
   }
   it.itemnum = Math.max(0, it.itemnum + n);
   if (n > 0) taskProgress(p, 38, n, { item: itemid }); // event: collect N candies
+  noteGain(p, itemid, n); // Profile > Career: gold / crystals / Fantasy Plumes earned
   return it.itemnum;
 }
 

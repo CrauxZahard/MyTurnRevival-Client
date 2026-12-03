@@ -8,7 +8,8 @@
 import { on } from './game.ts';
 import { table, globalStr } from './cfg.ts';
 import { loadPlayer, savePlayer, addItem, type PlayerRecord } from './players.ts';
-import { resolveAward, selectOption, grant, itemRecords } from './awards.ts';
+import { log } from './log.ts';
+import { resolveAward, selectOption, grant, itemRecords, shapeDust, mustPick, type ItemGrant } from './awards.ts';
 
 export const ITEM_CHEESE = 120603;
 const n = (v: unknown) => Number(v) || 0;
@@ -127,18 +128,67 @@ function claim(p: PlayerRecord, lv: number, awardType: number, pick = 0) {
   const row = rewardRow(currentSeason(), lv, awardType);
   const key = `${lv}:${awardType}`;
   if (!row || lv > activeLevel(cheeseOf(p)) || st.claimed.includes(key)) return null;
-  const items = resolveAward(n(row.commonAward));
+  let items = resolveAward(n(row.commonAward));
+  let dustItemId = 0;
   if (n(row.selectAward)) {
-    const opt = pick ? selectOption(n(row.selectAward), pick) : null;
+    const opt = pick ? selectOption(n(row.selectAward), pick, p) : null;
     if (!opt) return null;
     items.push(opt);
-  }
+  } else if (pick) {
+    // a Madust reward or a choice box: the picked hero's copies / the picked option instead (awards.ts shapeDust). The pass
+    // (UIWarOrderRewardItem.SelectOptionalCards) sends such a pick as request2065 itemId.
+    const shaped = shapeDust(p, items, pick);
+    if (!shaped) return null;
+    ({ items, dustItemId } = shaped);
+  } else if (items.some(mustPick)) return null; // a choice box / Madust needs the pick
   st.claimed.push(key);
-  return { items, awards: grant(p, items) };
+  return { items, awards: grant(p, items), dustItemId };
+}
+
+/** Madust items (itemType 20) in an award. */
+const dustIn = (items: { itemId: number; num: number }[]) =>
+  items.filter((g) => n(table('Cfg_Item_Json')[g.itemId]?.itemType) === 20);
+
+/**
+ * Repair (once per player): before 2026-11-28 a pass level whose reward is Madust gave the Madust itself, which cannot be used
+ * afterwards (the hero is picked when claiming). For each such claimed level of the current season whose Madust is still in the
+ * bag, the Madust is taken back and the level can be claimed again (this time with the hero pick).
+ */
+export function repairDustClaims(p: PlayerRecord): number {
+  const r = p as PlayerRecord & { dustRepair?: number };
+  if (r.dustRepair) return 0;
+  r.dustRepair = 1;
+  const st = stateOf(p);
+  let undone = 0;
+  for (const key of [...st.claimed]) {
+    const [lv, type] = key.split(':').map(Number);
+    const row = rewardRow(currentSeason(), lv, type);
+    if (!row || n(row.selectAward)) continue;
+    const dust = dustIn(resolveAward(n(row.commonAward)));
+    if (!dust.length || !dust.every((g) => (p.items.find((i) => i.itemid === g.itemId)?.itemnum ?? 0) >= g.num)) continue;
+    for (const g of dust) addItem(p, g.itemId, -g.num);
+    st.claimed = st.claimed.filter((k) => k !== key);
+    undone++;
+    log.info(`user ${p.userId}: pass level ${key} gave Madust; taken back, claimable again`);
+  }
+  return undone;
+}
+
+/**
+ * The rolled extra reward with the client's pick (request2072 selectItemId). A rolled Madust (award 66 drops 120623-120627) or
+ * choice box opens the client's hero picker (ShowMergeAndCommonAwardPreview -> UISelectAwardLayer) and selectItemId is then the
+ * picked option: the hero's copies are given instead. Anything else must be the rolled item itself. null = refused.
+ */
+export function takeExtra(p: PlayerRecord, extra: ItemGrant[], pick: number): { items: ItemGrant[]; dustItemId: number } | null {
+  if (extra.some(mustPick)) {
+    const shaped = shapeDust(p, extra, pick);
+    return shaped && !shaped.items.some(mustPick) ? shaped : null;
+  }
+  return extra.some((g) => g.itemId === pick) ? { items: extra, dustItemId: 0 } : null;
 }
 
 /** Tests only (server/tools/test_glowspar_pass.ts). */
-export const claimForTest = (p: PlayerRecord, lv: number, awardType: number) => claim(p, lv, awardType);
+export const claimForTest = (p: PlayerRecord, lv: number, awardType: number, pick = 0) => claim(p, lv, awardType, pick);
 
 export function registerActive() {
   on(2061, (s, _req, hdr) => {
@@ -167,7 +217,7 @@ export function registerActive() {
     if (!p || !res) return s.send(2065, { activeLv: n(r.activeLv), awardType: n(r.awardType) }, { uid: hdr.uid, errcode: 1 });
     savePlayer(p);
     s.send(2065, { awards: res.awards, active: activeMsg(p), activeLv: n(r.activeLv), awardType: n(r.awardType) || 1, animType: n(r.animType),
-      showAwards: [], secondAwards: [], itemId: n(r.sItemId) }, { uid: hdr.uid });
+      showAwards: [], secondAwards: [], itemId: res.dustItemId || n(r.sItemId) }, { uid: hdr.uid });
   });
   // request2070: "Purchase Lv." - buy the cheese missing to the next level with crystals (cheeseCostMultiply per cheese; the
   // client's dialog: "spend 50 Diamonds to purchase 50 Cheese"). Not above buyBattlePassLv.
@@ -189,13 +239,14 @@ export function registerActive() {
     const r = req as { selectItemId?: number; animType?: number };
     const p = loadPlayer(s.userId);
     const st = p ? stateOf(p) : null;
-    if (!p || !st?.pendingExtra?.length || extraAvailable(p) < 1 || !st.pendingExtra.some((g) => g.itemId === n(r.selectItemId)))
+    const shaped = p && st?.pendingExtra?.length ? takeExtra(p, st.pendingExtra, n(r.selectItemId)) : null;
+    if (!p || !st || !shaped || extraAvailable(p) < 1)
       return s.send(2072, { extraAwardNum: p ? extraAvailable(p) : 0 }, { uid: hdr.uid, errcode: 1 });
-    const awards = grant(p, st.pendingExtra);
+    const awards = grant(p, shaped.items);
     delete st.pendingExtra;
     st.extraClaimed = (st.extraClaimed ?? 0) + 1;
     savePlayer(p);
-    s.send(2072, { extraAwardNum: extraAvailable(p), awards, animType: n(r.animType), itemId: n(r.selectItemId) }, { uid: hdr.uid });
+    s.send(2072, { extraAwardNum: extraAvailable(p), awards, animType: n(r.animType), itemId: shaped?.dustItemId || n(r.selectItemId) }, { uid: hdr.uid });
   });
 
   // request2073: no caller in 2.1 and no response handler; acknowledged.

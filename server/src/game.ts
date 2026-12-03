@@ -28,6 +28,8 @@ export interface Session {
 export type Handler = (s: Session, req: Record<string, unknown>, hdr: Header) => void;
 const handlers = new Map<number, Handler>();
 export const on = (cmdid: number, h: Handler) => handlers.set(cmdid, h);
+/** Tests only: the registered handler of a request (tools/test_task_triggers.ts). */
+export const handlerForTest = (cmdid: number) => handlers.get(cmdid);
 
 export function encodeFrame(cmdid: number, body: Record<string, unknown>, uid: Header['uid'] = 0, errcode = 0): Buffer {
   const t = msgType('response', cmdid);
@@ -76,6 +78,8 @@ export function openSession(conn: Conn, ip: string, peer: string): { feed(chunk:
     send(cmdid, body, opts = {}) {
       const f = encodeFrame(cmdid, body, opts.uid ?? 0, opts.errcode ?? 0);
       if (config.logFrames) log.game(`#${sess.id} -> response${cmdid} ${cmdid === 1112 ? `(${(body.srvevents as unknown[] | undefined)?.length ?? 0} events)` : JSON.stringify(body).slice(0, 600)}`);
+      // Refusals are what players see as "unknown error": log them even when frames are not logged (production).
+      if (opts.errcode) log.game(`#${sess.id} user ${sess.userId} -> response${cmdid} errcode ${opts.errcode}`);
       if (!conn.destroyed) conn.write(f);
     },
   };

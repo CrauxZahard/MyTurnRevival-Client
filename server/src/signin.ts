@@ -2,12 +2,14 @@
 //   Section 1 is the first week (7 days), section 2 then repeats. One claim per calendar day (UTC); the next claim is the next
 //   day of the section, without needing consecutive days. SignStats = {signId (today's / next row), isSign (claimed today), section}.
 import { on } from './game.ts';
+import { battleEndHooks } from './battle.ts';
 import { root } from './proto.ts';
 import { table } from './cfg.ts';
 import { loadPlayer, savePlayer, type PlayerRecord } from './players.ts';
-import { resolveAward, selectOption, grant } from './awards.ts';
+import { resolveAward, selectOption, grant, choiceSelectId } from './awards.ts';
 import { commonActivities, claimEventTask, isCommonEvent } from './events.ts';
 import { magicLimbecMsg, claimGlowspar, GLOWSPAR_EVENT, GLOWSPAR_TASK } from './glowspar.ts';
+import { log } from './log.ts';
 
 const n = (v: unknown) => Number(v) || 0;
 const today = () => new Date().toISOString().slice(0, 10);
@@ -40,6 +42,27 @@ function current(p: PlayerRecord) {
   return { row: rows(section)[day - 1], section, day, signed };
 }
 
+/**
+ * One-time repair (login): sign-in days that gave the unopenable choice box itself (claims before the pick fix). When the last
+ * claimed day's reward was that box and the player still has it, the box is taken back and the day can be claimed again (the
+ * client then shows the picker). Older boxes are left alone (none on the live server).
+ */
+export function repairSignInBoxes(p: PlayerRecord) {
+  const r = p as PlayerRecord & { signInBoxRepair?: number };
+  if (r.signInBoxRepair) return;
+  r.signInBoxRepair = 1;
+  const st = stateOf(p);
+  const row = rows(st.section)[st.day - 1];
+  if (!row) return;
+  const box = resolveAward(n(row.award)).find((g) => choiceSelectId(g.itemId));
+  const held = box && p.items.find((i) => i.itemid === box.itemId && i.itemnum >= box.num);
+  if (!box || !held) return;
+  held.itemnum -= box.num;
+  p.items = p.items.filter((i) => i.itemnum > 0);
+  Object.assign(st, { day: st.day - 1, last: '' });
+  log.info(`user ${p.userId}: sign-in day ${st.day + 1} gave choice box ${box.itemId}; taken back, the day can be claimed again`);
+}
+
 /** Base.signData */
 export function signDataMsg(p: PlayerRecord) {
   const c = current(p);
@@ -58,11 +81,21 @@ export function activitiesMsg(p: PlayerRecord) {
   return { activitys: { ...common, 1: any('SignStats', signDataMsg(p)), [GLOWSPAR_EVENT]: any('MagicLimbec', magicLimbecMsg(p)) } };
 }
 
+/** When each player's last battle ended (see the 2506 handler). */
+const battleEndedAt = new Map<number, number>();
+
 export function registerSignIn() {
+  battleEndHooks.push((info) => { for (const t of info.teams) battleEndedAt.set(t.userId, Date.now()); });
   // request2506 (UIMainActiveDialog on enter): the open activities.
   on(2506, (s, _req, hdr) => {
     const p = loadPlayer(s.userId);
-    s.send(2506, p ? activitiesMsg(p) : { activitys: {} }, { uid: hdr.uid, errcode: p ? 0 : 1 });
+    const msg = p ? activitiesMsg(p) : { activitys: {} };
+    // Back from an event battle the client reopens the Events screen and asks at once; an answer that arrives before the
+    // screen's page list is set up throws in the client (ActiveTaskController.OnRsp2506 -> ScrollPageAnimation.Refresh ->
+    // LoopListView.SetListItemCount, NullReferenceException) and the screen stays empty. Right after a battle, answer a bit later.
+    const recent = Date.now() - (battleEndedAt.get(s.userId) ?? 0) < 60_000;
+    const send = () => s.send(2506, msg, { uid: hdr.uid, errcode: p ? 0 : 1 });
+    if (recent) setTimeout(send, 600); else send();
     if (p) savePlayer(p);
   });
   // request2505 {signId, itemId}: claim today's reward (itemId = the pick for a choice reward).
@@ -102,13 +135,24 @@ export function registerSignIn() {
   });
 }
 
-/** Claim today's sign-in row; null when already claimed (or signId is not today's). */
-function claim(p: PlayerRecord, signId: number, pickId: number) {
+/**
+ * Claim today's sign-in row; null when already claimed (or signId is not today's). A day whose reward is a choice box (week 1
+ * days 2 and 7) opens the client's picker (UISignItem.OnClickOptionalItem) and the claim carries the picked option as itemId:
+ * the box is replaced by the picked hero. The box itself can't be opened anywhere, so a claim without a valid pick is refused.
+ */
+export function claim(p: PlayerRecord, signId: number, pickId: number) {
   const c = current(p);
   if (!c.row || c.signed || (signId && signId !== n(c.row.id))) return null;
-  const items = resolveAward(n(c.row.award));
-  const pick = pickId ? selectOption(n(c.row.award), pickId) : null;
-  if (pick) items.push(pick);
+  let items = resolveAward(n(c.row.award));
+  const box = items.find((g) => choiceSelectId(g.itemId));
+  if (box) {
+    const pick = selectOption(choiceSelectId(box.itemId), pickId, p);
+    if (!pick) return null;
+    items = items.filter((g) => g !== box).concat({ itemId: pick.itemId, num: pick.num * box.num });
+  } else {
+    const pick = pickId ? selectOption(n(c.row.award), pickId) : null;
+    if (pick) items.push(pick);
+  }
   Object.assign(stateOf(p), { section: c.section, day: c.day, last: today() });
   const awards = grant(p, items);
   savePlayer(p);

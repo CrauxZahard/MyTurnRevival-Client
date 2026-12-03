@@ -20,7 +20,7 @@ export const config = {
   economyFile: env('MT_ECONOMY_FILE', fileURLToPath(new URL('../economy.json', import.meta.url))),
   /** Penumbra (accounts.eclip5e.com): account linking and admin sign-in. */
   penumbraUrl: env('MT_PENUMBRA_URL', 'https://accounts.eclip5e.com'),
-  penumbraAppId: env('MT_PENUMBRA_APP_ID', ''),
+  penumbraAppId: env('MT_PENUMBRA_APP_ID', '000016'),
   /** Penumbra user ids allowed into the admin interface (comma separated); role "admin" is also accepted. */
   adminPenumbraIds: env('MT_ADMIN_PENUMBRA_IDS', '').split(',').map((x) => Number(x.trim())).filter(Boolean),
   /** Admin API (LAN/localhost only, behind its own Penumbra sign-in). */

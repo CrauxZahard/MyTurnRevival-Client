@@ -1,9 +1,10 @@
 // HTTP "usercenter": what mtlogin.feiyuapi.com:10819/usercenter/* used to answer (formats in docs/PROTOCOL.md §1).
 import http from 'node:http';
 import { receiveCdKey } from './link.ts';
+import { devLua, devLuaOn } from './devlua.ts';
 import { accountApi } from './account.ts';
 
-const WEB_API = new Set(['webConfig', 'globalStats', 'account', 'linkCode', 'linkResolve', 'downloadState']);
+const WEB_API = new Set(['webConfig', 'globalStats', 'account', 'linkCode', 'linkConfirm', 'linkResolve', 'downloadState']);
 import { noticesOverride, banOf, blockedByMaintenance, maintenance, handleAdmin } from './admin.ts';
 import { handleDownload } from './download.ts';
 import { payWithCrystals } from './pay.ts';
@@ -135,9 +136,16 @@ export function startUsercenter() {
     req.setEncoding('utf8');
     req.on('data', (c) => {
       raw += c;
-      if (raw.length > 64 * 1024) req.destroy();
+      if (raw.length > (name === 'devLua' ? 1 << 20 : 64 * 1024)) req.destroy(); // devLua: whole Lua files (development only)
     });
     req.on('end', async () => {
+      if (name === 'devLua' && req.method === 'POST' && devLuaOn() && ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress ?? '')) {
+        let body: Record<string, unknown> = {};
+        try { body = raw ? JSON.parse(raw) : {}; } catch { /* empty */ }
+        const r = await devLua(body); // development only (devlua.ts)
+        res.writeHead(r.status, { 'Content-Type': 'application/json; charset=utf-8' }).end(JSON.stringify(r.body));
+        return;
+      }
       if (req.method === 'POST' && WEB_API.has(name)) {
         // website account page (account.ts): Penumbra bearer token where needed, JSON in and out
         const auth = String(req.headers.authorization ?? '');

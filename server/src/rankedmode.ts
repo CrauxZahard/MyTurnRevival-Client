@@ -6,7 +6,7 @@
 //
 // Revival-only message (ids 9100-9199, see homehero.ts):
 //   9103 {set 0 query / 1 set, ranked 0|1} -> {ranked}   the player's choice, stored as PlayerRecord.rankedMode
-//   push 9104 {ranked, battleId}                          right before every battle result (1444): whether that battle was
+//   push 9104 {ranked, battleId, crystals} right before every battle result (1444): whether that battle was
 //                                                          Ranked (the result screen's title; the choice may differ by then)
 // Matchmaking (battle.ts joinQueue): Ranked players wait in their own queue (RANKED_QUEUE), so ranked only meets ranked; the
 // AI fallback is the same. The battle remembers it (BattleRec.ranked), so a later switch or a server restart changes nothing.
@@ -19,7 +19,7 @@ export const RANKED_MODE_PROTO = `syntax = "proto3";
 package Protocol;
 message request9103 { int32 set = 1; int32 ranked = 2; }
 message response9103 { int32 ranked = 1; }
-message response9104 { int32 ranked = 1; string battleId = 2; }
+message response9104 { int32 ranked = 1; string battleId = 2; int32 crystals = 3; }
 `;
 protobuf.parse(RANKED_MODE_PROTO, root, { keepCase: true });
 root.resolveAll();

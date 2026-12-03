@@ -108,10 +108,14 @@ export function battleEndProgress(p: PlayerRecord, s: { battleType: number; won:
   if (s.emoted) taskProgress(p, 15, 1, ev);
 }
 
+/** Other task systems fed by the same progress events (guild.ts guild tasks). */
+export const progressHooks: ((p: PlayerRecord, conType: number, amount: number, ev: TaskEvent) => void)[] = [];
+
 /** Advance every running task of a condition type by `amount` (the caller saves the player). */
 export function taskProgress(p: PlayerRecord, conType: number, amount: number, ev: TaskEvent = {}) {
   if (amount <= 0) return;
   eventProgress(p, conType, amount, ev);
+  for (const h of progressHooks) h(p, conType, amount, ev);
   for (const period of Object.values(tasksOf(p))) {
     for (const t of period.tasks) {
       if (t.state !== -1) continue;

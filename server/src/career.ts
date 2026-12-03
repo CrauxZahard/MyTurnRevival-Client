@@ -7,7 +7,7 @@
 //   33 the tasks in conPara2 claimed. 32 N cards with >= X stars, 26 card X stars (cards.ts). 11/41 Circle posts (circle.ts).
 import { on, sessionOf } from './game.ts';
 import { table } from './cfg.ts';
-import { loadPlayer, savePlayer, type PlayerRecord } from './players.ts';
+import { loadPlayer, savePlayer, saveHooks, type PlayerRecord } from './players.ts';
 import { resolveAward, grant } from './awards.ts';
 import { rankOf, RANKED, STANDARD } from './arena.ts';
 import { cardsOf, cardStar } from './cards.ts';
@@ -28,9 +28,22 @@ function stateOf(p: PlayerRecord): CareerState {
 export function careerEvent(p: PlayerRecord, conType: number, amount = 1) {
   const st = stateOf(p);
   st.counters[conType] = (st.counters[conType] ?? 0) + amount;
-  // The Chronicles page shows what the client last received (login, or paging with 2701); push the update so a summon or
-  // purchase shows up at once instead of after the next login.
-  sessionOf(p.userId)?.send(2701, { achievementTask: achievementMsg(p) });
+  pushIfChanged(p);
+}
+
+/** What each online client last received as its current Chronicles chapter (JSON of achievementMsg). */
+const lastSent = new Map<number, string>();
+/** The Chronicles page shows what the client last received (login, or paging with 2701). Most task conditions are computed from
+ *  the save (hero levels, talents, rank tier, card stars, Circle posts, ...), so after every save the current chapter is
+ *  recomputed and pushed (unasked 2701) when it changed: a finished task shows at once instead of after the next login. */
+function pushIfChanged(p: PlayerRecord) {
+  const s = sessionOf(p.userId);
+  if (!s) return void lastSent.delete(p.userId);
+  const msg = achievementMsg(p);
+  const key = JSON.stringify(msg);
+  if (lastSent.get(p.userId) === key) return;
+  lastSent.set(p.userId, key);
+  s.send(2701, { achievementTask: msg });
 }
 
 const chapters = () => Object.values(table('Cfg_CareerTask_Json')).sort((a, b) => n(a.sort) - n(b.sort));
@@ -87,7 +100,18 @@ export function achievementMsg(p: PlayerRecord) {
   return chapterMsg(p, i < 0 ? list.length - 1 : i);
 }
 
+/** Account level = the Chronicles chapter the player is on (the profile's "Chronicles chapter"; 1 for a new account). It is
+ *  stored as PlayerRecord.playerLv so every message that carries a level agrees. Battle scripts do NOT use it: the engine's
+ *  getTeamAttr(playerLv) stays 1, so no card or item grows stronger with level (Cfg_SkillDefine A+B*playerLv has B empty in 2.1
+ *  anyway). playerExp stays 0 (2.1 has no XP source). */
+export function syncLevel(p: PlayerRecord): number {
+  const lv = Math.max(1, Number(achievementMsg(p).chapter) || 1);
+  p.playerLv = lv;
+  return lv;
+}
+
 export function registerCareer() {
+  saveHooks.push(pushIfChanged);
   // request2701 {chapter}: a chapter's tasks (paging in the career book).
   on(2701, (s, req, hdr) => {
     const p = loadPlayer(s.userId);
@@ -108,7 +132,8 @@ export function registerCareer() {
     if (step < goal) return s.send(2702, { chapter: n(r.chapter), taskId: id, awards: [] }, { uid: hdr.uid, errcode: 2 });
     stateOf(p).claimed.push(id);
     const awards = grant(p, resolveAward(n(table('Cfg_Task_Json')[id]?.awardID)));
+    syncLevel(p); // a finished chapter moves the account level on
+    s.send(2702, { chapter: n(r.chapter), taskId: id, awards }, { uid: hdr.uid }); // before the save's 2701 push
     savePlayer(p);
-    s.send(2702, { chapter: n(r.chapter), taskId: id, awards }, { uid: hdr.uid });
   });
 }

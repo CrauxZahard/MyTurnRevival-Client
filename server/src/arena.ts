@@ -9,9 +9,16 @@
 //     Cfg_RankReward award becomes claimable through request1449) and the score starts over.
 import { table, globalStr } from './cfg.ts';
 import type { PlayerRecord } from './players.ts';
-import { resolveAward, selectOption, grant, itemRecords, type ItemGrant } from './awards.ts';
+import { resolveAward, selectOption, grant, itemRecords, shapeDust, mustPick, type ItemGrant } from './awards.ts';
 
+// NAMES vs the modes players see (Standard / Ranked / Draft):
+//   STANDARD (5) = battle type 5 and the Cfg_Rank mods-5 ladder. Both the "Standard" (casual, rank unchanged) and the "Ranked"
+//                  mode cards play type 5; only Ranked moves this ladder (rankedmode.ts). Its Rank chest is the main lobby's.
+//   RANKED (7)   = the client's BattleType.Ranking, which in 2.1 IS the "Draft mode" card (mods-7 ladder, Draft lobby's Rank
+//                  chest). Kept under the client's name.
+//   PEAK (6)     = BattleType.Peak, the old run format (not on the mode panel).
 export const STANDARD = 5;
+export const seasonKeyNow = () => { const d = new Date(); return `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}`; };
 export const RANKED = 7;
 export const PEAK = 6;
 
@@ -41,6 +48,8 @@ export interface RankRecord {
   /** Season key YYYYMM. */
   season: string;
   lastMonthScore: number;
+  /** Season key of lastMonthScore (set at the rollover since 2026-12-01; older records: the month before `season`). */
+  lastSeason?: string;
   /** Settled season reward waiting for request1449: Cfg_RankReward lookup (mods, rankId row id, month). */
   pendingReward?: { rankId: number; month: number };
   /** Ranking.monthRewardSt: 0 none, 1 available, 2 received. */
@@ -103,6 +112,7 @@ export function rankOf(p: PlayerRecord, mode: number): RankRecord {
       rec.monthRewardSt = 1;
     }
     rec.lastMonthScore = rec.score;
+    rec.lastSeason = rec.season; // which season lastMonthScore is (ranking.ts season archive)
     Object.assign(rec, { score: 0, rank: 1, streak: 0, maxScore: 0, season: now, chest: [] });
   }
   rec.rank = Number(tierRow(mode, rec.score)?.rank) || 1;
@@ -175,7 +185,9 @@ export function rankingMsg(p: PlayerRecord, mode: number) {
   const r = rankOf(p, mode);
   // seasonRewards: Rank Chest rows already taken; the client marks a row Received when an entry's index is its Cfg_RankReward id
   // (NewArenaController.RefreshRewardStatus), otherwise Available when the tier of maxScore reaches the row's tier.
-  const seasonRewards = (r.chest ?? []).map((id) => ({ index: id, itemId: 0, itemNum: 0, receive: 1,
+  // A taken tier is reported under the same tier's row of the neighbouring months as well: the client shows the rows of its own
+  // (local) month, which differs from the server's UTC season around midnight on the 1st (rankChestRow).
+  const seasonRewards = (r.chest ?? []).flatMap((id) => sameTierRows(id)).map((id) => ({ index: id, itemId: 0, itemNum: 0, receive: 1,
     awardid: Number(table('Cfg_RankReward_Json')[id]?.award) || 0, awardSelectId: 0 }));
   return { score: r.score, rank: r.rank, month: `${r.season.slice(0, 4)}-${r.season.slice(4)}`, weekWinBc: 0, weekRewardSt: 0, seasonRewards, nextSeasonEndTime: nextMonthStart(),
     lastWeekScore: 0, maxScore: r.maxScore, maxWeekScore: 0, winBattleCount: r.winBattleCount, monthRewardSt: r.monthRewardSt,
@@ -197,19 +209,24 @@ export function profileArenaRecords(p: PlayerRecord, mode: number) {
  * Claim a Star Road tier (request1446 module 1 / request1447 with a choice). `param` is the tier's star count or awardCode.
  * Gives commonAward (Cfg_Award) plus, for choice tiers, the picked Cfg_SelectAward option.
  */
-export function claimStarReward(p: PlayerRecord, param: number, pick = 0): { awards: Record<string, unknown>[]; items: ItemGrant[] } | null {
+export function claimStarReward(p: PlayerRecord, param: number, pick = 0): { awards: Record<string, unknown>[]; items: ItemGrant[]; dustItemId: number } | null {
   const a = arenaOf(p);
   const row = reachedTiers(a).find((r) => Number(r.totalStar) === param || Number(r.awardCode) === param);
   if (!row || a.claimed?.includes(Number(row.awardCode))) return null;
-  const items = resolveAward(Number(row.commonAward));
+  let items = resolveAward(Number(row.commonAward));
+  let dustItemId = 0;
   const sel = Number(row.selectAward);
   if (sel) {
-    const opt = pick ? selectOption(sel, pick) : null;
+    const opt = pick ? selectOption(sel, pick, p) : null;
     if (!opt) return null; // a choice tier needs a valid pick (1447)
     items.push(opt);
-  }
+  } else if (pick) {
+    const shaped = shapeDust(p, items, pick); // a Madust tier / choice box: the picked hero's copies or option (awards.ts)
+    if (!shaped) return null;
+    ({ items, dustItemId } = shaped);
+  } else if (items.some(mustPick)) return null; // a choice box / Madust needs the pick
   a.claimed = [...(a.claimed ?? []), Number(row.awardCode)];
-  return { awards: grant(p, items), items };
+  return { awards: grant(p, items), items, dustItemId };
 }
 
 /**
@@ -218,13 +235,37 @@ export function claimStarReward(p: PlayerRecord, param: number, pick = 0): { awa
  */
 export function claimRankChest(p: PlayerRecord, mode: number, id: number): Record<string, unknown>[] | null {
   const rec = rankOf(p, mode);
-  const row = table('Cfg_RankReward_Json')[id];
-  if (!row || Number(row.mods) !== mode || Number(row.month) !== Number(rec.season.slice(4)) || rec.chest?.includes(id)) return null;
+  const row = rankChestRow(mode, Number(rec.season.slice(4)), id);
+  if (!row || rec.chest?.includes(Number(row.id))) return null;
+  id = Number(row.id);
   const need = Number(table('Cfg_Rank_Json')[Number(row.rankId)]?.rank) || 99;
   const best = Number(tierRow(mode, rec.maxScore)?.rank) || 1;
   if (best < need) return null;
   rec.chest = [...(rec.chest ?? []), id];
   return grant(p, resolveAward(Number(row.award)));
+}
+
+/**
+ * The Cfg_RankReward row of the season month for a claimed row id. The client picks the rows of its local month (the chest showed
+ * "Rank resets in 0 days" with December's rows while the server's UTC season was still November, and every claim failed with
+ * "Unknown error"), so a row of another month counts as the same tier (rankId) of the season month.
+ */
+function rankChestRow(mode: number, month: number, id: number) {
+  const row = table('Cfg_RankReward_Json')[id];
+  if (!row || Number(row.mods) !== mode) return undefined;
+  if (Number(row.month) === month) return row;
+  return Object.values(table('Cfg_RankReward_Json')).find((x) => Number(x.mods) === mode && Number(x.month) === month
+    && Number(x.rankId) === Number(row.rankId));
+}
+
+/** A Rank Chest row id and the same tier's rows of the months before and after (12 wraps to 1). */
+function sameTierRows(id: number): number[] {
+  const row = table('Cfg_RankReward_Json')[id];
+  if (!row) return [id];
+  const m = Number(row.month);
+  const near = new Set([m === 1 ? 12 : m - 1, m === 12 ? 1 : m + 1]);
+  return [id, ...Object.values(table('Cfg_RankReward_Json')).filter((x) => Number(x.mods) === Number(row.mods)
+    && Number(x.rankId) === Number(row.rankId) && near.has(Number(x.month))).map((x) => Number(x.id))];
 }
 
 /** Claim the settled season reward of a mode (request1449). */

@@ -10,6 +10,7 @@ import { globalStr } from './cfg.ts';
 import { loadPlayer, savePlayer, addItem, allPlayers, type PlayerRecord } from './players.ts';
 import { arenaOf } from './arena.ts';
 import { dayKey, nextRefresh } from './peak_state.ts';
+import { shownName, cleanName } from './names.ts';
 
 const ITEM_CRYSTAL = 120601;
 type Renames = PlayerRecord & { renames?: number; renameDay?: string };
@@ -25,7 +26,7 @@ export function renameCool(p: PlayerRecord) {
 
 export function rename(p: PlayerRecord, raw: string): { err: number } | { name: string; cost?: Record<string, unknown> } {
   const r = p as Renames;
-  const name = raw.replace(/[\u0000-\u001f\u007f]/g, '').trim();
+  const name = cleanName(raw).replace(/[\u0000-\u001f\u007f]/g, '').trim();
   if (!name) return { err: 160201 };
   if (width(name) > (Number(globalStr('maxCharNiceName')) || 16)) return { err: 160202 };
   const first = !r.renames;
@@ -48,13 +49,13 @@ export function registerProfile() {
     const res = rename(p, String((req as { nickName?: string }).nickName ?? ''));
     if ('err' in res) return s.send(1602, {}, { uid: hdr.uid, errcode: res.err });
     savePlayer(p);
-    s.send(1602, { nickName: res.name, cd: renameCool(p), ...(res.cost ? { cost: res.cost } : {}) }, { uid: hdr.uid });
+    s.send(1602, { nickName: res.name ? shownName(p.userId, res.name, p) : res.name, cd: renameCool(p), ...(res.cost ? { cost: res.cost } : {}) }, { uid: hdr.uid });
   });
 
   on(1012, (s, req, hdr) => {
     const key = String((req as { uuid?: string }).uuid ?? '');
     const p = key ? allPlayers().find((x) => x.uuid === key || String(x.userId) === key) : undefined;
-    const role = p ? { userId: p.userId, level: p.playerLv, userName: p.nickname, avatar: p.avatar, cardsLevel: 0, starts: arenaOf(p).stars ?? 0 } : undefined;
+    const role = p ? { userId: p.userId, level: p.playerLv, userName: shownName(p.userId, p.nickname, p), avatar: p.avatar, cardsLevel: 0, starts: arenaOf(p).stars ?? 0 } : undefined;
     s.send(1012, role ? { role } : {}, { uid: hdr.uid });
   });
 

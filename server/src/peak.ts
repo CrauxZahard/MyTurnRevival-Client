@@ -35,6 +35,7 @@ import { PEAK, RANKED } from './arena.ts';
 import { functionSwitches } from './economy.ts';
 import { startBattle, pickNpc, registerMatchHook, registerResultHook, activeBattle, type Deck } from './battle.ts';
 import { peakOf, newPeakMsg, currState, dayKey, nextRefresh, wins, runOver, freeAvailable, type EntryKind } from './peak_state.ts';
+import { shownName } from './names.ts';
 
 const ITEM_CRYSTAL = 120601;
 const ITEM_TICKET = 120606; // Draft Ticket (ItemModel.GetMyArenaTick)
@@ -226,7 +227,7 @@ function autoPick(d: Draft, side: Side): number {
 function startDraft(sessions: Session[], battleType: number) {
   const recs = sessions.map((s) => loadPlayer(s.userId));
   if (recs.some((p) => !p)) return;
-  const human = (s: Session, p: PlayerRecord): Side => ({ userId: p.userId, s, nickname: p.nickname, avatar: p.avatar, picks: [], skins: new Map(),
+  const human = (s: Session, p: PlayerRecord): Side => ({ userId: p.userId, s, nickname: shownName(p.userId, p.nickname, p), avatar: p.avatar, picks: [], skins: new Map(),
     talents: new Map(), ready: false });
   const sides = sessions.map((s, i) => human(s, recs[i]!));
   if (sides.length === 1) {

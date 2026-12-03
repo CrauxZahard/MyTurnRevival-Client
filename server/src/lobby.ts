@@ -1,12 +1,16 @@
 // Lobby requests the home scene sends right after login. Minimal, valid answers until each system is implemented.
 import { on } from './game.ts';
 import { withDefaults } from './proto.ts';
-import { loadPlayer, savePlayer, rolesOf, equipsOf, addItem, talentsOf, type PlayerRecord } from './players.ts';
+import { loadPlayer, savePlayer, rolesOf, equipsOf, addItem, talentsOf, favouriteCardOf, type PlayerRecord } from './players.ts';
 import { table, globalInts } from './cfg.ts';
 import { arenaOf, profileArenaRecords, STANDARD, RANKED } from './arena.ts';
-import { cardsMsg, cardsOf } from './cards.ts';
+import { cardsMsg, cardsOf, profileCardsMsg } from './cards.ts';
 import { achievementMsg } from './career.ts';
 import { follows, profileSocial, recordVisit } from './social.ts';
+import { shownName } from './names.ts';
+import { pstatsOf } from './pstats.ts';
+import { circleStatsOf } from './circle.ts';
+import { commentStatsOf } from './comments.ts';
 
 const PEAK = 6; // BattleType.Peak
 
@@ -15,6 +19,9 @@ const nextMidnight = () => {
   d.setUTCHours(24, 0, 0, 0);
   return Math.floor(d.getTime() / 1000);
 };
+
+/** Called after a profile answer (1608): viewer, profile owner. */
+export const profileHooks: ((viewer: number, owner: number) => void)[] = [];
 
 export function registerLobby() {
   // Shop requests (1711-1716, 1740-1742): shop.ts.
@@ -27,7 +34,8 @@ export function registerLobby() {
   on(1617, (s, req, hdr) => {
     for (const id of ((req as { userId?: number[] }).userId ?? [])) {
       const p = loadPlayer(Number(id));
-      s.send(1617, { userId: Number(id), nickname: p?.nickname ?? '', attention: follows(s.userId, Number(id)), activeState: 0 }, { uid: hdr.uid });
+      s.send(1617, { userId: Number(id), nickname: p ? shownName(p.userId, p.nickname, p) : '', attention: follows(s.userId, Number(id)),
+        activeState: p ? 1 : 0 } /* battlePassFlag = activeState > 0: the Season Pass mug (every account has the Limited Set) */, { uid: hdr.uid });
     }
   });
   // Talents (CollectingController): 1620 unlock (costs the hero's talent stones, Cfg_Hero.talentStoneConsume; amount from
@@ -132,20 +140,29 @@ export function registerLobby() {
 /**
  * Profile > Career (UIProfileCareerDataView). collectionStats.itemTypeVal is read by index without a length check
  * (SetCollectHeroData: entries 0-3 always, 10 when present): without it the tab threw ArgumentOutOfRange, the tab switch never
- * finished and the Career page stayed drawn over every other tab. Order (the view's text fields): heroes, gear, battle items,
- * Cosmic Talents, skins, portraits, portrait frames, card backs, card frames, emotes, monuments.
+ * finished and the Career page stayed drawn over every other tab. Order (SetCollectHeroData / SetCollectCardData, disassembled):
+ * 0 heroes, 1 gear, 2 battle items, 3 skins, 4 portraits, 5 portrait frames, 6 card backs, 7 card frames, 8 emotes, 9 monuments,
+ * 10 Cosmic Talents.
  */
 function careerData(p: PlayerRecord) {
   const ofType = (t: number) => p.items.filter((i) => i.itemnum > 0 && Number(table('Cfg_Item_Json')[i.itemid]?.itemType) === t).length;
   const a = arenaOf(p);
+  const st = pstatsOf(p);
+  const circle = circleStatsOf(p.userId);
+  const comments = commentStatsOf(p.userId);
+  const summons = Number((p as { career?: { counters?: Record<string, number> } }).career?.counters?.['12']) || 0;
   return {
-    battleData: [],
-    battleStats: { onlineTime: 0, oneLiveWinCount: 0, allLiveWinCount: 0, winningStreak: a.modes?.['5']?.streak ?? 0, maxWinningStreak: 0,
-      killRoles: 0, useAces: 0, useCards: 0, magic: 0, damage: 0, shield: 0, heal: 0 },
-    collectionStats: { gold: 0, diamond: 0, rainbow: 0, callCount: 0, itemTypeVal: [
-      p.roles.length, p.equips.length, ofType(6), p.roles.reduce((n, r) => n + (r.talents?.length ?? 0), 0), ofType(8), ofType(17),
-      ofType(18), ofType(14), ofType(16), ofType(10), ofType(15)] },
-    socialStats: {},
+    battleData: st.recent, // Recent tab: the last 20 battles
+    battleStats: { onlineTime: st.minutes, oneLiveWinCount: st.oneLive, allLiveWinCount: st.allLive,
+      winningStreak: st.streak, maxWinningStreak: Math.max(st.maxStreak, a.modes?.['5']?.streak ?? 0),
+      killRoles: st.kills, useAces: st.ex, useCards: st.cards, magic: st.mana, damage: st.dam, shield: st.obs, heal: st.heal },
+    collectionStats: { gold: st.gold, diamond: st.crystals, rainbow: st.plumes, callCount: summons, itemTypeVal: [
+      p.roles.length, p.equips.length, ofType(6), ofType(8), ofType(17), ofType(18), ofType(14), ofType(16), ofType(10), ofType(15),
+      p.roles.reduce((n, r) => n + (r.talents?.length ?? 0), 0)] },
+    socialStats: { friendBattleWinCount: st.friendWin, friendBattleLockCount: st.friendWatch, pwdBattleWinCount: st.pwdWin,
+      pwdBattleLockCount: st.pwdWatch, tweetBattleWinCount: st.tweetWin, tweetBattleLockCount: st.tweetWatch,
+      tweetLikes: circle.likes, tweetReplys: circle.replys, cardSwapCount: circle.swaps, cardReplyLikes: comments.received,
+      giveLikes: st.likesGiven + circle.given + comments.given },
   };
 }
 
@@ -157,14 +174,17 @@ function careerData(p: PlayerRecord) {
       1608,
       withDefaults('Protocol.response1608', {
         userId: p.userId,
-        nickname: p.nickname,
+        nickname: shownName(p.userId, p.nickname, p),
         sign: p.signature,
         avatar: p.avatar,
         logindays: p.loginDays,
         roleCollect: p.roles.length,
         equipCollect: p.equips.length,
         emojiCollect: p.items.filter((i) => Number(table('Cfg_Item_Json')[i.itemid]?.itemType) === 10).length,
+        // Career "Wins" reads winCount (PlayerModel.Profile 0x48); the Overview reads totalWins. Same number: Standard / Ranked / Draft wins.
         totalWins: arenaOf(p).winBattleCount ?? 0,
+        winCount: arenaOf(p).winBattleCount ?? 0,
+        accWins: arenaOf(p).winBattleCount ?? 0,
         // Overview counters: "Collectibles owned" = collectNum (field collection), "Chronicles chapter" = chapter
         collection: p.items.filter((i) => [8, 10, 14, 15, 16, 17].includes(Number(table('Cfg_Item_Json')[i.itemid]?.itemType))).length,
         chapter: Number(achievementMsg(p).chapter) || 0,
@@ -173,19 +193,22 @@ function careerData(p: PlayerRecord) {
         stars: arenaOf(p).stars ?? 0,
         roles: rolesOf(p),
         equips: equipsOf(p),
-        cards: cardsMsg(p),
+        cards: profileCardsMsg(p), // every owned card with its type (Overview "Cards owned")
         // InitPVPInfo reads entry 0 of these unchecked (an empty list crashed the profile)
         standardRecords: profileArenaRecords(p, STANDARD),
         rankRecords: profileArenaRecords(p, RANKED),
         peakRecords: profileArenaRecords(p, PEAK),
-        favouriteCardId: (p as { favouriteCardId?: number }).favouriteCardId ?? 0,
+        favouriteCardId: favouriteCardOf(p),
         ...profileSocial(s.userId, p.userId), // vistors, fans, friendState, attention, respect
         careerData: careerData(p),
+        records: [...pstatsOf(p).log].reverse().map((r) => ({ ...r, lineups: r.lineups.map((l) => ({ ...l,
+          nickName: /^npcName_/.test(l.nickName) ? String(table('Cfg_Language_Json')[l.nickName]?.en ?? l.nickName) : l.nickName })) })), // Battle log: newest first; tvid = battle id (replay while data/battles/tv keeps it)
         likes: (p as { likes?: number }).likes ?? 0,
         isLike: (p as { likedBy?: Record<string, string> }).likedBy?.[s.userId] === new Date().toISOString().slice(0, 10),
       }),
       { uid: hdr.uid },
     );
     recordVisit(s.userId, p.userId);
+    for (const h of profileHooks) h(s.userId, p.userId); // guild badge (guild.ts)
   });
 }

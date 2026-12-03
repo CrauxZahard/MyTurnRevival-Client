@@ -1,10 +1,10 @@
-// M4 mail (MailController 1801 read / 1802 take attachments / 1803 delete; Player.mails at login).
+// M4 mail (MailController 1801 read / 1802 take attachments / 1803 delete; Player.mails at login; push 1804 new mail while online).
 //   Mail.status 1 unread / 2 read; attachmentStatus 1 not taken / 2 taken (MailModel.EnumMailStatus / EnumAttachmentStatus).
 //   Mails are stored per player (PlayerRecord.mails). sendMail() is the server-side way to give players something (events,
 //   compensation, the welcome mail); attachments are Cfg_Item ids, granted through awards.ts.
 //   Every account gets one welcome mail: Cfg_SystemMail 2 text ("Gifts for old friends"), attachments from economy.json
 //   welcomeMail (its award 253 no longer exists in 2.1).
-import { on } from './game.ts';
+import { on, sessionOf } from './game.ts';
 import { table } from './cfg.ts';
 import { loadPlayer, savePlayer, type PlayerRecord } from './players.ts';
 import { resolveAward, grant, type ItemGrant } from './awards.ts';
@@ -44,8 +44,12 @@ export function sendMail(p: PlayerRecord, title: string, content: string, attach
   const r = p as PlayerRecord & { mails?: MailRecord[] };
   r.mails ??= [];
   const now = Math.floor(Date.now() / 1000);
-  r.mails.unshift({ mailID: `m${now}${Math.floor(Math.random() * 1e6)}`, title, content, status: 1, attachment,
-    attachmentStatus: attachment.length ? 1 : 0, createDate: now, endDate: ttl ? now + ttl : 0 });
+  const m: MailRecord = { mailID: `m${now}${Math.floor(Math.random() * 1e6)}`, title, content, status: 1, attachment,
+    attachmentStatus: attachment.length ? 1 : 0, createDate: now, endDate: ttl ? now + ttl : 0 };
+  r.mails.unshift(m);
+  // online: push it (response1804 = MailModel.ParseMails, which adds to the client's list, + the mail UI refresh "Rsp1804");
+  // otherwise the client only sees mail in Player.mails at its next login
+  sessionOf(p.userId)?.send(1804, { mail: [mailMsg(m)] });
 }
 
 const mailMsg = (m: MailRecord) => ({ mailID: m.mailID, title: m.title, content: m.content, status: m.status,

@@ -1,0 +1,608 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Turn Admin</title>
+<style>
+/* Same tavern look as the website (website/css/tavern.css): the game's font, wood, wooden boards, gold accents.
+   Assets are copies of the website's (admin/assets), served by admin.ts. */
+@font-face { font-family: 'MyTurn'; src: url('assets/myturn-bold.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'MyTurn'; src: url('assets/myturn-medium.woff2') format('woff2'); font-weight: 500; font-display: swap; }
+:root {
+  --cream: #fff4dc; --muted: #d9bf98; --gold: #ffd46a; --gold-deep: #e89a2b;
+  --wood-dark: #2a160c; --board: #4b2812; --board-hi: #6a3a1e; --inset: rgba(24, 10, 3, .55); --line: rgba(255, 210, 150, .14);
+  --green: #79c228; --red: #c8462c;
+  --stroke-dark: 0 2px 0 #1d0d05, 0 -1px 0 #1d0d05, 1px 0 0 #1d0d05, -1px 0 0 #1d0d05, 0 3px 8px rgba(0,0,0,.55);
+  --font: 'MyTurn', 'Trebuchet MS', system-ui, sans-serif; --mono: ui-monospace, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; color: var(--cream); font: 500 15px/1.5 var(--font);
+  background: var(--wood-dark) url('assets/wood.webp') center / cover fixed; }
+body::before { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: -1;
+  background: radial-gradient(ellipse at 50% 0%, rgba(255,170,70,.14), transparent 60%), radial-gradient(ellipse at 50% 120%, rgba(0,0,0,.6), transparent 60%); }
+h1, h2, h3 { font-weight: 700; margin: 0; line-height: 1.2; }
+a { color: var(--gold); }
+code { font-family: var(--mono); font-size: 12px; word-break: break-all; }
+[hidden] { display: none !important; }
+
+/* top bar: the lobby's wooden header */
+.topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 14px; padding: 8px 18px; min-height: 64px;
+  background: linear-gradient(#7a4424, #5b311a 55%, #47250f); border-bottom: 3px solid #2b1508;
+  box-shadow: 0 4px 0 #a0643a inset, 0 6px 18px rgba(0,0,0,.5); }
+.topbar img { height: 46px; width: auto; filter: drop-shadow(0 2px 3px rgba(0,0,0,.6)); }
+.topbar h1 { font-size: 15px; letter-spacing: .14em; text-transform: uppercase; color: #f3d9a8; text-shadow: var(--stroke-dark); }
+.topbar .who { margin-left: auto; font-size: 13px; color: var(--muted); text-align: right; }
+.topbar .who b { color: var(--gold); font-weight: 700; }
+
+.layout { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 20px; max-width: 1320px; margin: 0 auto; padding: 20px 18px 60px; }
+nav { display: flex; flex-direction: column; gap: 4px; position: sticky; top: 84px; align-self: start; }
+nav button { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 0; border-radius: 10px; background: none; cursor: pointer;
+  color: var(--cream); font: 700 15px var(--font); text-shadow: var(--stroke-dark); text-align: left; }
+nav button img { width: 26px; height: 26px; filter: drop-shadow(0 2px 2px rgba(0,0,0,.5)); }
+nav button:hover { background: rgba(255,200,120,.12); }
+nav button.on { background: rgba(0,0,0,.3); box-shadow: 0 2px 0 rgba(255,200,120,.25) inset; color: var(--gold); }
+main { display: grid; gap: 18px; min-width: 0; }
+
+/* wooden board panels */
+.board { background: linear-gradient(var(--board-hi), var(--board)); border: 3px solid #2a1508; border-radius: 14px; padding: 18px 20px;
+  box-shadow: 0 3px 0 rgba(255,190,120,.22) inset, 0 -4px 0 rgba(0,0,0,.25) inset, 0 10px 26px rgba(0,0,0,.5); display: grid; gap: 14px; min-width: 0; }
+.board > header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.board h2 { font-size: 20px; color: var(--gold); text-shadow: var(--stroke-dark); }
+.board h2 small { font-size: 13px; color: var(--muted); font-weight: 500; text-shadow: none; margin-left: 6px; }
+.board > header .grow { flex: 1; }
+.hint { margin: 0; color: var(--muted); font-size: 13.5px; max-width: 80ch; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 18px; }
+
+/* stat tiles */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.tile { background: var(--inset); border-radius: 10px; padding: 10px 14px; box-shadow: 0 1px 0 rgba(255,200,140,.12); }
+.tile b { display: block; font-size: 26px; font-weight: 700; color: var(--gold); text-shadow: var(--stroke-dark); font-variant-numeric: tabular-nums; line-height: 1.2; }
+.tile span { color: var(--muted); font-size: 12.5px; }
+
+/* controls */
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+label { color: var(--muted); font-size: 13.5px; display: inline-flex; align-items: center; gap: 6px; }
+input, textarea, select { background: var(--inset); color: var(--cream); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px;
+  font: 500 14px var(--font); min-width: 0; }
+input::placeholder, textarea::placeholder { color: #a88b68; }
+textarea { width: 100%; min-height: 76px; resize: vertical; }
+.search { position: relative; flex: 1; min-width: 220px; }
+.search input { width: 100%; padding-left: 34px; font-size: 15px; }
+.search::before { content: '⌕'; position: absolute; left: 11px; top: 50%; transform: translateY(-52%); color: var(--muted); font-size: 18px; }
+button.b { border: 0; border-radius: 9px; padding: 8px 16px 9px; cursor: pointer; font: 700 14.5px var(--font); color: #fff; white-space: nowrap;
+  text-shadow: 0 1px 0 rgba(0,0,0,.5), 0 -1px 0 rgba(0,0,0,.25); transition: filter .12s, transform .12s; }
+button.b:hover { filter: brightness(1.1); transform: translateY(-1px); }
+button.b:active { transform: translateY(1px); }
+button.b:disabled { filter: saturate(.3) brightness(.8); cursor: default; transform: none; }
+.gold { background: linear-gradient(#ffd46a, #e89a2b); box-shadow: 0 -3px 0 #b8661a inset, 0 2px 0 rgba(255,255,255,.35) inset; color: #4a2208 !important; text-shadow: 0 1px 0 rgba(255,240,200,.6) !important; }
+.wood { background: linear-gradient(#9b5b30, #6e3a1a); box-shadow: 0 -3px 0 #4a250e inset, 0 2px 0 rgba(255,210,150,.3) inset; }
+.green { background: linear-gradient(#8fd23a, #5a9a17); box-shadow: 0 -3px 0 #3c6a0c inset, 0 2px 0 rgba(255,255,255,.3) inset; }
+.red { background: linear-gradient(#e0644a, #a8341f); box-shadow: 0 -3px 0 #6e1d0f inset, 0 2px 0 rgba(255,220,200,.3) inset; }
+button.small { padding: 5px 11px 6px; font-size: 13px; border-radius: 7px; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+/* switch (downloads) */
+.switch { display: flex; align-items: center; gap: 14px; }
+.switch button { position: relative; width: 66px; height: 34px; border-radius: 99px; border: 2px solid #2a1508; cursor: pointer; padding: 0;
+  background: #5b4030; box-shadow: 0 2px 6px rgba(0,0,0,.5) inset; transition: background .15s; }
+.switch button::after { content: ''; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%;
+  background: linear-gradient(#fff4dc, #d9b47a); box-shadow: 0 2px 4px rgba(0,0,0,.5); transition: transform .15s; }
+.switch button[aria-checked="true"] { background: var(--green); }
+.switch button[aria-checked="true"]::after { transform: translateX(32px); }
+.switch .state { font-weight: 700; font-size: 17px; text-shadow: var(--stroke-dark); }
+
+/* tables */
+.scroll { overflow-x: auto; border-radius: 10px; background: var(--inset); }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 14px; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; position: sticky; top: 0; background: #2c170b; }
+tr:last-child td { border-bottom: 0; }
+tbody tr.click { cursor: pointer; }
+tbody tr.click:hover { background: rgba(255,200,120,.08); }
+tbody tr.sel { background: rgba(255,212,106,.14); }
+td.empty { color: var(--muted); text-align: center; padding: 18px; }
+.tall { max-height: 520px; overflow-y: auto; }
+.pill { display: inline-block; padding: 1px 9px; border-radius: 99px; font-size: 12px; font-weight: 700; background: rgba(0,0,0,.35); color: var(--muted); }
+.pill.ok { background: var(--green); color: #18300a; } .pill.bad { background: var(--red); color: #fff; } .pill.warn { background: var(--gold-deep); color: #3a1a05; }
+.bar { height: 9px; border-radius: 5px; background: linear-gradient(90deg, var(--gold-deep), var(--gold)); }
+
+/* player detail */
+.player-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.player-head h2 { font-size: 22px; }
+.danger-zone { border: 2px dashed rgba(200,70,44,.6); border-radius: 10px; padding: 12px 14px; display: grid; gap: 8px; background: rgba(120,25,10,.18); }
+.danger-zone h3 { color: #ffb29e; font-size: 15px; }
+details summary { cursor: pointer; color: var(--muted); }
+
+/* login */
+.login { max-width: 440px; margin: 10vh auto; padding: 0 16px; display: grid; gap: 18px; justify-items: center; text-align: center; }
+.login img { height: 120px; width: auto; filter: drop-shadow(0 6px 10px rgba(0,0,0,.6)); }
+.login .board { width: 100%; justify-items: center; }
+
+#toast { position: fixed; right: 18px; bottom: 18px; z-index: 50; max-width: 360px; padding: 12px 16px; border-radius: 10px; display: none;
+  background: linear-gradient(#6a3a1e, #4b2812); border: 2px solid #2a1508; box-shadow: 0 10px 24px rgba(0,0,0,.6); font-weight: 700; }
+
+@media (max-width: 860px) {
+  .layout { grid-template-columns: 1fr; padding-top: 12px; }
+  nav { position: static; flex-direction: row; overflow-x: auto; padding-bottom: 6px; scrollbar-width: thin; scrollbar-color: #8a5230 transparent; }
+  nav button { flex-direction: column; gap: 2px; font-size: 12px; padding: 6px 10px; white-space: nowrap; flex-shrink: 0; }
+  .topbar h1 { display: none; }
+}
+</style>
+</head>
+<body>
+<div id="login" class="login" hidden>
+  <img src="assets/logo.png" alt="My Turn">
+  <div class="board">
+    <h2>Staff sign-in</h2>
+    <p class="hint">Sign in with your Penumbra account. Admins and moderators get in; everyone else is turned away.</p>
+    <button class="b gold" id="penumbra">Sign in with Penumbra</button>
+    <details><summary>Local access token</summary>
+      <div class="row" style="margin-top:10px"><input id="tok" type="password" placeholder="MT_ADMIN_TOKEN" style="flex:1"><button class="b wood" id="usetok">Use</button></div>
+    </details>
+    <p id="loginerr" class="hint"></p>
+  </div>
+</div>
+
+<div id="app" hidden>
+<header class="topbar">
+  <img src="assets/logo.png" alt="">
+  <h1>Admin</h1>
+  <div class="who" id="who"></div>
+  <button class="b wood small" id="logout">Sign out</button>
+</header>
+<div class="layout">
+<nav id="nav" aria-label="Sections"></nav>
+<main>
+  <!-- ======================= overview -->
+  <div data-view="overview" class="grid2" style="display:grid;gap:18px">
+    <section class="board" style="grid-column:1/-1">
+      <header><h2>Server</h2></header>
+      <div class="tiles" id="tiles"></div>
+    </section>
+    <section class="board" data-admin>
+      <header><h2>Downloads</h2></header>
+      <div class="switch"><button id="dlsw" role="switch" aria-checked="false" aria-label="APK downloads"></button><span class="state" id="dlstate"></span></div>
+      <input id="dlmsg" placeholder="Message on the download page while off (optional)">
+      <div class="row"><button class="b gold" id="dlsave">Save</button></div>
+      <p class="hint">Off: the website hides the download button and shows the message, and the server refuses the APK file itself
+        (including links people saved). Players who have the game keep playing.</p>
+    </section>
+    <section class="board" data-admin>
+      <header><h2>Maintenance</h2><span id="mstate" class="pill"></span></header>
+      <textarea id="mmsg" placeholder="Message shown to players"></textarea>
+      <label style="display:grid;gap:4px">Allowed during maintenance (user ids, comma separated)<input id="mwl"></label>
+      <div class="row"><button class="b red" id="mon">Start maintenance</button><button class="b wood" id="moff">End maintenance</button></div>
+      <p class="hint">Starting maintenance disconnects everyone except the allowed ids; logins are refused with the message until it ends.</p>
+    </section>
+    <section class="board" style="grid-column:1/-1">
+      <header><h2>Online now</h2></header>
+      <div class="scroll"><table id="online"></table></div>
+    </section>
+  </div>
+
+  <!-- ======================= players -->
+  <div data-view="players" hidden style="display:grid;gap:18px">
+    <section class="board">
+      <header><h2>Saves <small id="pcount"></small></h2></header>
+      <div class="row"><div class="search"><input id="q" type="search" placeholder="Filter by user id or nickname" autocomplete="off"></div></div>
+      <div class="scroll tall"><table id="players"></table></div>
+    </section>
+    <section class="board" id="pd" hidden>
+      <div class="player-head"><h2 id="pdtitle">Player</h2><span id="pdstatus"></span><span class="grow" style="flex:1"></span><button class="b wood small" id="pdclose">Close</button></div>
+      <div class="tiles" id="pdtiles"></div>
+      <div class="grid2">
+        <div style="display:grid;gap:8px">
+          <h3>Moderation</h3>
+          <div class="row"><label>Ban for <input id="banh" type="number" min="0" value="24" style="width:80px"> hours</label><span class="hint">0 = permanent</span></div>
+          <input id="banr" placeholder="Reason">
+          <div class="row"><button class="b red" id="ban">Ban</button><button class="b wood" id="unban">Unban</button><button class="b wood" id="kick">Kick</button></div>
+        </div>
+        <div style="display:grid;gap:8px" data-admin>
+          <h3>Tester</h3>
+          <p class="hint">Gives this save every released hero, gear card and battle item it does not have yet, for testing. The player is
+            kicked so the game reloads with everything.</p>
+          <div class="row"><button class="b gold" id="unlockall">Unlock all cards</button></div>
+        </div>
+        <div style="display:grid;gap:8px" data-admin>
+          <h3>Name badge</h3>
+          <p class="hint">The gold Official icon next to the player's name in the game, tinted per role. Automatic = from the linked
+            Penumbra account's staff role (admin: Developer, moderator: Moderator), else Tester for a save with "Unlock all cards".
+            The player is kicked so every name refreshes. Now shown: <b id="badgenow">–</b></p>
+          <div class="row"><select id="badge"><option value="">Automatic</option><option value="developer">Developer</option>
+            <option value="moderator">Moderator</option><option value="tester">Tester</option><option value="official">Official</option>
+            <option value="none">None</option></select><button class="b wood" id="badgeset">Set badge</button></div>
+        </div>
+        <div class="danger-zone" data-admin>
+          <h3>Delete save</h3>
+          <p class="hint">Removes the save from the game: the player is kicked, the phone(s) and Penumbra link are let go and start a new
+            account at the next login. The file is moved to <code>data/deleted/</code>, so it can be recovered by hand.</p>
+          <div class="row"><button class="b red" id="pdel">Delete this save…</button></div>
+        </div>
+      </div>
+      <details><summary>Items</summary><div class="scroll" style="margin-top:8px"><table id="pditems"></table></div></details>
+    </section>
+    <section class="board">
+      <header><h2>Bans</h2></header>
+      <div class="scroll"><table id="bans"></table></div>
+    </section>
+    <section class="board" data-admin>
+      <header><h2>Detached saves</h2></header>
+      <p class="hint">Saves a player let go when linking a phone (account page: "which profile do you want to keep"). Restore gives the
+        save back to its Penumbra account; the save the account has now becomes detached instead, and its devices follow.</p>
+      <div class="scroll"><table id="detached"></table></div>
+    </section>
+  </div>
+
+  <!-- ======================= mail -->
+  <div data-view="mail" hidden style="display:grid;gap:18px">
+    <section class="board">
+      <header><h2>Send mail</h2></header>
+      <label style="display:grid;gap:4px">To<input id="mto" placeholder="user id, or all"></label>
+      <input id="mtitle" placeholder="Title">
+      <textarea id="mtext" placeholder="Text"></textarea>
+      <input id="mitems" placeholder="Attachments: itemId x count, e.g. 120600x500, 120637x5">
+      <div class="row"><button class="b gold" id="msend">Send</button><span class="hint" id="mres"></span></div>
+    </section>
+    <section class="board">
+      <header><h2>Gift codes</h2></header>
+      <p class="hint">Players type these into Settings › Gift code. Each account can use a code once; the items arrive by mail.</p>
+      <div class="row"><input id="gcode" placeholder="Code (empty = random)"><input id="gtitle" placeholder="Mail title"><input id="gmax" type="number" min="0" placeholder="Max uses (0 = ∞)"><input id="gdays" type="number" min="0" placeholder="Valid days (0 = ∞)"></div>
+      <div class="row"><input id="gitems" placeholder="Items: 120600x1000, 120637x10" style="flex:1"><button class="b gold" id="gcreate">Create</button></div>
+      <div class="scroll"><table id="gcodes"></table></div>
+    </section>
+    <section class="board">
+      <header><h2>Item ids</h2></header>
+      <p class="hint">Quick search; "+ Mail" / "+ Gift code" add the item to the fields above. The Item lookup tab has filters.</p>
+      <div class="row"><div class="search"><input id="iq" type="search" placeholder="Search item name, hero or id" autocomplete="off"></div></div>
+      <div class="scroll"><table id="items"></table></div>
+    </section>
+  </div>
+
+  <!-- ======================= stats -->
+  <div data-view="stats" hidden style="display:grid;gap:18px">
+    <section class="board">
+      <header><h2>Activity</h2><span class="grow"></span><label>Days <select id="days"><option>7</option><option>14</option><option>30</option><option>90</option></select></label></header>
+      <p class="hint" id="au"></p>
+      <div class="scroll"><table id="statdays"></table></div>
+    </section>
+    <section class="board"><header><h2>Heroes <small>battles in this period</small></h2></header><div class="scroll"><table id="stathero"></table></div></section>
+  </div>
+
+  <!-- ======================= events -->
+  <div data-view="events" hidden>
+    <section class="board">
+      <header><h2>Event log</h2></header>
+      <p class="hint">Logins, battles, summons, purchases, crystals, downloads and comments, newest first (up to 500).</p>
+      <div class="row"><label>Days <select id="edays"><option>1</option><option>3</option><option>7</option><option>30</option></select></label>
+        <input id="euser" placeholder="User id (optional)"><input id="etype" placeholder="Type, e.g. login, battle (optional)"><button class="b gold" id="eload">Show</button></div>
+      <div class="scroll tall"><table id="events"></table></div>
+    </section>
+  </div>
+
+  <!-- ======================= comments -->
+  <div data-view="comments" hidden>
+    <section class="board">
+      <header><h2>Card comments</h2></header>
+      <div class="row"><input id="ccard" placeholder="Card id (empty = all cards, newest first)" style="flex:1"><button class="b gold" id="cload">Show</button></div>
+      <div class="scroll tall"><table id="comments"></table></div>
+    </section>
+  </div>
+
+  <!-- ======================= circle -->
+  <div data-view="circle" hidden>
+    <section class="board">
+      <header><h2>Circle</h2></header>
+      <p class="hint">Newest Circle posts with their comments (up to 300). Removing a post refunds an open card trade. The 2.1 client has no
+        report button, so check the event log (circle-post / circle-comment) for new activity.</p>
+      <div class="row"><input id="tuser" placeholder="Player id (empty = everyone)" style="flex:1"><button class="b gold" id="tload">Show</button></div>
+      <div class="scroll tall"><table id="circle"></table></div>
+    </section>
+  </div>
+
+  <!-- ======================= staff -->
+  <!-- ======================= item lookup -->
+  <div data-view="items" hidden>
+    <section class="board">
+      <header><h2>Item lookup</h2><span class="grow"></span><span class="hint" id="icount"></span></header>
+      <p class="hint">Find the id of anything that can be granted: mail attachments and gift codes take <code>id x count</code>
+        (e.g. <code>120206x1</code>). Search by name, hero or id. Items marked <span class="pill bad">unreleased</span> never came out
+        in the original game.</p>
+      <div class="row"><div class="search" style="flex:1"><input id="lq" type="search" placeholder="Name, hero or id (e.g. Musashi, Soul Prism, 120600)" autocomplete="off"></div>
+        <select id="ltype"><option value="">All types</option></select>
+        <label class="hint"><input type="checkbox" id="lunrel"> show unreleased</label></div>
+      <div class="scroll"><table id="litems"></table></div>
+    </section>
+  </div>
+
+  <div data-view="staff" hidden>
+    <section class="board">
+      <header><h2>Staff</h2></header>
+      <p class="hint">Game-only roles, separate from Penumbra. Moderators can look up and kick players, ban for up to 30 days, unban, read the
+        event log and remove card comments and Circle posts. Admins can do everything. Ask a new staff member to sign in once: the page then
+        shows their Penumbra id to add here.</p>
+      <div class="row"><input id="sid" placeholder="Penumbra user id"><input id="sname" placeholder="Name (for this list)">
+        <select id="srole"><option value="moderator">Moderator</option><option value="admin">Admin</option></select><button class="b gold" id="sadd">Add / change</button></div>
+      <div class="scroll"><table id="staff"></table></div>
+    </section>
+  </div>
+
+  <!-- ======================= audit -->
+  <div data-view="audit" hidden>
+    <section class="board">
+      <header><h2>Admin actions</h2><span class="grow"></span><button class="b wood small" id="backup">Back up now</button></header>
+      <div class="scroll tall"><table id="audit"></table></div>
+    </section>
+  </div>
+</main>
+</div>
+</div>
+<div id="toast" role="status"></div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  // served at /usercenter/admin/ (public, through the tunnel) or at / on the LAN admin port
+  const m = location.pathname.match(/^(.*\/admin)(\/|$)/);
+  const base = m ? m[1] : '';
+  const store = { get: (k) => { try { return sessionStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch {} } };
+  let token = store.get('mt_admin_token');
+  const toast = (t) => { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(e._t); e._t = setTimeout(() => (e.style.display = 'none'), 3200); };
+  const table = (head, rows, empty) => `<thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.length ? rows.join('') : `<tr><td colspan="${head.length}" class="empty">${empty}</td></tr>`}</tbody>`;
+  const tile = (n, l) => `<div class="tile"><b>${esc(n)}</b><span>${esc(l)}</span></div>`;
+  const when = (t) => (t ? new Date(t).toLocaleString() : '');
+
+  async function api(method, path, body) {
+    const r = await fetch(base + path, { method, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+    if (r.status === 401) { store.set('mt_admin_token', null); showLogin('Your sign-in expired. Sign in again.'); throw new Error('401'); }
+    if (r.status === 403) { const j = await r.json().catch(() => ({})); if (j.denied) { store.set('mt_admin_token', null); showLogin(j.error); } else toast(j.error || 'Not allowed'); throw new Error('403'); }
+    const j = await r.json();
+    if (j && j.error) { toast(j.error); throw new Error(j.error); }
+    return j;
+  }
+  const parseItems = (s) => String(s || '').split(',').map((x) => x.trim()).filter(Boolean).map((x) => { const [id, n] = x.split(/x|\*/i); return { itemId: Number(id), num: Number(n) || 1 }; });
+
+  // ---- Penumbra sign-in (OAuth2 authorization code + PKCE)
+  const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  async function signIn() {
+    const cfg = await (await fetch(base + '/config')).json();
+    const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)));
+    const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+    const state = b64url(crypto.getRandomValues(new Uint8Array(16)));
+    store.set('pkce', JSON.stringify({ verifier, state }));
+    const redirect = location.origin + location.pathname;
+    location.href = `${cfg.penumbraUrl}/authorize.php?client_id=${cfg.appId}&redirect_uri=${encodeURIComponent(redirect)}&state=${state}&code_challenge=${challenge}&code_challenge_method=S256`;
+  }
+  async function finishSignIn() {
+    const p = new URLSearchParams(location.search);
+    const code = p.get('code');
+    if (!code) return false;
+    const saved = JSON.parse(store.get('pkce') || '{}');
+    history.replaceState(null, '', location.pathname);
+    if (!saved.state || saved.state !== p.get('state')) { showLogin('Sign-in was not started here. Try again.'); return true; }
+    const cfg = await (await fetch(base + '/config')).json();
+    const r = await fetch(`${cfg.penumbraUrl}/api/token.php`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ grant_type: 'authorization_code', client_id: cfg.appId, code, redirect_uri: location.origin + location.pathname, code_verifier: saved.verifier }) });
+    const j = await r.json().catch(() => ({}));
+    store.set('pkce', null);
+    if (!j.access_token) { showLogin('Penumbra did not accept the sign-in.'); return true; }
+    token = j.access_token; store.set('mt_admin_token', token);
+    return false;
+  }
+  function showLogin(msg) { $('app').hidden = true; $('login').hidden = false; $('loginerr').textContent = msg || ''; }
+  $('penumbra').onclick = signIn;
+  $('usetok').onclick = () => { token = $('tok').value.trim(); store.set('mt_admin_token', token); start(); };
+  $('tok').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('usetok').click(); });
+  $('logout').onclick = () => { store.set('mt_admin_token', null); token = null; showLogin(''); };
+
+  // ---- navigation
+  const VIEWS = { overview: ['Overview', 'icon_notice'], players: ['Players', 'icon_contact'], mail: ['Mail & gifts', 'icon_mail'],
+    stats: ['Statistics', 'icon_ranking'], events: ['Event log', 'icon_rule'], comments: ['Comments', 'icon_t'], circle: ['Circle', 'icon_t'],
+    items: ['Item lookup', 'icon_rule'], staff: ['Staff', 'icon_contact'], audit: ['Audit log', 'icon_rule'] };
+  const MOD_VIEWS = ['overview', 'players', 'events', 'comments', 'circle', 'items'];
+  let role = 'admin';
+  function buildNav() {
+    const views = Object.keys(VIEWS).filter((v) => role !== 'moderator' || MOD_VIEWS.includes(v));
+    $('nav').innerHTML = views.map((v) => `<button data-v="${v}"><img src="assets/${VIEWS[v][1]}.png" alt="">${VIEWS[v][0]}</button>`).join('');
+    document.querySelectorAll('[data-admin]').forEach((e) => (e.hidden = role === 'moderator'));
+  }
+  const loaders = { overview: loadOverview, players: loadPlayers, events: loadEvents, comments: loadComments, circle: loadCircle, mail: loadCodes, stats: loadStats, items: loadItems, staff: loadStaff, audit: loadAudit };
+  function show(v) {
+    document.querySelectorAll('[data-view]').forEach((e) => (e.hidden = e.dataset.view !== v));
+    document.querySelectorAll('#nav button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
+    try { history.replaceState(null, '', '#' + v); } catch {}
+    loaders[v]().catch(() => {});
+  }
+  $('nav').onclick = (e) => { const b = e.target.closest('button[data-v]'); if (b) show(b.dataset.v); };
+
+  // ---- overview
+  let dlOn = true;
+  const paintDl = () => { $('dlsw').setAttribute('aria-checked', String(dlOn)); $('dlstate').textContent = dlOn ? 'Downloads on' : 'Downloads off'; $('dlstate').style.color = dlOn ? 'var(--green)' : '#ff9c86'; };
+  async function loadOverview() {
+    const o = await api('GET', '/api/overview');
+    $('tiles').innerHTML = tile(o.online, 'online now') + tile(o.saves ?? o.accounts, 'saves') + tile(o.linked, 'linked to Penumbra') + tile(o.bans, 'active bans') + tile(o.giftCodes, 'gift codes') + tile(Math.round(o.uptime / 3600) + ' h', 'uptime');
+    $('mstate').textContent = o.maintenance.on ? 'Maintenance on' : 'Open'; $('mstate').className = 'pill ' + (o.maintenance.on ? 'bad' : 'ok');
+    $('mmsg').value = o.maintenance.message; $('mwl').value = o.maintenance.whitelist.join(', ');
+    if (o.downloads) { dlOn = o.downloads.on; $('dlmsg').value = o.downloads.message || ''; paintDl(); }
+    const on = await api('GET', '/api/online');
+    $('online').innerHTML = table(['User', 'Nickname', 'Address', ''], on.map((s) => `<tr><td>${s.userId}</td><td>${esc(s.nickname)}</td><td><code>${esc(s.ip)}</code></td><td><button class="b wood small" data-kick="${s.userId}">Kick</button></td></tr>`), 'Nobody is online.');
+  }
+  $('dlsw').onclick = () => { dlOn = !dlOn; paintDl(); };
+  $('dlsave').onclick = async () => { const r = await api('POST', '/api/downloads', { on: dlOn, message: $('dlmsg').value }); dlOn = r.on; paintDl(); toast(r.on ? 'Downloads are on' : 'Downloads are off'); };
+  $('online').onclick = async (e) => { const id = e.target.dataset.kick; if (id) { await api('POST', '/api/kick', { userId: Number(id) }); toast('Kicked ' + id); loadOverview(); } };
+  const setM = async (on) => { await api('POST', '/api/maintenance', { on, message: $('mmsg').value, whitelist: $('mwl').value.split(',').map((x) => Number(x.trim())).filter(Boolean) }); toast(on ? 'Maintenance started' : 'Maintenance ended'); loadOverview(); };
+  $('mon').onclick = () => setM(true); $('moff').onclick = () => setM(false);
+
+  // ---- players: every save, filtered as you type
+  let current = null; let searchSeq = 0; let searchTimer = null;
+  async function search() {
+    const seq = ++searchSeq;
+    const r = await api('GET', '/api/players?limit=500&q=' + encodeURIComponent($('q').value.trim()));
+    if (seq !== searchSeq) return; // a newer search is running
+    $('pcount').textContent = r.players.length < r.total ? `showing ${r.players.length} of ${r.total}` : `${r.total}`;
+    $('players').innerHTML = table(['User', 'Nickname', 'Level', 'Crystals', 'Gold', 'Last login', 'Status'], r.players.map((p) =>
+      `<tr class="click${p.userId === current ? ' sel' : ''}" data-id="${p.userId}"><td>${p.userId}</td><td>${esc(p.nickname)}</td><td>${p.level}</td><td>${p.crystals}</td><td>${p.gold}</td><td>${esc(p.lastLogin)}</td><td>${statusPill(p)}</td></tr>`), 'No saves match.');
+  }
+  const statusPill = (p) => (p.ban ? '<span class="pill bad">banned</span>' : p.online ? '<span class="pill ok">online</span>' : '') + (p.penumbra ? ' <span class="pill">linked</span>' : '');
+  $('q').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(search, 200); });
+  $('q').addEventListener('keydown', (e) => { if (e.key === 'Enter') { clearTimeout(searchTimer); search(); } });
+  $('players').onclick = (e) => { const tr = e.target.closest('tr[data-id]'); if (tr) openPlayer(Number(tr.dataset.id)); };
+  async function loadPlayers() { search(); loadBans(); if (role !== 'moderator') loadDetached(); }
+  async function openPlayer(id) {
+    const p = await api('GET', '/api/player?id=' + id); current = id;
+    document.querySelectorAll('#players tr[data-id]').forEach((tr) => tr.classList.toggle('sel', Number(tr.dataset.id) === id));
+    $('pd').hidden = false; $('pdtitle').textContent = `${p.nickname} · ${p.userId}`; $('pdstatus').innerHTML = statusPill(p);
+    $('pdtiles').innerHTML = tile(p.level, 'level') + tile(p.crystals, 'crystals') + tile(p.gold, 'gold') + tile(p.heroes, 'heroes') + tile(p.loginDays, 'login days')
+      + tile(p.penumbra ?? '–', 'Penumbra id') + tile(p.ban ? (p.ban.until ? new Date(p.ban.until).toLocaleDateString() : 'permanent') : 'no', 'ban') + tile(p.createdAt ? new Date(p.createdAt).toLocaleDateString() : '–', 'created');
+    $('badge').value = p.badgeSet ?? ''; $('badgenow').textContent = p.badge ?? 'none';
+    $('pditems').innerHTML = table(['Item', 'Count'], p.items.map((i) => `<tr><td>${i.itemid}</td><td>${i.itemnum}</td></tr>`), 'No items.');
+    $('pd').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+  $('pdclose').onclick = () => { $('pd').hidden = true; current = null; document.querySelectorAll('#players tr.sel').forEach((tr) => tr.classList.remove('sel')); };
+  $('ban').onclick = async () => { if (!current) return; await api('POST', '/api/ban', { userId: current, hours: Number($('banh').value) || 0, reason: $('banr').value }); toast('Banned ' + current); openPlayer(current); loadBans(); search(); };
+  $('unban').onclick = async () => { if (!current) return; await api('POST', '/api/unban', { userId: current }); toast('Unbanned ' + current); openPlayer(current); loadBans(); search(); };
+  $('kick').onclick = async () => { if (!current) return; await api('POST', '/api/kick', { userId: current }); toast('Kicked ' + current); };
+  $('unlockall').onclick = async () => {
+    if (!current || !confirm(`Give save ${current} every released hero, gear card and battle item? The player is kicked to reload.`)) return;
+    const r = await api('POST', '/api/player/unlock-all', { userId: current });
+    toast(r.error ? r.error : `Unlocked ${r.granted} cards for ${current}`);
+  };
+  $('badgeset').onclick = async () => {
+    if (!current) return;
+    const r = await api('POST', '/api/player/badge', { userId: current, badge: $('badge').value });
+    toast(r.error ? r.error : `Badge of ${current}: ${r.badge ?? 'none'}`); openPlayer(current);
+  };
+  $('pdel').onclick = async () => {
+    if (!current) return;
+    const typed = prompt(`Delete save ${current} (${$('pdtitle').textContent})?\n\nThe player is kicked and their phone starts over with a new account. Type the user id ${current} to confirm.`);
+    if (typed === null) return;
+    if (Number(typed.trim()) !== current) return toast('The id did not match, nothing was deleted.');
+    await api('POST', '/api/player/delete', { userId: current, confirm: Number(typed.trim()) });
+    toast(`Save ${current} deleted`); $('pd').hidden = true; current = null; search(); loadBans();
+  };
+  async function loadBans() {
+    const b = await api('GET', '/api/bans');
+    $('bans').innerHTML = table(['User', 'Nickname', 'Until', 'Reason', 'By'], b.map((x) => `<tr><td>${x.userId}</td><td>${esc(x.nickname)}</td><td>${x.until ? when(x.until) : 'permanent'}</td><td>${esc(x.reason)}</td><td>${esc(x.by)}</td></tr>`), 'No bans.');
+  }
+  async function loadDetached() {
+    const d = await api('GET', '/api/detached');
+    $('detached').innerHTML = table(['When', 'Save', 'Penumbra id', 'Account plays now', 'Why', ''], d.map((x) => `<tr><td>${when(x.at)}</td><td>${esc(x.nickname)} (${x.userId})</td><td>${x.penumbraId}</td><td>${x.current ? `${esc(x.currentNickname)} (${x.current})` : '–'}</td><td>${esc(x.reason)}</td><td><button class="b wood small" data-restore="${x.userId}">Restore</button></td></tr>`), 'None.');
+  }
+  $('detached').onclick = async (e) => {
+    const id = e.target.dataset.restore;
+    if (!id || !confirm(`Give save ${id} back to its Penumbra account? The save that account plays now becomes detached.`)) return;
+    const r = await api('POST', '/api/detached/restore', { userId: Number(id) });
+    toast(r.replaced ? `Restored; save ${r.replaced} is detached now` : 'Restored');
+    loadDetached();
+  };
+
+  // ---- mail & gift codes
+  $('msend').onclick = async () => {
+    const to = $('mto').value.trim();
+    const r = await api('POST', '/api/mail', { to: to === 'all' ? 'all' : Number(to), title: $('mtitle').value, text: $('mtext').value, items: parseItems($('mitems').value) });
+    $('mres').textContent = `Sent to ${r.sent} player(s).`;
+  };
+  async function loadCodes() {
+    const c = await api('GET', '/api/giftcodes');
+    $('gcodes').innerHTML = table(['Code', 'Title', 'Items', 'Used', 'Expires', ''], c.map((g) => `<tr><td><code>${esc(g.code)}</code></td><td>${esc(g.title)}</td><td>${g.items.map((i) => i.itemId + '×' + i.num).join(', ')}</td><td>${g.redeemed}${g.maxUses ? ' / ' + g.maxUses : ''}</td><td>${g.expires ? new Date(g.expires).toLocaleDateString() : 'never'}</td><td><button class="b wood small" data-del="${esc(g.code)}">Delete</button></td></tr>`), 'No gift codes yet.');
+  }
+  $('gcreate').onclick = async () => { const r = await api('POST', '/api/giftcodes', { code: $('gcode').value, title: $('gtitle').value || 'Gift', items: parseItems($('gitems').value), maxUses: Number($('gmax').value) || 0, days: Number($('gdays').value) || 0 }); toast('Created ' + r.code); loadCodes(); };
+  $('gcodes').onclick = async (e) => { const c = e.target.dataset.del; if (c && confirm(`Delete gift code ${c}?`)) { await api('POST', '/api/giftcodes/delete', { code: c }); loadCodes(); } };
+  // ---- item lookup (own tab, and the quick search on the mail page)
+  let itemList = null;
+  const getItems = async () => (itemList ??= await api('GET', '/api/items'));
+  const itemMatch = (i, t) => !t || String(i.id) === t || String(i.id).startsWith(t) && t.length >= 4
+    || `${i.name} ${i.hero} ${i.typeName}`.toLowerCase().includes(t);
+  const itemLabel = (i) => esc(i.name) + (i.hero && !i.name.includes(i.hero) ? ` <span class="hint">(${esc(i.hero)})</span>` : '');
+  const addTo = (field, id) => { const f = $(field); f.value = (f.value.trim() ? f.value.trim().replace(/,\s*$/, '') + ', ' : '') + id + 'x1'; };
+  const itemRows = (list, admin) => list.map((i) => `<tr><td><code>${i.id}</code></td><td>${itemLabel(i)}${i.released ? '' : ' <span class="pill bad">unreleased</span>'}</td>`
+    + `<td>${esc(i.typeName)}</td><td class="hint">${esc(i.desc)}</td><td style="white-space:nowrap"><button class="b wood small" data-copy="${i.id}">Copy id</button>`
+    + (admin ? ` <button class="b wood small" data-mail="${i.id}">+ Mail</button> <button class="b wood small" data-gift="${i.id}">+ Gift code</button>` : '') + '</td></tr>');
+  async function loadItems() {
+    const list = await getItems();
+    if ($('ltype').options.length === 1) {
+      const types = [...new Map(list.map((i) => [i.type, i.typeName])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+      $('ltype').innerHTML += types.map(([t, name]) => `<option value="${t}">${esc(name)}</option>`).join('');
+    }
+    const t = $('lq').value.trim().toLowerCase(), ty = $('ltype').value, unrel = $('lunrel').checked;
+    const hits = list.filter((i) => (!ty || String(i.type) === ty) && (unrel || i.released) && itemMatch(i, t));
+    $('icount').textContent = `${hits.length} of ${list.length} items` + (hits.length > 300 ? ' (first 300 shown)' : '');
+    $('litems').innerHTML = table(['Id', 'Name', 'Type', 'Description', ''], itemRows(hits.slice(0, 300), role !== 'moderator'), 'Nothing found.');
+  }
+  for (const id of ['lq', 'ltype', 'lunrel']) $(id).addEventListener('input', () => loadItems().catch(() => {}));
+  $('litems').onclick = (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.copy) { navigator.clipboard?.writeText(b.dataset.copy); toast('Copied ' + b.dataset.copy); }
+    if (b.dataset.mail) { addTo('mitems', b.dataset.mail); toast(`Added ${b.dataset.mail}x1 to the mail attachments (Mail & gifts)`); }
+    if (b.dataset.gift) { addTo('gitems', b.dataset.gift); toast(`Added ${b.dataset.gift}x1 to the gift code items (Mail & gifts)`); }
+  };
+  $('iq').addEventListener('input', async () => {
+    const list = await getItems();
+    const t = $('iq').value.trim().toLowerCase();
+    const hits = t.length < 2 ? [] : list.filter((i) => itemMatch(i, t)).slice(0, 40);
+    $('items').innerHTML = hits.length ? table(['Id', 'Name', 'Type', '', ''], itemRows(hits, true), '') : '';
+  });
+  $('items').onclick = $('litems').onclick;
+
+  // ---- statistics
+  async function loadStats() {
+    const s = await api('GET', '/api/stats?days=' + $('days').value);
+    $('au').textContent = `${s.activeUsers} different players in this period.`;
+    $('statdays').innerHTML = table(['Date', 'Active', 'Logins', 'New accounts', 'Battles', 'Summons', 'Crystals spent'], s.days.map((d) => `<tr><td>${d.date}</td><td>${d.active}</td><td>${d.logins}</td><td>${d.newAccounts}</td><td>${d.battles}</td><td>${d.summons}</td><td>${d.crystalsSpent}</td></tr>`), 'No events recorded yet.');
+    const max = Math.max(1, ...s.heroes.map((h) => h.played));
+    $('stathero').innerHTML = table(['Hero', 'Battles', 'Win rate', ''], s.heroes.map((h) => `<tr><td>${esc(h.name)}</td><td>${h.played}</td><td>${Math.round(h.winRate * 100)}%</td><td style="width:40%"><div class="bar" style="width:${(h.played / max) * 100}%"></div></td></tr>`), 'No battles in this period.');
+  }
+  $('days').onchange = loadStats;
+
+  // ---- audit, events, comments, circle, staff
+  async function loadAudit() {
+    const a = await api('GET', '/api/audit');
+    $('audit').innerHTML = table(['When', 'Who', 'Action', 'Details'], a.map((x) => { const { at, by, action, ...d } = x; return `<tr><td>${esc(at.replace('T', ' ').slice(0, 19))}</td><td>${esc(by)}</td><td>${esc(action)}</td><td><code>${esc(JSON.stringify(d))}</code></td></tr>`; }), 'No admin actions yet.');
+  }
+  $('backup').onclick = async () => { await api('POST', '/api/backup'); toast('Backup written'); loadAudit(); };
+  async function loadEvents() {
+    const qs = new URLSearchParams({ days: $('edays').value, userId: $('euser').value.trim(), type: $('etype').value.trim() });
+    const ev = await api('GET', '/api/events?' + qs);
+    $('events').innerHTML = table(['When', 'Type', 'User', 'Details'], ev.map((x) => { const { t, type, u, ...d } = x; return `<tr><td>${when(t)}</td><td>${esc(type)}</td><td>${esc(u || '')}</td><td><code>${esc(JSON.stringify(d))}</code></td></tr>`; }), 'No events.');
+  }
+  $('eload').onclick = loadEvents;
+  async function loadComments() {
+    const c = await api('GET', '/api/comments?cardId=' + encodeURIComponent($('ccard').value.trim()));
+    $('comments').innerHTML = table(['When', 'Card', 'Player', 'Comment', 'Likes', ''], c.map((x) => `<tr><td>${when(x.publishTime * 1000)}</td><td>${x.cardId}</td><td>${esc(x.nickname)} (${x.userId})</td><td>${esc(x.comment)}</td><td>${x.likes}</td><td><button class="b red small" data-cdel="${x.commentId}">Remove</button></td></tr>`), 'No comments.');
+  }
+  $('cload').onclick = loadComments;
+  $('comments').onclick = async (e) => { const id = e.target.dataset.cdel; if (id) { await api('POST', '/api/comments/delete', { commentId: Number(id) }); toast('Comment removed'); loadComments(); } };
+  const TWEET_TYPES = ['Text', 'Battle', 'Lineup', 'Challenge', 'Card trade'];
+  async function loadCircle() {
+    const t = await api('GET', '/api/circle?userId=' + encodeURIComponent($('tuser').value.trim()));
+    $('circle').innerHTML = table(['When', 'Player', 'Type', 'Post / comments', 'Likes', ''], t.map((x) => `<tr><td>${when(x.time * 1000)}</td><td>${esc(x.nickname)} (${x.userId})</td><td>${TWEET_TYPES[x.type] ?? x.type}</td><td>${esc(x.text)}${x.replys.map((r) => `<div class="hint">↳ ${esc(r.nickname)} (${r.userId}): ${esc(r.text)} <button class="b red small" data-rdel="${x.id}:${r.id}">Remove</button></div>`).join('')}</td><td>${x.likes}</td><td><button class="b red small" data-tdel="${x.id}">Remove</button></td></tr>`), 'No posts.');
+  }
+  $('tload').onclick = loadCircle;
+  $('circle').onclick = async (e) => {
+    const d = e.target.dataset;
+    if (d.tdel) { await api('POST', '/api/circle/delete', { tweetId: d.tdel }); toast('Post removed'); loadCircle(); }
+    if (d.rdel) { const [tweetId, replyId] = d.rdel.split(':'); await api('POST', '/api/circle/reply-delete', { tweetId, replyId }); toast('Comment removed'); loadCircle(); }
+  };
+  async function loadStaff() {
+    const list = await api('GET', '/api/staff');
+    $('staff').innerHTML = table(['Penumbra id', 'Name', 'Role', 'Added by', ''], list.map((x) => `<tr><td>${esc(x.id)}</td><td>${esc(x.name)}</td><td><span class="pill ${x.role === 'moderator' ? '' : 'warn'}">${esc(x.role)}</span></td><td>${esc(x.by)}</td><td>${x.role === 'owner' ? '' : `<button class="b wood small" data-srm="${esc(x.id)}">Remove</button>`}</td></tr>`), 'No staff yet. Penumbra admins always have full access.');
+  }
+  $('sadd').onclick = async () => { await api('POST', '/api/staff', { id: Number($('sid').value), name: $('sname').value, role: $('srole').value }); toast('Saved'); loadStaff(); };
+  $('staff').onclick = async (e) => { const id = e.target.dataset.srm; if (id) { await api('POST', '/api/staff', { id: Number(id), role: '' }); toast('Removed'); loadStaff(); } };
+
+  async function start() {
+    if (!token) return showLogin('');
+    let me;
+    try { me = await api('GET', '/api/me'); } catch { return; }
+    role = me.role; buildNav();
+    $('login').hidden = true; $('app').hidden = false;
+    $('who').innerHTML = `<b>${esc(me.by)}</b><br>${esc(me.role)}`;
+    const want = location.hash.slice(1);
+    show(VIEWS[want] && (role !== 'moderator' || MOD_VIEWS.includes(want)) ? want : 'overview');
+  }
+  finishSignIn().then((stop) => { if (!stop) start(); });
+})();
+</script>
+</body>
+</html>
