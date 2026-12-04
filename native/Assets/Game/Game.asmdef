@@ -3,6 +3,7 @@
     "rootNamespace": "",
     "references": [
         "ToLua",
+        "FMODUnity",
         "UnityEngine.UI",
         "Unity.TextMeshPro",
         "Unity.Timeline"

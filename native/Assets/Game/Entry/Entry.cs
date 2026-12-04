@@ -15,7 +15,7 @@ namespace Revival.Game
 {
     public static class Entry
     {
-        public const string GameCodeVersion = "p1-67";   // changes with this DLL; logged at start
+        public const string GameCodeVersion = "p1-70";   // changes with this DLL; logged at start
 
         public const string SceneBundle = "scenes.bundle";
         public const string FirstScene = "Scene_Main";
@@ -145,6 +145,16 @@ namespace Revival.Game
                     Debug.Log($"[Game] autoClick waited for {type}: {(HasActive(type) ? "there" : "timed out")}");
                     continue;
                 }
+                // "tap=<x>x<y>": a real tap at that screen point (fractions 0..1 from bottom-left): EventSystem raycast,
+                // then pointer down / up / click on what is hit, as a mouse or finger would (logs every hit, top first)
+                if (click.StartsWith("tap="))
+                {
+                    string[] xy = click.Substring(4).Split('x');
+                    var ci = System.Globalization.CultureInfo.InvariantCulture;
+                    Tap(new Vector2(float.Parse(xy[0], ci) * Screen.width, float.Parse(xy[1], ci) * Screen.height));
+                    yield return new WaitForSecondsRealtime(3f);
+                    continue;
+                }
                 if (!Click(click)) Debug.Log($"[Game] autoClick {click}: no active component has it");
                 if (si + 1 < steps.Length && steps[si + 1].StartsWith("#")) continue;   // a frame burst starts right away
                 yield return new WaitForSecondsRealtime(3f);
@@ -160,6 +170,53 @@ namespace Revival.Game
                 yield return null;
             }
         }
+
+        static void Tap(Vector2 screenPos)
+        {
+            var es = UnityEngine.EventSystems.EventSystem.current;
+            var sb = new System.Text.StringBuilder($"[Game] tap {screenPos} eventSystem={(es ? es.name + (es.isActiveAndEnabled ? "" : " (disabled)") + " module=" + (es.currentInputModule ? es.currentInputModule.GetType().Name : "none") : "none")}\n");
+            if (es == null) { Debug.Log(sb.ToString()); return; }
+            var data = new UnityEngine.EventSystems.PointerEventData(es) { position = screenPos, button = UnityEngine.EventSystems.PointerEventData.InputButton.Left };
+            var hits = new System.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult>();
+            es.RaycastAll(data, hits);
+            foreach (var h in hits)
+            {
+                var cv = h.gameObject.GetComponentInParent<Canvas>();
+                sb.Append($"  hit {PathOf(h.gameObject.transform)} module={h.module?.GetType().Name} canvas={(cv ? cv.rootCanvas.name + " order " + cv.sortingOrder : "-")} depth={h.depth} sortLayer={h.sortingLayer} order={h.sortingOrder}").AppendLine();
+            }
+            // every graphic under the point and why a GraphicRaycaster would skip it
+            foreach (var g in FindObjectsByType<UnityEngine.UI.Graphic>(FindObjectsSortMode.None))
+            {
+                if (!g.isActiveAndEnabled) continue;
+                var cam = g.canvas ? (g.canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : g.canvas.worldCamera) : null;
+                if (!RectTransformUtility.RectangleContainsScreenPoint(g.rectTransform, screenPos, cam)) continue;
+                bool registered = g.canvas && UnityEngine.UI.GraphicRegistry.GetRaycastableGraphicsForCanvas(g.canvas).Contains(g);
+                float groupAlpha = 1f; bool blocks = true, ignoreParent = false;
+                for (var t = g.transform; t && !ignoreParent; t = t.parent)
+                    foreach (var cg in t.GetComponents<CanvasGroup>()) { groupAlpha *= cg.alpha; blocks &= cg.blocksRaycasts; ignoreParent |= cg.ignoreParentGroups; }
+                bool facing = cam == null || Vector3.Dot(cam.transform.forward, g.transform.forward) > 0;
+                bool valid = g.Raycast(screenPos, cam);
+                sb.Append($"  graphic {PathOf(g.transform)} {g.GetType().Name} raycastTarget={g.raycastTarget} depth={g.depth} cull={g.canvasRenderer.cull} canvas={(g.canvas ? g.canvas.name : "-")} registered={registered} blocksRaycasts={blocks} groupAlpha={groupAlpha:0.##} facingCam={facing} locationValid={valid} rot={g.transform.eulerAngles} lossyScale={g.transform.lossyScale}").AppendLine();
+            }
+            // what raycasters exist (a canvas without a GraphicRaycaster cannot be clicked at all)
+            foreach (var c in FindObjectsByType<Canvas>(FindObjectsSortMode.None))
+                if (c.isRootCanvas && c.isActiveAndEnabled)
+                    sb.Append($"  canvas {c.name} mode={c.renderMode} cam={(c.worldCamera ? c.worldCamera.name : "-")} raycaster={(c.GetComponent<UnityEngine.UI.GraphicRaycaster>() ? "yes" : "NO")} order={c.sortingOrder}").AppendLine();
+            Debug.Log(sb.ToString());
+            if (hits.Count == 0) return;
+            data.pointerCurrentRaycast = data.pointerPressRaycast = hits[0];
+            GameObject target = hits[0].gameObject;
+            data.pointerEnter = target;
+            GameObject down = UnityEngine.EventSystems.ExecuteEvents.ExecuteHierarchy(target, data, UnityEngine.EventSystems.ExecuteEvents.pointerDownHandler);
+            GameObject clickTarget = UnityEngine.EventSystems.ExecuteEvents.GetEventHandler<UnityEngine.EventSystems.IPointerClickHandler>(target);
+            data.pointerPress = down ?? clickTarget; data.rawPointerPress = target; data.eligibleForClick = true;
+            UnityEngine.EventSystems.ExecuteEvents.Execute(data.pointerPress, data, UnityEngine.EventSystems.ExecuteEvents.pointerUpHandler);
+            if (clickTarget != null && clickTarget == data.pointerPress)
+                UnityEngine.EventSystems.ExecuteEvents.Execute(clickTarget, data, UnityEngine.EventSystems.ExecuteEvents.pointerClickHandler);
+            Debug.Log($"[Game] tap: down -> {(down ? PathOf(down.transform) : "-")}, click -> {(clickTarget ? PathOf(clickTarget.transform) : "-")}");
+        }
+
+        static string PathOf(Transform t) => t.parent ? PathOf(t.parent) + "/" + t.name : t.name;
 
         static bool HasActive(string type)
         {

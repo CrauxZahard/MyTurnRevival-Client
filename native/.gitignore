@@ -30,3 +30,7 @@ Assets/hotres.meta
 BundleMap.json
 Assets/Game/LuaWrap/
 Assets/Game/LuaWrap.meta
+
+# FMOD for Unity 2.00.09: installed from the package by tools/native_fmod.py (EULA: not republished here)
+/Assets/Plugins/FMOD/
+/Assets/Plugins/FMOD.meta

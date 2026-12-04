@@ -48,7 +48,9 @@ The rip gives every class of the original 2.1 client as a **stub**: names, field
     `Revival.Game.RevivalConfig.Server`; the game-server IP from the usercenter goes through
     `Revival.Game.RevivalConfig.MapGameHost(ip)`.
   - SDKs (Feiyu `FYSDK*`, AppsFlyer, Adjust, Bugly, Tracking): `SysPlatform.IsUsingSDK` is false; skip SDK-only paths.
-  - FMOD: no-op (no events exist; all sound is `AudioMgr`).
+  - FMOD: FMOD for Unity 2.00.09, the version the original shipped (`tools/native_fmod.py` installs it from the
+    package into Assets/Plugins/FMOD, in the shell). Music and sound effects are FMOD Studio events in banks
+    (Cfg_Audio "<bank .bytes>@event:/..."; master bank via Cfg_ResourceCode Fmod_Master*); voices are AudioClips.
   - The old in-app hot update (`CheckDownloadMgr`, `UpgradeScene` downloads, OBB) is replaced by the shell: those
     steps succeed immediately.
 - Unity API differences 2018 -> 6: use the current API with the same behaviour (e.g. `UnityWebRequest` result checks).

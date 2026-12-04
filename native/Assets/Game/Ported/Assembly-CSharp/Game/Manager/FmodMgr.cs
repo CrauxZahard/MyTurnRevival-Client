@@ -1,8 +1,11 @@
 // Ported from the 2.1 arm64 build (Game.Manager.FmodMgr incl. <updateSnd>d__12).
-// All methods ported. Revival: no FMOD; every FMOD call (RuntimeManager.LoadBank/CreateInstance, EventInstance.*) is a no-op.
+// All methods ported from the 2.1 arm64 build; FMOD for Unity 2.00.09.
+// Not used by the game (no caller in 2.1; sound goes through FmodComponent). Init loads "Master"/"Master.strings" by name
+// (RuntimeManager.LoadBank(string), i.e. from StreamingAssets) exactly as the original does.
 using System.Collections;
 using System.Collections.Generic;
 using FMOD.Studio;
+using FMODUnity;
 using UnityEngine;
 
 namespace Game.Manager
@@ -54,7 +57,8 @@ namespace Game.Manager
 
 		public void Init()
 		{
-			// REVIVAL: no FMOD. Original: RuntimeManager.LoadBank("Master"); RuntimeManager.LoadBank("Master.strings");
+			RuntimeManager.LoadBank("Master", false);
+			RuntimeManager.LoadBank("Master.strings", false);
 		}
 
 		private void Start()
@@ -65,7 +69,7 @@ namespace Game.Manager
 		public void Play(string path)
 		{
 			string text = "event:/" + path;
-			// REVIVAL: no FMOD. Original: RuntimeManager.CreateInstance(text).start();
+			RuntimeManager.CreateInstance(text).start();
 		}
 
 		private IEnumerator updateSnd()
@@ -74,8 +78,13 @@ namespace Game.Manager
 			{
 				for (int i = 0; i < _soundList.Count; i++)
 				{
-					// REVIVAL: no FMOD. Original: _soundList[i].getPlaybackState(out state); and when state == STOPPED (2):
-					// _soundList.RemoveAt(i); i--;
+					PLAYBACK_STATE state;
+					_soundList[i].getPlaybackState(out state);
+					if (state == PLAYBACK_STATE.STOPPED)
+					{
+						_soundList.RemoveAt(i);
+						i--;
+					}
 				}
 				yield return new WaitForSeconds(updateTime);
 			}

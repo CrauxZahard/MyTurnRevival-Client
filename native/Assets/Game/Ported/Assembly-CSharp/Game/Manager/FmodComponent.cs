@@ -1,6 +1,8 @@
 // Ported from the 2.1 arm64 build (Game.Manager.FmodComponent incl. <PlayAudioDelayCo>d__32, <PlayLoopAudioCo>d__36).
-// All methods ported. Revival: no FMOD; the FMOD work happens in FmodManager, which is a no-op there. Create/Instance/ReCreate
-// give a working component; volumes still live in PlayerPrefs ("MusicSwitch", "SoundEffectSwitch").
+// All methods ported from the 2.1 arm64 build; FMOD for Unity 2.00.09 (the FMOD calls themselves are in FmodManager).
+// Checked method by method against the original: the volumes living in PlayerPrefs ("MusicSwitch", "SoundEffectSwitch",
+// default 1) and being applied to the FMOD buses in Start is the original's behaviour.
+// PORT?: _releaseInterval carries a [Header] attribute in the original whose text was not recovered (inspector only).
 using System;
 using System.Collections;
 using FMOD.Studio;
