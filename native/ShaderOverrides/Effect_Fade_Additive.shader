@@ -38,7 +38,7 @@ Shader "Effect/Fade_Additive" {
 			#pragma vertex vert
 			#pragma fragment frag
 			#pragma target 2.0
-			#pragma shader_feature_local _USEDYE_ON
+			#pragma multi_compile_local _ _USEDYE_ON
 			#include "UnityCG.cginc"
 
 			sampler2D _MainTex, _Fade_mask, _ramp;

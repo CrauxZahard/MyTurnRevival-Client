@@ -15,7 +15,7 @@ namespace Revival.Game
 {
     public static class Entry
     {
-        public const string GameCodeVersion = "p1-64";   // changes with this DLL; logged at start
+        public const string GameCodeVersion = "p1-67";   // changes with this DLL; logged at start
 
         public const string SceneBundle = "scenes.bundle";
         public const string FirstScene = "Scene_Main";
@@ -236,10 +236,21 @@ namespace Revival.Game
                     for (int pi = 0; pi < pn && pi < 6; pi++)
                     {
                         Vector3 w = tf ? tf.TransformPoint(parts[pi].position) : parts[pi].position;
-                        sb.Append($"    particle world={w} size={parts[pi].GetCurrentSize(ps):0.00} age={parts[pi].startLifetime - parts[pi].remainingLifetime:0.0}/{parts[pi].startLifetime:0.0}").AppendLine();
+                        sb.Append($"    particle world={w} size={parts[pi].GetCurrentSize(ps):0.00} age={parts[pi].startLifetime - parts[pi].remainingLifetime:0.0}/{parts[pi].startLifetime:0.0} custom1={(pi < n ? custom[pi].ToString("0.00") : "-")}").AppendLine();
                     }
                     sb.Append($"    streams=[{string.Join(" ", streams)}] custom1({n})=[{string.Join(" ", custom.ConvertAll(v => v.ToString("0.00")))}]").AppendLine();
                     if (m) sb.Append($"    shader instance {m.shader.GetInstanceID()} keywords in space {m.shader.keywordSpace.keywordCount}").AppendLine();
+                    if (m)
+                    {
+                        sb.Append("    material");
+                        foreach (string f in m.GetPropertyNames(MaterialPropertyType.Float)) sb.Append($" {f}={m.GetFloat(f):0.###}");
+                        foreach (string t in m.GetTexturePropertyNames())
+                        {
+                            var tx = m.GetTexture(t);
+                            if (tx) sb.Append($" {t}={tx.name}({tx.width}x{tx.height} {(tx as Texture2D)?.format} wrap={tx.wrapMode} filter={tx.filterMode} mips={tx.mipmapCount}) st={m.GetTextureScale(t)}");
+                        }
+                        sb.AppendLine();
+                    }
                 }
             }
             // every loaded shader object per name that occurs more than once (a stale copy can shadow the bundle's)

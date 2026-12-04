@@ -17,7 +17,7 @@ Shader "Spine/Skeleton" {
 			CGPROGRAM
 			#pragma vertex vert
 			#pragma fragment frag
-			#pragma shader_feature _ _STRAIGHT_ALPHA_INPUT
+			#pragma multi_compile _ _STRAIGHT_ALPHA_INPUT
 			#include "UnityCG.cginc"
 			sampler2D _MainTex;
 			struct appdata { float4 vertex : POSITION; float2 uv : TEXCOORD0; fixed4 color : COLOR; };

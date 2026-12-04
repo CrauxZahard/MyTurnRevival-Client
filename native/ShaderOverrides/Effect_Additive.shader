@@ -80,14 +80,14 @@ Shader "Effect/Additive" {
 			#pragma vertex vert
 			#pragma fragment frag
 			#pragma target 3.0
-			#pragma shader_feature_local _USEUVTRAIL_ON
-			#pragma shader_feature_local _USEUVANI_ON
-			#pragma shader_feature_local _USEUVDISTORTION_ON
-			#pragma shader_feature_local _USEMASK_ON
-			#pragma shader_feature_local _USEDISSOLVE_ON
-			#pragma shader_feature_local _USEHARDEDGE_ON
-			#pragma shader_feature_local _USEUIMASKCLIP_ON
-			#pragma shader_feature_local _USEDYE_ON
+			#pragma multi_compile_local _ _USEUVTRAIL_ON
+			#pragma multi_compile_local _ _USEUVANI_ON
+			#pragma multi_compile_local _ _USEUVDISTORTION_ON
+			#pragma multi_compile_local _ _USEMASK_ON
+			#pragma multi_compile_local _ _USEDISSOLVE_ON
+			#pragma multi_compile_local _ _USEHARDEDGE_ON
+			#pragma multi_compile_local _ _USEUIMASKCLIP_ON
+			#pragma multi_compile_local _ _USEDYE_ON
 			#include "UnityCG.cginc"
 
 			sampler2D _MainTex, _UVNoiseTex, _Mask, _DissolveTex, _RampTex, _ramp;

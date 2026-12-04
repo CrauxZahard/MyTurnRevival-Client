@@ -327,6 +327,12 @@ def main():
             if g:
                 pkg_shaders.setdefault(name, g.group(1))
     overrides = {shader_name(p): p for p in (NATIVE / 'ShaderOverrides').glob('*.shader')}
+    # Keywords must be multi_compile: the shaders live in shaders.bundle and every material in another bundle, and Unity
+    # compiles a shader_feature variant only for materials in the shader's own bundle, so all keyword variants were
+    # stripped (the login dust rendered without dissolve/mask). The original compiled every combination as well.
+    sf = [p.name for p in overrides.values() if re.search(r'#pragma\s+shader_feature', p.read_text(encoding='utf-8'))]
+    if sf:
+        sys.exit(f'native/ShaderOverrides: shader_feature strips the keyword variants out of the bundles, use multi_compile: {sf}')
     repoint = {}
     for sh in [*hot.rglob("*.shader"), *ripped.rglob("*.shader")]:
         name = shader_name(sh)
