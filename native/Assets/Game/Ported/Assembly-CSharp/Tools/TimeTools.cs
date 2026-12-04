@@ -1,6 +1,9 @@
 // Ported: all (from the 2.1 arm64 build). Nothing left PORT?.
 // Server time = last server timestamp (ms) + elapsed local time since it arrived. The "Pb" variant (AddField.tm of
-// every request) uses DateTime.Now for the elapsed part instead of Time.realtimeSinceStartup.
+// every request) uses DateTime.UtcNow for the elapsed part instead of Time.realtimeSinceStartup.
+// REVIVAL: the client counts dates in UTC, like the server (seasons, Rank Chest month, pass season, daily/weekly resets):
+// the converters keep the 1970 epoch in UTC (the original went through TimeZone.CurrentTimeZone.ToLocalTime) and every
+// DateTime.Now in the ported code is DateTime.UtcNow (the live APK patches DateTime.get_Now -> get_UtcNow the same way).
 using System;
 using Game.Manager;
 using UnityEngine;
@@ -57,18 +60,18 @@ namespace Tools
 
 		public long GetServerTimePb()
 		{
-			return ConvertDateTimeToInt(DateTime.Now) - _updateTimeMsPb / 1000 + _serverTimeMsPb / 1000;
+			return ConvertDateTimeToInt(DateTime.UtcNow) - _updateTimeMsPb / 1000 + _serverTimeMsPb / 1000;
 		}
 
 		public long GetServerTimeMsPb()
 		{
-			return ConvertDateTimeToIntMs(DateTime.Now) - _updateTimeMsPb + _serverTimeMsPb;
+			return ConvertDateTimeToIntMs(DateTime.UtcNow) - _updateTimeMsPb + _serverTimeMsPb;
 		}
 
 		private void UpdateServerTimePb(long nowtime)
 		{
 			_serverTimeMsPb = nowtime;
-			_updateTimeMsPb = ConvertDateTimeToIntMs(DateTime.Now);
+			_updateTimeMsPb = ConvertDateTimeToIntMs(DateTime.UtcNow);
 		}
 
 		public bool IsCurMonth(long time)
@@ -116,34 +119,34 @@ namespace Tools
 
 		public static DateTime ConvertToDateTime(long timeStamp)
 		{
-			return TimeZone.CurrentTimeZone.ToLocalTime(_date1970).AddSeconds(timeStamp);
+			return _date1970.AddSeconds(timeStamp);
 		}
 
 		public static DateTime ConvertMsToDateTime(long timeStampMs)
 		{
-			return TimeZone.CurrentTimeZone.ToLocalTime(_date1970).AddMilliseconds(timeStampMs);
+			return _date1970.AddMilliseconds(timeStampMs);
 		}
 
 		public static long ConvertDateTimeToInt(DateTime time)
 		{
-			DateTime dateTime = TimeZone.CurrentTimeZone.ToLocalTime(_date1970);
+			DateTime dateTime = _date1970;
 			return (int)(time - dateTime).TotalSeconds;
 		}
 
 		public static long ConvertDateTimeToIntMs(DateTime time)
 		{
-			DateTime dateTime = TimeZone.CurrentTimeZone.ToLocalTime(_date1970);
+			DateTime dateTime = _date1970;
 			return (long)(time - dateTime).TotalMilliseconds;
 		}
 
 		public static long CreateCurTime()
 		{
-			return ConvertDateTimeToInt(DateTime.Now);
+			return ConvertDateTimeToInt(DateTime.UtcNow);
 		}
 
 		public static long CreateCurTimeMs()
 		{
-			return ConvertDateTimeToIntMs(DateTime.Now);
+			return ConvertDateTimeToIntMs(DateTime.UtcNow);
 		}
 
 		public static string GetTimeStampMs()

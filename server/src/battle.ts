@@ -279,12 +279,11 @@ function bTeam(b: Battle, t: BTeam, withInit = false, viewer?: BTeam | { watchin
     initskills: withInit && b.inits?.get(t) ? b.inits.get(t)!.map((c) => card(c, 4)) : [],
     initendtime: withInit && b.inits?.get(t) ? b.initDeadline ?? 0 : 0, playerLv: m.playerLv, initItems: t.initItems,
     avatar: m.avatar, matchScore: 0, signature: '', isAI: t.isNPC, items: teamSlots.get(t) ?? [0, 0], rank: 0,
-    // the team's battle items with their flash cards. The 2.1 client (PvpSceneModel.InitFlashCards) keeps one flash card
-    // per entry and assumes 3 empty ones when the list is empty; CheckSameFlashCardTypeIndex has 10 slots for heroes +
-    // their gear + these, so with 4 heroes an empty list overflows it (IndexOutOfRange, the rest of battle setup skipped).
-    // Sent as the lineup's item slots (empty slot = item 0), like items above.
-    bagItems: (teamSlots.get(t) ?? [0, 0])
-      .map((itemid) => ({ itemid, itemnum: itemid ? 1 : 0, flashCard: itemid ? m.flashCards?.[itemid] ?? 0 : 0 })), myCollects: m.myCollects ?? [],
+    // the lineup's item slots with their flash cards (empty slot = item 0). The 2.1 client (PvpSceneModel.InitFlashCards)
+    // keeps one flash card per entry and assumes 3 empty ones when the list is empty; CheckSameFlashCardTypeIndex has 10
+    // slots for heroes + their gear + these, so with 4 heroes an empty list overflows it (battle setup stops part-way).
+    bagItems: (teamSlots.get(t) ?? [0, 0]).map((itemid) => ({ itemid, itemnum: itemid ? 1 : 0, flashCard: itemid ? m.flashCards?.[itemid] ?? 0 : 0 })),
+    myCollects: m.myCollects ?? [],
     isDifficultUp: false, difficultUpIds: [], cardsLib: hide ? [] : e.libCards(t), // the own draw pile (sorted); the other side's stays hidden
   };
 }
@@ -599,6 +598,7 @@ function sceneLoaded(b: Battle, userId: number) {
  */
 const MULLIGAN = !process.env.MT_NO_MULLIGAN;
 const MULLIGAN_SECS = 30; // from the reconnect-1111: dialog fly-in + choosing
+const MULLIGAN_SLACK = 15;
 
 /** Scenes loaded: offer the mulligan (if any), else start the fight. */
 function begin(b: Battle) {
@@ -619,7 +619,10 @@ function begin(b: Battle) {
     });
   }
   log.game(`battle ${b.battleId}: mulligan offered (${MULLIGAN_SECS} s)`);
-  b.turnTimer = setTimeout(() => finishMulligan(b), config.autoplay ? 4000 : (MULLIGAN_SECS + 3) * 1000);
+  // Only a fallback for a client that never answers: at the deadline the client sends the DiscardEvent itself (live: 32.1 /
+  // 32.5 s after the offer). With 3 s of slack the server sometimes finished first, the StartFightEvent reached a client still
+  // in the exchange dialog and it showed no hand (the cards were there: hand 5, nothing drawn).
+  b.turnTimer = setTimeout(() => finishMulligan(b), config.autoplay ? 4000 : (MULLIGAN_SECS + MULLIGAN_SLACK) * 1000);
 }
 
 /** A human answered the exchange dialog (DiscardEvent). */

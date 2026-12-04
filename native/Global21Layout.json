@@ -1,0 +1,26 @@
+{
+ "UI_Login_LoginLayer_Prefab/UICanvas/BtnAccountLogin": {
+  "m_AnchoredPosition": {
+   "x": 30.0,
+   "y": 273.0
+  }
+ },
+ "UI_Login_LoginLayer_Prefab/UICanvas/BtnNotice": {
+  "m_AnchoredPosition": {
+   "x": 30.0,
+   "y": 531.0
+  }
+ },
+ "UI_Login_LoginLayer_Prefab/UICanvas/BtnQuestion ": {
+  "m_AnchoredPosition": {
+   "x": 30.0,
+   "y": 381.0
+  }
+ },
+ "UI_Login_LoginLayer_Prefab/UICanvas/BtnUserCenter": {
+  "m_AnchoredPosition": {
+   "x": 30.0,
+   "y": 489.0
+  }
+ }
+}

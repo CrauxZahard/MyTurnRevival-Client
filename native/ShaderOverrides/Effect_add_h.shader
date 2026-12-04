@@ -1,4 +1,4 @@
-// Revival rewrite of the game's "Effect/add_h" from its compiled GLES3 programs (2.1 shaders.bundle).
+// Revival port of the game's "Effect/add_h", from the original's GLES3 code (2.1 shaders.bundle; checked against it, every variant).
 // ShaderForge additive overlay: rgb = 2 * _MainTex.rgb * _TintColor.rgb * _MainTex.a * vertex rgb * vertex alpha, alpha 1,
 // Blend One One, ZTest Always (draws over everything). Render states from the original bundle (_states.json).
 Shader "Effect/add_h" {

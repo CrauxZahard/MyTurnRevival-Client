@@ -1,10 +1,11 @@
-// Revival rewrite of the game's "FX/Ice" from its compiled GLES2 programs (2.1 shaders.bundle; it has no GLES3 ones).
+// Revival port of the game's "FX/Ice", from the original's GLES2 code (2.1 shaders.bundle; it has no GLES3 programs).
 // ShaderForge GrabPass ice: normal-mapped half-Lambert squared (light direction only, no light color/attenuation/shadows,
 // as compiled) + Blinn specular (exponent 2^(_Gloss*7+3), * _Specular); base = 2 * _Diffuse.rgb * _Color.rgb blended toward
 // lerp(_ColorTop, grabbed screen, _Opacity) by uv.y^2.5, the grab UV pulled toward _Diffuse.rg by _Distort; rim
-// (1 - N.V)^(11 - 10*_Rim) * _RimColor * uv.y^2.5 * 2. FORWARD (alpha 1) and FORWARD_DELTA (same color again per extra
-// pixel light, alpha 0, additive) passes kept; the light keywords are not needed (no variant differs in the color math).
-// CustomEditor "ShaderForgeMaterialInspector" is dropped (ShaderForge is not in the project).
+// (1 - N.V)^(11 - 10*_Rim) * _RimColor * uv.y^2.5 * 2. FORWARD (alpha 1, light dir normalize(_WorldSpaceLightPos0.xyz))
+// and FORWARD_DELTA (same color per extra pixel light, dir normalize(lightPos.xyz - worldPos * lightPos.w), alpha 0,
+// additive) passes kept; the light keywords are not needed (no variant differs in the color math).
+// Not reproduced: CustomEditor "ShaderForgeMaterialInspector" (ShaderForge is not in the project).
 // Not exact: the normal map is decoded with UnpackNormal (GLES read it as xyz * 2 - 1, which is what UnpackNormal is there;
 // on PC normal-map textures are swizzle-compressed). The grab UV uses ComputeGrabScreenPos (identical to the original's
 // ComputeScreenPos on GLES, but correct for the grab texture's orientation on D3D).
@@ -55,10 +56,9 @@ Shader "FX/Ice" {
 		return o;
 	}
 
-	float3 iceColor (v2f i) {
+	float3 iceColor (v2f i, float3 L) {
 		float3 n = UnpackNormal(tex2D(_Normal, TRANSFORM_TEX(i.uv, _Normal)));
 		float3 N = normalize(n.x * i.tangentDir + n.y * i.bitangentDir + n.z * normalize(i.normalDir));
-		float3 L = normalize(_WorldSpaceLightPos0.xyz - i.worldPos.xyz * _WorldSpaceLightPos0.w);
 		float3 V = normalize(_WorldSpaceCameraPos.xyz - i.worldPos.xyz);
 		float3 H = normalize(V + L);
 
@@ -87,13 +87,13 @@ Shader "FX/Ice" {
 
 		Pass {
 			Name "FORWARD"
-			Tags { "LightMode"="ForwardBase" "IgnoreProjector"="True" "Queue"="Transparent" "RenderType"="Transparent" }
+			Tags { "LightMode"="ForwardBase" "IgnoreProjector"="True" "Queue"="Transparent" "RenderType"="Transparent" "ShadowSupport"="True" }
 
 			CGPROGRAM
 			#pragma vertex vert
 			#pragma fragment frag
 			#pragma target 3.0
-			float4 frag (v2f i) : SV_Target { return float4(iceColor(i), 1.0); }
+			float4 frag (v2f i) : SV_Target { return float4(iceColor(i, normalize(_WorldSpaceLightPos0.xyz)), 1.0); }
 			ENDCG
 		}
 
@@ -106,7 +106,7 @@ Shader "FX/Ice" {
 			#pragma vertex vert
 			#pragma fragment frag
 			#pragma target 3.0
-			float4 frag (v2f i) : SV_Target { return float4(iceColor(i), 0.0); }
+			float4 frag (v2f i) : SV_Target { return float4(iceColor(i, normalize(_WorldSpaceLightPos0.w * -i.worldPos.xyz + _WorldSpaceLightPos0.xyz)), 0.0); }
 			ENDCG
 		}
 	}

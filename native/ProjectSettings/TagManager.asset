@@ -3,7 +3,40 @@
 --- !u!78 &1
 TagManager:
   serializedVersion: 3
-  tags: []
+  tags:
+  - ui_block_layer
+  - ui_dialog_layer
+  - Bg
+  - LayerFar
+  - LayerMiddle
+  - LayerFront
+  - LayerNear
+  - LayerFight
+  - LayerGround
+  - ui_arrow
+  - resStartDiamond1
+  - resStartDiamond2
+  - resStartDiamond3
+  - resStartDiamond4
+  - resStartDiamond5
+  - resStartDiamond6
+  - resStartGold1
+  - resStartGold2
+  - resStartGold3
+  - resStartGold4
+  - resStartEnterGame
+  - resEndDiamond
+  - resEndGold
+  - resEndStar
+  - resEndCheese
+  - endPos
+  - resStartDiamond
+  - resStartGold
+  - resStartCheese
+  - resEndAppearance
+  - resStartAppearance
+  - resStartMail
+  - resStartAppearance1
   layers:
   - Default
   - TransparentFX
@@ -13,18 +46,18 @@ TagManager:
   - UI
   - 
   - 
-  - 
-  - 
-  - 
-  - 
-  - 
-  - 
-  - 
-  - 
-  - 
-  - 
-  - 
-  - 
+  - SelectTarget
+  - UIParticleOne
+  - UIParticleTwo
+  - UI3D
+  - Player1
+  - Player2
+  - Player3
+  - Player4
+  - Player5
+  - Player6
+  - Player7
+  - Player8
   - 
   - 
   - 
@@ -40,6 +73,15 @@ TagManager:
   m_SortingLayers:
   - name: Default
     uniqueID: 0
+    locked: 0
+  - name: UI
+    uniqueID: 2630021917
+    locked: 0
+  - name: FX
+    uniqueID: 2599511501
+    locked: 0
+  - name: UITOP
+    uniqueID: 213624407
     locked: 0
   m_RenderingLayers:
   - Default

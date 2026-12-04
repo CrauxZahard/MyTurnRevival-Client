@@ -286,19 +286,19 @@ namespace Tools
 				return;
 			}
 			_isPaused = pauseStatus;
-			Debug.LogWarningFormat("ScoreInMarket :{0}, {1}, {2}, {3}", UserId, TimeTools.ConvertMsToDateTime(Singleton<TimeTools>.Ref().GetServerTimeMs()), DateTime.Now, _isPaused);
+			Debug.LogWarningFormat("ScoreInMarket :{0}, {1}, {2}, {3}", UserId, TimeTools.ConvertMsToDateTime(Singleton<TimeTools>.Ref().GetServerTimeMs()), DateTime.UtcNow, _isPaused);
 			if (_isPaused)
 			{
-				_lastPause = DateTime.Now;
+				_lastPause = DateTime.UtcNow;
 				return;
 			}
 			_leaveGameTime = int.Parse(LoadConfigMgr.GetGlobalConfig("leaveGameTime").value);
 			Singleton<SettingsController>.Ref().ResetResolution();
 			// PORT?: the TimeSpan getter is unnamed in the dump; it returns a double (TotalSeconds by the log text).
-			double totalSeconds = (DateTime.Now - _lastPause).TotalSeconds;
+			double totalSeconds = (DateTime.UtcNow - _lastPause).TotalSeconds;
 			Debug.LogWarningFormat("ScoreInMarket OnApplicationPause  pauseSec:{0}", totalSeconds);
 			SaveHaveScoreInMarket((totalSeconds > (double)_leaveGameTime) ? 1 : 0);
-			_lastPause = DateTime.Now;
+			_lastPause = DateTime.UtcNow;
 			PlayerPrefs.SetInt(string.Format("{0}GotoMarket", UserId), 0);
 		}
 	}

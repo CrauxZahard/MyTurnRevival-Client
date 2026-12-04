@@ -1,7 +1,9 @@
-// Revival rewrite of the game's "UI/RenderTexture/ShowParticles" from its compiled GLES3 programs (2.1 shaders.bundle).
-// Same properties and render states (Blend/ZWrite/ZTest/Cull/ColorMask/Stencil from the original pass), so ripped materials work unchanged.
-// UI-Default (2017) body: (tex + _TextureSampleAdd) * vertex colour * _Color, clip rect, alpha clip; additive (One One),
-// for showing a particle render texture in the UI.
+// Revival port of the game's "UI/RenderTexture/ShowParticles" from its original GLES3 code (2.1 shaders.bundle, every keyword variant, via tools/shader_source.py).
+// Same properties, tags and render states (Blend/ZWrite/ZTest/Cull/ColorMask/Stencil from the original pass), so ripped materials work unchanged.
+// Clipping uses the object-space vertex position, as the 2018 original does. Nothing of the original left out.
+// UI-Default (2018) body: (tex + _TextureSampleAdd) * vertex colour * _Color; additive (Blend One One), for showing a
+// particle render texture in the UI. UNITY_UI_CLIP_RECT only scales alpha (so, with One One, rgb outside the rect still adds, as
+// in the original); UNITY_UI_ALPHACLIP: discard if a < 0.001.
 Shader "UI/RenderTexture/ShowParticles" {
 	Properties {
 		[PerRendererData] _MainTex ("Sprite Texture", 2D) = "white" {}

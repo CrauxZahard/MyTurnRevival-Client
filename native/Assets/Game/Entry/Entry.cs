@@ -4,6 +4,7 @@
 // Test hooks: -autoLogin <s> presses the login button after <s> seconds (guest login, as a player would);
 // -autoClick <Method> then calls that button handler on the lobby's UI (e.g. OnClickEnterShop, OnClickSetting);
 // -shot <png> [-shotDelay <s>] [-quitAfterShot] [-dumpUI] saves a screenshot (and logs the canvases and layers).
+// -autoClick steps: <Method>, <Type>.<Method>[:int][@n], ~<s> (wait), ?<Type> (wait for it), #<n> (save the next n frames).
 using System;
 using System.Collections;
 using System.IO;
@@ -14,7 +15,7 @@ namespace Revival.Game
 {
     public static class Entry
     {
-        public const string GameCodeVersion = "p1-50";   // changes with this DLL; logged at start
+        public const string GameCodeVersion = "p1-64";   // changes with this DLL; logged at start
 
         public const string SceneBundle = "scenes.bundle";
         public const string FirstScene = "Scene_Main";
@@ -48,12 +49,34 @@ namespace Revival.Game
             SceneManager.LoadScene(Entry.FirstScene);
 
             if (float.TryParse(Arg("-autoLogin"), out var loginAfter)) StartCoroutine(AutoLogin(loginAfter));
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-noHDR") >= 0) StartCoroutine(NoHdr());
 
             string shot = Arg("-shot");
             if (shot != null)
             {
                 float delay = float.TryParse(Arg("-shotDelay"), out var d) ? d : 10f;
                 yield return new WaitForSecondsRealtime(delay);
+                // -hideFx <name>[,<name>...]: switch those particle renderers off before the shots (which effect draws what)
+                string hide = Arg("-hideFx");
+                if (hide != null)
+                    foreach (var r in FindObjectsByType<ParticleSystemRenderer>(FindObjectsSortMode.None))
+                        if (Array.IndexOf(hide.Split(','), r.name) >= 0) r.enabled = false;
+                // -matFloat <material>:<property>=<value>: set a float on every renderer material of that name (shader tests)
+                string mf = Arg("-matFloat");
+                if (mf != null && mf.Contains(":") && mf.Contains("="))
+                {
+                    string matName = mf.Substring(0, mf.IndexOf(':')), prop = mf.Substring(mf.IndexOf(':') + 1, mf.IndexOf('=') - mf.IndexOf(':') - 1);
+                    float value = float.Parse(mf.Substring(mf.IndexOf('=') + 1), System.Globalization.CultureInfo.InvariantCulture);
+                    foreach (var r in FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+                        foreach (var m in r.sharedMaterials)
+                            if (m && m.name == matName)
+                            {
+                                // a property starting with "_USE"/"UNITY_" and ending in "_ON" is a keyword: 0 = off, 1 = on
+                                if (prop.EndsWith("_ON")) { if (value != 0) m.EnableKeyword(prop); else m.DisableKeyword(prop); }
+                                else m.SetFloat(prop, value);
+                                Debug.Log($"[Game] matFloat {matName}.{prop} = {value}");
+                            }
+                }
                 // -shotEvery <s> -shotCount <n>: n shots <shot>_1.png .. _n.png, <s> seconds apart (follow a whole battle)
                 int count = int.TryParse(Arg("-shotCount"), out var c0) ? c0 : 1;
                 float every = float.TryParse(Arg("-shotEvery"), out var e0) ? e0 : 0f;
@@ -70,6 +93,7 @@ namespace Revival.Game
                     Debug.Log($"[Game] screenshot {file} (screen {Screen.width}x{Screen.height}, cameras: {string.Join(", ", Array.ConvertAll(Camera.allCameras, c => c.name + " aspect " + c.aspect.ToString("0.00")))})");
                 }
                 if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dumpUI") >= 0) DumpUI();
+                if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dumpFx") >= 0) DumpFx();
                 if (Array.IndexOf(Environment.GetCommandLineArgs(), "-quitAfterShot") >= 0)
                     Application.Quit();
             }
@@ -94,10 +118,25 @@ namespace Revival.Game
                 lobby = FindFirstObjectByType<global::Game.UI.Logic.UILobbyMainUILayer>();
             }
             yield return new WaitForSecondsRealtime(2f);
-            foreach (string click in clicks.Split(','))
+            string[] steps = clicks.Split(',');
+            for (int si = 0; si < steps.Length; si++)
             {
+                string click = steps[si];
                 // "~<s>": wait that many seconds before the next step (e.g. for a battle to end)
                 if (click.StartsWith("~") && float.TryParse(click.Substring(1), out var wait)) { yield return new WaitForSecondsRealtime(wait); continue; }
+                // "#<n>": save the next n frames as <-shot>_f<k>.png (to see what a step shows frame by frame, e.g. a pop-in)
+                if (click.StartsWith("#") && int.TryParse(click.Substring(1), out var frames))
+                {
+                    string shotBase = Arg("-shot") ?? "burst.png";
+                    for (int k = 1; k <= frames; k++)
+                    {
+                        yield return new WaitForEndOfFrame();
+                        var tex = Application.isBatchMode ? RenderCameras(Screen.width, Screen.height) : ScreenCapture.CaptureScreenshotAsTexture();
+                        File.WriteAllBytes(Path.Combine(Path.GetDirectoryName(shotBase) ?? "", Path.GetFileNameWithoutExtension(shotBase) + "_f" + k + ".png"), tex.EncodeToPNG());
+                        Destroy(tex);
+                    }
+                    continue;
+                }
                 // "?<Type>": wait (up to 10 min) until an active component of that type exists (e.g. ?UxBattleResultLayer)
                 if (click.StartsWith("?"))
                 {
@@ -107,7 +146,18 @@ namespace Revival.Game
                     continue;
                 }
                 if (!Click(click)) Debug.Log($"[Game] autoClick {click}: no active component has it");
+                if (si + 1 < steps.Length && steps[si + 1].StartsWith("#")) continue;   // a frame burst starts right away
                 yield return new WaitForSecondsRealtime(3f);
+            }
+        }
+
+        // -noHDR (test): every camera renders LDR
+        IEnumerator NoHdr()
+        {
+            while (true)
+            {
+                foreach (var c in Camera.allCameras) c.allowHDR = false;
+                yield return null;
             }
         }
 
@@ -158,6 +208,51 @@ namespace Revival.Game
                 return true;
             }
             return false;
+        }
+
+        // -dumpFx: log every live particle system (count, scale, bounds, material, shader, enabled keywords)
+        static void DumpFx()
+        {
+            var sb = new System.Text.StringBuilder("[Game] FX dump\n");
+            foreach (var c in Camera.allCameras)
+                sb.Append($"camera {c.name} ortho={c.orthographic} size={c.orthographicSize} fov={c.fieldOfView} near={c.nearClipPlane} far={c.farClipPlane} pos={c.transform.position} rot={c.transform.eulerAngles} depth={c.depth} hdr={c.allowHDR} mask={c.cullingMask}").AppendLine();
+            foreach (var ps in FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None))
+            {
+                var r = ps.GetComponent<ParticleSystemRenderer>();
+                var m = r ? r.sharedMaterial : null;
+                sb.Append($"{ps.name} alive={ps.particleCount} active={ps.gameObject.activeInHierarchy} lossyScale={ps.transform.lossyScale} ")
+                  .Append(r ? $"renderer={r.enabled} bounds={r.bounds.size} layer={r.sortingLayerName}/{r.sortingOrder} " : "no renderer ")
+                  .Append(m ? $"mat={m.name} shader={m.shader.name} supported={m.shader.isSupported} queue={m.renderQueue} keywords=[{string.Join(" ", Array.ConvertAll(m.enabledKeywords, k => k.name))}]" : "mat=-")
+                  .AppendLine();
+                if (r)
+                {
+                    var streams = new System.Collections.Generic.List<ParticleSystemVertexStream>();
+                    r.GetActiveVertexStreams(streams);
+                    var custom = new System.Collections.Generic.List<Vector4>();
+                    int n = ps.GetCustomParticleData(custom, ParticleSystemCustomData.Custom1);
+                    var parts = new ParticleSystem.Particle[ps.particleCount];
+                    int pn = ps.GetParticles(parts);
+                    var tf = ps.main.simulationSpace == ParticleSystemSimulationSpace.World ? null : ps.transform;
+                    for (int pi = 0; pi < pn && pi < 6; pi++)
+                    {
+                        Vector3 w = tf ? tf.TransformPoint(parts[pi].position) : parts[pi].position;
+                        sb.Append($"    particle world={w} size={parts[pi].GetCurrentSize(ps):0.00} age={parts[pi].startLifetime - parts[pi].remainingLifetime:0.0}/{parts[pi].startLifetime:0.0}").AppendLine();
+                    }
+                    sb.Append($"    streams=[{string.Join(" ", streams)}] custom1({n})=[{string.Join(" ", custom.ConvertAll(v => v.ToString("0.00")))}]").AppendLine();
+                    if (m) sb.Append($"    shader instance {m.shader.GetInstanceID()} keywords in space {m.shader.keywordSpace.keywordCount}").AppendLine();
+                }
+            }
+            // every loaded shader object per name that occurs more than once (a stale copy can shadow the bundle's)
+            var byName = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.List<Shader>>();
+            foreach (var s in Resources.FindObjectsOfTypeAll<Shader>())
+            {
+                if (!byName.TryGetValue(s.name, out var l)) byName[s.name] = l = new System.Collections.Generic.List<Shader>();
+                l.Add(s);
+            }
+            foreach (var kv in byName)
+                if (kv.Value.Count > 1)
+                    sb.Append($"shader {kv.Key}: {string.Join(", ", kv.Value.ConvertAll(s => s.GetInstanceID() + "(" + s.keywordSpace.keywordCount + " kw)"))}; Find -> {Shader.Find(kv.Key)?.GetInstanceID()}").AppendLine();
+            Debug.Log(sb.ToString());
         }
 
         // -dumpUI: log every canvas and its direct children (active, scale, alpha), to see what a shot should contain

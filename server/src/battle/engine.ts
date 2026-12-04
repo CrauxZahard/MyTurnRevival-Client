@@ -23,6 +23,8 @@ export class BState {
   temps = new Map<string, Value>();
   seq: StateEntry[] = [];
   disable = 0;
+  /** One-shot lasting effects already used up that stay in seq for the client (Frost's LE113: see Engine.damage). */
+  spent = new Set<string>();
   constructor(
     public uid: string,
     public cfgId: number,
@@ -705,16 +707,17 @@ export class Engine {
     // 2174101 / 2205101 ...): the original server did it natively.
     if (card && v > 0 && atkFlags.includes('F')) v *= 1 + Math.max(0, this.stateSum(card, 'LE103'));
     // Frost (state 11, LE113): "the next Frost damage taken is doubled". A Frost hit is one from a card with the Frost keyword
-    // (150007); the doubling is used up (LE113 leaves the state, the client's FxRmLE113), the attack-card lock (LE23) stays.
+    // (150007); the doubling is used up once, the attack-card lock (LE23) stays. LE113 itself stays in the state: the client
+    // draws the ice on the hero's attack cards from it (PvpBaseCardView.FxLE113) and takes it off only when a state carrying
+    // LE113 is removed (PvpCardView.UpdateRoleBuffEvent, ty 2). Taking LE113 out with an update (ty 3) left the client's copy
+    // without it, so the ice stayed after Frost ended (live: ice on a hero with only Frostbite left).
     // Only the card's own hit: a Frost counter (1061007) doubles for Frost by itself and runs while the card is still the
     // current skill, which made it x4.
-    if (card && v > 0 && this.stateSum(target, 'LE113') > 0 && seq(card.cfg.keyWords).map(num).includes(KEYWORD_FROST)) {
+    const frost = card && v > 0 && seq(card.cfg.keyWords).map(num).includes(KEYWORD_FROST)
+      ? target.states.filter((st) => !st.disable && !st.spent.has('LE113') && st.seq.some((e) => e.key === 'LE113' && e.value > 0)) : [];
+    if (frost.length) {
       v *= 2;
-      for (const st of target.states) {
-        if (!st.seq.some((e) => e.key === 'LE113')) continue;
-        st.seq = st.seq.filter((e) => e.key !== 'LE113');
-        this.emitState(3, st);
-      }
+      for (const st of frost) st.spent.add('LE113');
     }
     this.midDamage = v;
     // Block ("blocks the next initiative damage", script 1031 on the "immune" trigger) only stops direct hits: the scripts tag

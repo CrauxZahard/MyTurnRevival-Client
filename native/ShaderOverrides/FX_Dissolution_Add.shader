@@ -1,4 +1,4 @@
-// Revival rewrite of the game's "FX/Dissolution_Add" from its compiled GLES3 programs (2.1 shaders.bundle).
+// Revival port of the game's "FX/Dissolution_Add", from the original's GLES3 code (2.1 shaders.bundle; checked against it, every variant).
 // ShaderForge additive dissolve: threshold = vertex alpha * _N_mask against _MaskTexture.r; the band between mask and
 // mask + _N_BY_KD glows with _C_BYcolor * _N_BY_QD; diffuse = _DiffuseTexture.rgb * _DiffuseColor.rgb * tex alpha; everything
 // scaled by _DiffuseColor.a (the edge glow term is added twice, as compiled). ShadowCaster pass kept (Offset 1,1, depth only).
@@ -20,7 +20,7 @@ Shader "FX/Dissolution_Add" {
 
 		Pass {
 			Name "FORWARD"
-			Tags { "LightMode"="ForwardBase" "IgnoreProjector"="True" "Queue"="Transparent" "RenderType"="Transparent" }
+			Tags { "LightMode"="ForwardBase" "IgnoreProjector"="True" "Queue"="Transparent" "RenderType"="Transparent" "ShadowSupport"="True" }
 			Blend One One
 			Cull Off
 			ZWrite Off
@@ -65,7 +65,7 @@ Shader "FX/Dissolution_Add" {
 
 		Pass {
 			Name "ShadowCaster"
-			Tags { "LightMode"="ShadowCaster" "IgnoreProjector"="True" "Queue"="Transparent" "RenderType"="Transparent" }
+			Tags { "LightMode"="ShadowCaster" "IgnoreProjector"="True" "Queue"="Transparent" "RenderType"="Transparent" "ShadowSupport"="True" }
 			Cull Off
 			Offset 1, 1
 

@@ -1,7 +1,9 @@
-// Revival rewrite of the game's "UI/SpriteHighLight" from its compiled GLES3 programs (2.1 shaders.bundle).
-// Same properties and render states (Blend/ZWrite/ZTest/Cull/ColorMask/Stencil from the original pass), so ripped materials work unchanged.
+// Revival port of the game's "UI/SpriteHighLight" from its original GLES3 code (2.1 shaders.bundle, every keyword variant, via tools/shader_source.py).
+// Same properties, tags and render states (Blend/ZWrite/ZTest/Cull/ColorMask/Stencil from the original pass), so ripped materials work unchanged.
+// Clipping uses the object-space vertex position, as the 2018 original does. Nothing of the original left out.
 // Vertex colour (* _Color) drives the effect: r = highlight (rgb += rgb * r * _Power), g = saturation
 // (lerp from luminance (0.3, 0.59, 0.11)), b = brightness, a = alpha. No _TextureSampleAdd (the original has none).
+// UNITY_UI_CLIP_RECT: a *= clip; UNITY_UI_ALPHACLIP: discard if tex.a * colour.a < 0.001.
 Shader "UI/SpriteHighLight" {
 	Properties {
 		[PerRendererData] _MainTex ("Sprite Texture", 2D) = "white" {}

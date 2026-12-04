@@ -1,5 +1,5 @@
 {
- "_comment": "Collection shop (shopType 2): the two daily random-skin slots (13, 14) cost 3,000 Fantasy Plumes instead of 2,500 Gold, like the shop’s Appearance skins (Cfg_Discount). The client shows the price from buyNeedItemId + commonBuyNums, server/src/shop.ts charges the same.",
+ "_comment": "Collection shop (shopType 2): the two daily random-skin slots (13, 14) cost 3,000 Fantasy Plumes instead of 2,500 Gold, like the shop’s Appearance skins (Cfg_Discount). The client shows the price from buyNeedItemId + commonBuyNums, server/src/shop.ts charges the same. Unreleased content phase 1 (tools/content_unreleased.py): placeholder skins and the Shinobi/Onimusha emotes deleted, 2 portrait frames, 4 monuments and 44 Mini portraits released (beginDate 0).",
  "13": {
   "id": 13,
   "shopType": 2,
@@ -52,6 +52,45 @@
   ],
   "commonBuyNums": [
    3000
+  ],
+  "transformNumFactors": [],
+  "transformRate": [],
+  "battleItemTransform": 0,
+  "emojiTransItemId": 0,
+  "buyTimesLimit": 1,
+  "hideIfItemTypeFull": 0
+ },
+ "11": {
+  "id": 11,
+  "shopType": 2,
+  "position": 3,
+  "goldPassExclusive": 0,
+  "needConType": 0,
+  "needConNum": 0,
+  "avoidDuplication": 1,
+  "minTotalStarLv": 0,
+  "maxTotalStarLv": 0,
+  "buyNeedItemId": 120600,
+  "specialAwardIds": [],
+  "specialWeights": [],
+  "specialBuyNums": [],
+  "commonAwardIds": [
+   122,
+   123,
+   124,
+   126
+  ],
+  "commonWeights": [
+   25,
+   25,
+   25,
+   25
+  ],
+  "commonBuyNums": [
+   2500,
+   10000,
+   2500,
+   2500
   ],
   "transformNumFactors": [],
   "transformRate": [],

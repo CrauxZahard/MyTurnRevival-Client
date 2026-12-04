@@ -1,5 +1,6 @@
-// Revival rewrite of the game's "UI/Tex_UV_Warp" from its compiled GLES3 programs (2.1 shaders.bundle).
-// Same properties and render states (Blend/ZWrite/ZTest/Cull/ColorMask/Stencil from the original pass), so ripped materials work unchanged.
+// Revival port of the game's "UI/Tex_UV_Warp" from its original GLES3 code (2.1 shaders.bundle, every keyword variant, via tools/shader_source.py).
+// Same properties, tags and render states (Blend/ZWrite/ZTest/Cull/ColorMask/Stencil from the original pass), so ripped materials work unchanged.
+// Nothing of the original left out.
 // Opaque warp: colour = tex(uv - _A * sin(uv * _F * 3.14 + _Time.y)), uv with _MainTex_ST.
 // The original has no tags and default states (opaque, ZWrite On, Cull Back); kept as is.
 Shader "UI/Tex_UV_Warp" {

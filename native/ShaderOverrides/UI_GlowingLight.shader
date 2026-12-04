@@ -1,8 +1,10 @@
-// Revival rewrite of the game's "UI/GlowingLight" from its compiled GLES3 programs (2.1 shaders.bundle).
-// Same properties and render states (Blend/ZWrite/ZTest/Cull/ColorMask/Stencil from the original pass), so ripped materials work unchanged.
-// UI sprite lit by a rotating mask: the mask UV is (uv - _MaskUVOffset.xy) / _MaskUVOffset.zw rotated by
-// _LightVelocity.x degrees * _Time.x around its centre; rgb *= mask.rgb * _Power, alpha *= mask.a.
-// _Color is applied twice (vertex and fragment), as in the original.
+// Revival port of the game's "UI/GlowingLight" from its original GLES3 code (2.1 shaders.bundle, every keyword variant, via tools/shader_source.py).
+// Same properties, tags and render states (Blend/ZWrite/ZTest/Cull/ColorMask/Stencil from the original pass), so ripped materials work unchanged.
+// Clipping uses the object-space vertex position, as the 2018 original does. Nothing of the original left out.
+// UI sprite lit by a rotating mask: mask UV = rot((uv - _MaskUVOffset.xy) / _MaskUVOffset.zw, _LightVelocity.x deg * _Time.x) + 0.5;
+// rgb = mask.rgb * _Power * col.rgb, a = mask.a * col.a, col = (tex + _TextureSampleAdd) * vertex colour * _Color (_Color applied
+// twice, vertex and fragment, as in the original). UNITY_UI_CLIP_RECT: a *= clip (object-space vertex position);
+// UNITY_UI_ALPHACLIP: discard if a < 0.001.
 Shader "UI/GlowingLight" {
 	Properties {
 		[PerRendererData] _MainTex ("Sprite Texture", 2D) = "white" {}

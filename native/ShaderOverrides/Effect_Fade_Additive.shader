@@ -1,4 +1,5 @@
-// Revival rewrite of the game's "Effect/Fade_Additive" from its compiled GLES3 programs (2.1 shaders.bundle).
+// Revival port of the game's "Effect/Fade_Additive", ported from the original's compiled GLES3 programs (2.1 shaders.bundle,
+// extracted per keyword variant by tools/shader_source.py into work/shader_src/Effect_Fade_Additive). Nothing left out.
 // Height fade: fade = saturate((worldY + _Horizon - objectY) * _Fade_int + (2 * mask.r * mask.a - 1) * _mask_int), with
 // _Fade_mask sampled in world XY scrolled by _Time.y * (_MaskOffs_U, _MaskOffs_V); color = vertex color * _TintColor *
 // _MainTex, with a pow(x + 0.5, _Saturation) - 0.5 contrast curve. Additive (Blend One One, alpha 1): the color is doubled and premultiplied by 2 * alpha * fade before the curve.
@@ -29,13 +30,15 @@ Shader "Effect/Fade_Additive" {
 			Tags { "IgnoreProjector"="True" "LightMode"="ForwardBase" "PreviewType"="Plane" "Queue"="Transparent" "RenderType"="Transparent" }
 			Blend One One
 			ZWrite Off
+			ZTest LEqual
 			Cull [_RenderFaces]
+			Lighting Off
 
 			CGPROGRAM
 			#pragma vertex vert
 			#pragma fragment frag
 			#pragma target 2.0
-			#pragma shader_feature _USEDYE_ON
+			#pragma shader_feature_local _USEDYE_ON
 			#include "UnityCG.cginc"
 
 			sampler2D _MainTex, _Fade_mask, _ramp;
@@ -50,7 +53,7 @@ Shader "Effect/Fade_Additive" {
 			v2f vert (appdata v) {
 				v2f o;
 				o.worldPos = mul(unity_ObjectToWorld, v.vertex);
-				o.pos = mul(UNITY_MATRIX_VP, float4(o.worldPos.xyz, 1.0));
+				o.pos = UnityObjectToClipPos(v.vertex);
 				o.uv = v.uv;
 				o.color = v.color;
 				return o;

@@ -1,8 +1,8 @@
-// Revival rewrite of the game's "Sprites/SpriteOutline" from its compiled GLES3 programs (2.1 shaders.bundle).
-// Same properties and render states (Blend/ZWrite/ZTest/Cull/ColorMask/Stencil from the original pass), so ripped materials work unchanged.
+// Revival port of the game's "Sprites/SpriteOutline", ported from the original's GLES3 code (2.1 shaders.bundle, every keyword variant).
 // Alpha-tested sprite; where the 5-tap (centre + 4 neighbours at _OffsetUV) average alpha is below _AlphaTreshold the colour
-// becomes _EdgeColor, otherwise a scrolling flow-light texture is blended in. The original multiplies rgb by alpha and then
-// blends SrcAlpha OneMinusSrcAlpha (alpha applied twice); kept as is.
+// becomes _EdgeColor, otherwise a flow-light texture (uv * _ST * 1.4, scrolled by _Time.x * _SpeedY in y and _SinTime.x * _SpeedX
+// in both) is blended in; then lerp towards the vertex colour by (1 - vertex alpha). The original multiplies rgb by alpha and
+// then blends SrcAlpha OneMinusSrcAlpha (alpha applied twice); kept as is. Properties, tags and render state as in the original.
 Shader "Sprites/SpriteOutline" {
 	Properties {
 		[PerRendererData] _MainTex ("Texture", 2D) = "white" {}

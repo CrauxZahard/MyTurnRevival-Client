@@ -1,8 +1,8 @@
-// Revival rewrite of the game's "Particles/MaskAdditive" from its compiled GLES3 programs (2.1 shaders.bundle).
-// Legacy additive particle (2 * vertex color * _TintColor * _MainTex, soft-particle fade on SOFTPARTICLES_ON) drawn only
-// where the stencil equals 1 (fixed Ref 1 Comp Equal in the original; the _Stencil*/_ColorMask properties are declared
-// but unused by it).
-// Render states (Blend, ColorMask, ZWrite, Cull, Stencil) as read from the original bundle.
+// Revival port of the game's "Particles/MaskAdditive", ported from the original's GLES3 code (2.1 shaders.bundle, every keyword variant).
+// Legacy additive particle: 2 * vertex color * _TintColor * _MainTex; SOFTPARTICLES_ON fades vertex alpha by
+// saturate(_InvFade * (sceneEyeDepth - eyeDepth)). Drawn only where the stencil equals 1 (fixed Ref 1 Comp Equal in the
+// original; the _Stencil*/_ColorMask properties are declared but unused by it). No fog.
+// Properties, tags and render state (Blend, ColorMask, ZWrite, Cull, Stencil) as in the original. Nothing left out.
 Shader "Particles/MaskAdditive" {
 	Properties {
 		_TintColor ("Tint Color", Color) = (0.5,0.5,0.5,0.5)

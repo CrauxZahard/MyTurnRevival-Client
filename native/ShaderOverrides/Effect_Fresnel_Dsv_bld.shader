@@ -1,4 +1,4 @@
-// Revival rewrite of the game's "Effect/Fresnel_Dsv_bld" from its compiled GLES3 programs (2.1 shaders.bundle).
+// Revival port of the game's "Effect/Fresnel_Dsv_bld", from the original's GLES3 code (2.1 shaders.bundle; checked against it, every variant).
 // Alpha-blended ShaderForge effect: 2 * _MainTex * vertex color * _TintColor, lerped toward _Fresnel_col by a
 // (1 - |N.V|)^_Fresnel rim times the scrolled _FresnelTex (R*A); smoothstep dissolve on _DsvTex (R*A, optionally
 // reversed) with a soft edge (_SoftDsv) and a colored outline band (_DsvOutline / _DsvOutlineColor). Custom vertex data
@@ -9,7 +9,7 @@ Shader "Effect/Fresnel_Dsv_bld" {
 	Properties {
 		[MaterialToggle] _Use_costomData ("Use_costomData", Float) = 1
 		_MainTex ("MainTex", 2D) = "white" {}
-		_TintColor ("Color", Color) = (0.5,0.5,0.5,0.5)
+		[HDR] _TintColor ("Color", Color) = (0.5,0.5,0.5,0.5)
 		_FresnelTex ("FresnelTex", 2D) = "white" {}
 		_Fresnel_col ("Fresnel_col", Color) = (1,1,1,0)
 		_Fresnel ("Fresnel", Float) = 1
@@ -20,11 +20,11 @@ Shader "Effect/Fresnel_Dsv_bld" {
 		_Dsv ("Dsv", Range(0, 1)) = 1
 		_SoftDsv ("SoftDsv", Range(0, 1)) = 0
 		_DsvOutline ("DsvOutline", Range(0, 0.5)) = 0
-		_DsvOutlineColor ("DsvOutlineColor", Color) = (1,1,1,1)
+		[HDR] _DsvOutlineColor ("DsvOutlineColor", Color) = (1,1,1,1)
 		[MaterialToggle] _costomData_Dsv_offs ("costomData_Dsv_offs", Float) = 0
 		_Dsv_offs_u ("Dsv_offs_u", Float) = 0
 		_Dsv_offs_v ("Dsv_offs_v", Float) = 0
-		_Cutoff ("Alpha cutoff", Range(0, 1)) = 0.5
+		[HideInInspector] _Cutoff ("Alpha cutoff", Range(0, 1)) = 0.5
 		[Enum(Two Sided,0,Back,1,Front,2)] _RenderFaces ("Render Faces", Float) = 0
 	}
 	SubShader {

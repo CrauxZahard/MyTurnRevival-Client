@@ -1,4 +1,4 @@
-// Revival rewrite of the game's "FX/ADD" from its compiled GLES3 programs (2.1 shaders.bundle).
+// Revival port of the game's "FX/ADD", from the original's GLES3 code (2.1 shaders.bundle; checked against it, every variant).
 // ShaderForge additive effect: c = 2 * vertex rgb * vertex a * _color.a * (_tex premultiplied by its alpha) * _color.rgb,
 // times (tex alpha * vertex alpha); while _AnimatiorPercent > 0.1 the result is blended toward the hit color
 // (_HitColor * _HitColor.a * _AnimatiorPercent * _HitColorPower) by its luminance (0.3, 0.59, 0.11).
@@ -18,7 +18,7 @@ Shader "FX/ADD" {
 
 		Pass {
 			Name "FORWARD"
-			Tags { "LightMode"="ForwardBase" "IgnoreProjector"="True" "Queue"="Transparent" "RenderType"="Transparent" }
+			Tags { "LightMode"="ForwardBase" "IgnoreProjector"="True" "Queue"="Transparent" "RenderType"="Transparent" "ShadowSupport"="True" }
 			Blend One One
 			Cull Off
 			ZWrite Off

@@ -1,4 +1,4 @@
-// Revival rewrite of the game's "Effect/hair" from its compiled GLES3 programs (2.1 shaders.bundle).
+// Revival port of the game's "Effect/hair", from the original's GLES3 code (2.1 shaders.bundle; checked against it, every variant).
 // Alpha-blended hair sway: _MainTex sampled at uv + (2 * _noise.r * _noise_mask.r * _noise_int - 1), where _noise
 // scrolls by _Time.y * _noise_speed; output is the texture's color and alpha unchanged. _Cutoff is declared but unused,
 // as in the original. Back-face culled. Render states from the original bundle (_states.json).
@@ -9,7 +9,7 @@ Shader "Effect/hair" {
 		_noise ("noise", 2D) = "white" {}
 		_noise_speed ("noise_speed", Range(-1, 1)) = 0
 		_noise_int ("noise_int", Range(-1, 1)) = 0
-		_Cutoff ("Alpha cutoff", Range(0, 1)) = 0.5
+		[HideInInspector] _Cutoff ("Alpha cutoff", Range(0, 1)) = 0.5
 	}
 	SubShader {
 		Tags { "IgnoreProjector"="True" "Queue"="Transparent" "RenderType"="Transparent" }

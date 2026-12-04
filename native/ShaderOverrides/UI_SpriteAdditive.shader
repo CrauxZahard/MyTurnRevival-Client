@@ -1,7 +1,9 @@
-// Revival rewrite of the game's "UI/SpriteAdditive" from its compiled GLES3 programs (2.1 shaders.bundle).
-// Same properties and render states (Blend/ZWrite/ZTest/Cull/ColorMask/Stencil from the original pass), so ripped materials work unchanged.
+// Revival port of the game's "UI/SpriteAdditive" from its original GLES3 code (2.1 shaders.bundle, every keyword variant, via tools/shader_source.py).
+// Same properties, tags and render states (Blend/ZWrite/ZTest/Cull/ColorMask/Stencil from the original pass), so ripped materials work unchanged.
+// Nothing of the original left out.
 // rgb = (main.rgb + overlay.rgb) * overlay.a, alpha = main.a; both textures sampled with _MainTex_ST UVs. The vertex colour is
-// passed through but unused, and there is no stencil / clip rect, as in the original.
+// passed through but unused, no keywords, no clip rect; the original's stencil state is the default (Ref 0 Comp Always Keep), so no
+// Stencil block.
 Shader "UI/SpriteAdditive" {
 	Properties {
 		[PerRendererData] _MainTex ("Sprite Texture", 2D) = "white" {}

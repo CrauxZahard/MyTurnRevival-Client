@@ -31,6 +31,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 NATIVE = ROOT / 'native'
+CONTENT = ROOT / 'content'
 # Bundles imported so far (grows with the port); names as in lists/manifest_2.1_all_bundles.txt. MainScene loads the first
 # seven at start, the scenes preload ui_active/ui_sdk (login) and ui_lobby (home).
 BUNDLES = [
@@ -418,10 +419,35 @@ def main():
         atlas.save(tex)
         print(f'  sprite {png.stem}: replaced in {tex.name}')
 
+    # 6a2b. what the APK's CDN build (cdn/build.py) swaps inside bundles: content/images_replace/<bundle name>.png replaces
+    #       the picture of that bundle (same size; the guild emblems), content/video_en/cinematics_N.m4v the tutorial
+    #       cinematic N (English signs). Here they are plain files: the picture/video asset is overwritten, .meta kept.
+    n_img = n_vid = 0
+    for png in sorted((CONTENT / 'images_replace').glob('*.png')) if (CONTENT / 'images_replace').exists() else []:
+        hits = [p for p in (NATIVE / 'Assets' / 'hotres').rglob('*.png') if p.stem.lower() == png.stem.lower()]
+        if len(hits) != 1:
+            print(f'WARNING: images_replace/{png.name}: {len(hits)} pictures named so')
+            continue
+        shutil.copy2(png, hits[0])
+        n_img += 1
+    for video in sorted((CONTENT / 'video_en').glob('cinematics_*.m4v')) if (CONTENT / 'video_en').exists() else []:
+        dst = NATIVE / 'Assets' / 'hotres' / 'uncompressed' / f'UI_Tutorial_Cinematics_{video.stem.split("_")[-1]}.m4v'
+        if dst.exists():
+            shutil.copy2(video, dst)
+            n_vid += 1
+        else:
+            print(f'WARNING: video_en/{video.name}: no {dst.name}')
+    print(f'replaced: {n_img} pictures (content/images_replace), {n_vid} videos (content/video_en)')
+
     # 6a3. Spine: the port has no spine-unity runtime (licence); the one skeleton the game uses (the login KV) is played
     #      by our KvSkeleton (native/Assets/Game/Revival/Spine). Prefabs get it in place of SkeletonAnimation.
     n_spine = spine_to_kv([*hot.rglob('*.prefab'), *ripped.rglob('*.prefab')], [hot, ripped])
     print(f'spine: {n_spine} SkeletonAnimation -> KvSkeleton')
+
+    # 6a4. the global 2.1 layout where its copy of a bundle differs from the CN rip (native/Global21Layout.json,
+    #      tools/global21_layout.py): the live client runs global 2.1's ui_maincommon (login buttons 142 units lower)
+    n_layout = global21_layout(hot)
+    print(f'global 2.1 layout: {n_layout} RectTransforms')
 
     # 6b. Chinese text baked into the CN prefabs/scenes -> English, with the map the Android content build uses
     #     (tools/ui_fill_fields.text_map: content/ui_text.json over exact Cfg_Language zh->en matches). Single-line
@@ -667,6 +693,57 @@ def _script_guid(name):
 
 KV_SKELETON_GUID = _script_guid('KvSkeleton')
 KV_BONE_FOLLOWER_GUID = _script_guid('KvBoneFollower')
+
+
+def global21_layout(hot: Path) -> int:
+    """Apply native/Global21Layout.json ("<prefab root>/<child>/..." -> RectTransform fields) to the ripped prefabs. A moved
+    anchoredPosition moves m_LocalPosition by the same amount (both are serialized; they must agree)."""
+    f = NATIVE / 'Global21Layout.json'
+    want = json.loads(f.read_text(encoding='utf-8')) if f.exists() else {}
+    n = 0
+    for root in sorted({k.split('/')[0] for k in want}):
+        prefab = next(iter(hot.rglob(root + '.prefab')), None)
+        if prefab is None:
+            sys.exit(f'Global21Layout.json: no prefab {root}')
+        text = prefab.read_text(encoding='utf-8')
+        parts = re.split(r'(\n--- !u!\d+ &-?\d+[^\n]*)', text)   # body, header, body, header, body ...
+        docs = {}                                                 # fileID -> (class, index of its body in parts)
+        for i in range(1, len(parts), 2):
+            m = re.match(r'\n--- !u!(\d+) &(-?\d+)', parts[i])
+            docs[m.group(2)] = (m.group(1), i + 1)
+        names = {fid: re.search(r'm_Name: (.*)', parts[j]).group(1).strip().strip("'\"") for fid, (c, j) in docs.items() if c == '1'}
+        rts = {}
+        for fid, (c, j) in docs.items():
+            if c == '224':
+                go = re.search(r'm_GameObject: \{fileID: (-?\d+)', parts[j]).group(1)
+                father = re.search(r'm_Father: \{fileID: (-?\d+)', parts[j]).group(1)
+                rts[fid] = (names.get(go, '?'), father, j)
+
+        def path(fid):
+            name, father, _ = rts[fid]
+            return f'{path(father)}/{name}' if father in rts else name
+        by_path = {path(fid): j for fid, (_, _, j) in rts.items()}
+        for key, fields in want.items():
+            if key.split('/')[0] != root:
+                continue
+            j = by_path.get(key)
+            if j is None:
+                sys.exit(f'Global21Layout.json: {key} not in {prefab.name}')
+            body = parts[j]
+            for field, v in fields.items():
+                old = re.search(rf'{field}: \{{x: (\S+), y: (\S+)\}}', body)
+                if field == 'm_AnchoredPosition':
+                    dx, dy = v['x'] - float(old.group(1)), v['y'] - float(old.group(2))
+                    lp = re.search(r'm_LocalPosition: \{x: (\S+), y: (\S+), z: (\S+)\}', body)
+                    body = body.replace(lp.group(0), f'm_LocalPosition: {{x: {float(lp.group(1)) + dx:g}, '
+                                                     f'y: {float(lp.group(2)) + dy:g}, z: {lp.group(3)}}}')
+                body = body.replace(old.group(0), f'{field}: {{x: {v["x"]:g}, y: {v["y"]:g}}}')
+            parts[j] = body
+            n += 1
+        new = ''.join(parts)
+        if new != text:
+            prefab.write_text(new, encoding='utf-8')
+    return n
 
 
 def spine_to_kv(prefabs, roots):

@@ -1,4 +1,4 @@
-// Revival rewrite of the game's "Effect/Fire" from its compiled GLES3 programs (2.1 shaders.bundle).
+// Revival port of the game's "Effect/Fire", from the original's GLES3 code (2.1 shaders.bundle; checked against it, every variant).
 // ShaderForge fire: two rotated, time-scrolled dissolve textures (R*A) plus a third rotated one weighted by a fresnel
 // term and a (1 - v)^_DsvMask_pow mask, run through smoothstep cuts and a levels-remapped _ramp lookup. Custom vertex
 // data (TEXCOORD1, lerped from 1 by _Use_costomData): x = color scale, y = softness scale, z = Dsv3 scale, w = mask scale.
@@ -26,7 +26,7 @@ Shader "Effect/Fire" {
 		_mid_levels ("mid_levels", Range(-1, 1)) = -0.02
 		_Fre_pow ("Fre_pow", Float) = 1
 		_Fre_int ("Fre_int", Float) = 0
-		_Cutoff ("Alpha cutoff", Range(0, 1)) = 0.5
+		[HideInInspector] _Cutoff ("Alpha cutoff", Range(0, 1)) = 0.5
 		[Enum(Two Sided,0,Back,1,Front,2)] _RenderFaces ("Render Faces", Float) = 0
 	}
 	SubShader {

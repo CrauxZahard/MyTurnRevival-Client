@@ -1,6 +1,6 @@
 // Ported: all (from the 2.1 arm64 build). Nothing left PORT?.
 // Wire: frame = [int32 big-endian length incl. the 4 length bytes][Lv1Msg { AddField fields = 1; bytes lv2Msg = 2; }].
-// uid = _messageCount++ | (DateTime.Now.Ticks << 32); the reply carries the same uid and fires the send action.
+// uid = _messageCount++ | (DateTime.UtcNow.Ticks << 32); the reply carries the same uid and fires the send action.
 // OnDispatch runs on whatever thread PBNetMgr calls it from (the original: the main thread, from DoOnMainThread).
 using System;
 using System.Collections.Generic;
@@ -62,7 +62,7 @@ namespace Game.Manager.Net
 			};
 			addField.Pyrid = 0;
 			addField.Tm = (int)Singleton<TimeTools>.Ref().GetServerTimePb();
-			addField.Uid = _messageCount++ | (DateTime.Now.Ticks << 32);
+			addField.Uid = _messageCount++ | (DateTime.UtcNow.Ticks << 32);
 			lv1Msg.Fields = addField;
 			lv1Msg.Lv2Msg = ByteString.CopyFrom(lv2.ToByteArray());
 			return Frame(lv1Msg, action);
@@ -80,7 +80,7 @@ namespace Game.Manager.Net
 			};
 			addField.Pyrid = 0;
 			addField.Tm = (int)Singleton<TimeTools>.Ref().GetServerTimePb();
-			addField.Uid = _messageCount++ | (DateTime.Now.Ticks << 32);
+			addField.Uid = _messageCount++ | (DateTime.UtcNow.Ticks << 32);
 			lv1Msg.Fields = addField;
 			lv1Msg.Lv2Msg = ByteString.CopyFrom(lv2);
 			return Frame(lv1Msg, action);

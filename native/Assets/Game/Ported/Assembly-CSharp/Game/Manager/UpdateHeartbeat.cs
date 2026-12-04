@@ -217,11 +217,11 @@ namespace Game.Manager
 		private void OnApplicationPause(bool pauseStatus)
 		{
 			_isPaused = pauseStatus;
-			Debug.LogWarningFormat("{0}, {1}, {2}, {3}", Singleton<PlayerModel>.Ref().AccountInfo.userId, TimeTools.ConvertMsToDateTime(Singleton<TimeTools>.Ref().GetServerTimeMs()), DateTime.Now, _isPaused);
+			Debug.LogWarningFormat("{0}, {1}, {2}, {3}", Singleton<PlayerModel>.Ref().AccountInfo.userId, TimeTools.ConvertMsToDateTime(Singleton<TimeTools>.Ref().GetServerTimeMs()), DateTime.UtcNow, _isPaused);
 			if (!_isPaused)
 			{
 				Singleton<SettingsController>.Ref().ResetResolution();
-				double totalSeconds = (DateTime.Now - _lastPause).TotalSeconds;
+				double totalSeconds = (DateTime.UtcNow - _lastPause).TotalSeconds;
 				int num = _applicationPauseTime;
 				// REVIVAL: the SDK state check (paying through the SDK allows a longer pause) only runs with an SDK.
 				if (SysPlatform.IsUsingSDK() && SDKManager.GetInstance().GetState() == SDKState2.PayBegin)
@@ -237,7 +237,7 @@ namespace Game.Manager
 					ReConnect();
 				}
 			}
-			_lastPause = DateTime.Now;
+			_lastPause = DateTime.UtcNow;
 		}
 
 		private void OnApplicationQuit()

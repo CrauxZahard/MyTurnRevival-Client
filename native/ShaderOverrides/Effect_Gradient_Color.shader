@@ -1,4 +1,4 @@
-// Revival rewrite of the game's "Effect/Gradient_Color" from its compiled programs (2.1 shaders.bundle; this shader
+// Revival port of the game's "Effect/Gradient_Color", from the original's GLES2 code (2.1 shaders.bundle; this shader
 // only had GLES2 programs, its lighting keyword variants DIRECTIONAL/LIGHTPROBE_SH/SHADOWS_SCREEN/VERTEXLIGHT_ON were
 // all identical and unlit, so they are dropped). Alpha blended: color = _MainTex * vertex color * _TintColor, rgb
 // masked by _Mask.rgb, alpha = 2 * alpha * _Mask.a; rgb = lerp(2 * color, height gradient, _Gradient_color), where the
@@ -8,14 +8,14 @@
 Shader "Effect/Gradient_Color" {
 	Properties {
 		_MainTex ("MainTex", 2D) = "white" {}
-		_TintColor ("Color", Color) = (0.5,0.5,0.5,0.5)
+		[HDR] _TintColor ("Color", Color) = (0.5,0.5,0.5,0.5)
 		_Mask ("Mask", 2D) = "white" {}
-		_Color_top ("Color_top", Color) = (0.5,0.5,0.5,1)
-		_Color_btm ("Color_btm", Color) = (0.5,0.5,0.5,1)
+		[HDR] _Color_top ("Color_top", Color) = (0.5,0.5,0.5,1)
+		[HDR] _Color_btm ("Color_btm", Color) = (0.5,0.5,0.5,1)
 		_Gradient_color ("Gradient_color", Range(0, 1)) = 0
 		_Horizon ("Horizon", Float) = 999999
 		_Fade ("Fade", Float) = 1
-		_Cutoff ("Alpha cutoff", Range(0, 1)) = 0.5
+		[HideInInspector] _Cutoff ("Alpha cutoff", Range(0, 1)) = 0.5
 	}
 	SubShader {
 		Tags { "IgnoreProjector"="True" "Queue"="Transparent" "RenderType"="Transparent" }

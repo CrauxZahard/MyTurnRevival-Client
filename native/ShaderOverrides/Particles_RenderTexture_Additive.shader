@@ -1,8 +1,8 @@
-// Revival rewrite of the game's "Particles/RenderTexture/Additive" from its compiled GLES3 programs (2.1 shaders.bundle).
+// Revival port of the game's "Particles/RenderTexture/Additive", ported from the original's GLES3 code (2.1 shaders.bundle, every keyword variant).
 // Additive particle for drawing into a render texture that the UI later composites (UI/RenderTexture/ShowParticles):
-// color = 2 * vertex color * _TintColor * _MainTex (soft-particle fade on SOFTPARTICLES_ON), and the alpha written is
-// multiplied by the color's luminance (0.3, 0.59, 0.11) so the render texture's alpha follows the glow's brightness.
-// Render states (Blend, ColorMask, ZWrite, Cull, Stencil) as read from the original bundle.
+// color = 2 * vertex color * _TintColor * _MainTex (soft-particle alpha fade on SOFTPARTICLES_ON), and the alpha written is
+// multiplied by the colour's luminance (0.3, 0.59, 0.11) so the render texture's alpha follows the glow's brightness.
+// Properties, tags and render state as in the original. Nothing left out.
 Shader "Particles/RenderTexture/Additive" {
 	Properties {
 		_TintColor ("Tint Color", Color) = (0.5,0.5,0.5,0.5)

@@ -1,4 +1,4 @@
-// Revival rewrite of the game's "Effect/CardIncrease_Fx" from its compiled GLES3 programs (2.1 shaders.bundle).
+// Revival port of the game's "Effect/CardIncrease_Fx", from the original's GLES3 code (2.1 shaders.bundle; checked against it, every variant).
 // Additive glow: _Glow sampled at (uv + (_Ints, 0)) with its tiling/offset, rgb = _Glow.rgb * _TintColor.rgb * _Glow.a,
 // alpha 1, Blend One One (no vertex color). Render states from the original bundle (_states.json).
 Shader "Effect/CardIncrease_Fx" {

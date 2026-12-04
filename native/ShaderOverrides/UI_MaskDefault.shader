@@ -1,8 +1,9 @@
-// Revival rewrite of the game's "UI/MaskDefault" from its compiled GLES3 programs (2.1 shaders.bundle).
-// Same properties and render states (Blend/ZWrite/ZTest/Cull/ColorMask/Stencil from the original pass), so ripped materials work unchanged.
+// Revival port of the game's "UI/MaskDefault" from its original GLES3 code (2.1 shaders.bundle, every keyword variant, via tools/shader_source.py).
+// Same properties, tags and render states (Blend/ZWrite/ZTest/Cull/ColorMask/Stencil from the original pass), so ripped materials work unchanged.
+// Clipping uses the object-space vertex position, as the 2018 original does. Nothing of the original left out.
 // Stencil writer: the original pass hard-codes Stencil { Ref 1 Comp Always Pass Replace } and ColorMask 0 (the stencil
-// properties are declared but unused). Body as Unity 5.x UI-Default: (tex + _TextureSampleAdd) * colour, clip rect always on,
-// alpha clip under UNITY_UI_ALPHACLIP.
+// properties are declared but unused). Body: (tex + _TextureSampleAdd) * colour, clip rect always applied (the original has no
+// UNITY_UI_CLIP_RECT keyword; object-space vertex position), UNITY_UI_ALPHACLIP: discard if a < 0.001.
 Shader "UI/MaskDefault" {
 	Properties {
 		[PerRendererData] _MainTex ("Sprite Texture", 2D) = "white" {}

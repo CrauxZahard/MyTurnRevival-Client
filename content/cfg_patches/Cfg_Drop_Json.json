@@ -1,0 +1,341 @@
+{
+ "_comment": "Unreleased content phase 1 (tools/content_unreleased.py): placeholder skins and the Shinobi/Onimusha emotes deleted, 2 portrait frames, 4 monuments and 44 Mini portraits released (beginDate 0).",
+ "122004": {
+  "id": 122004,
+  "dropId": 122,
+  "itemId": 120112,
+  "dropWeight": 100,
+  "itemNum": 1,
+  "ownFilter": 1,
+  "levelFilter": 0,
+  "needOwnItem": 0
+ },
+ "124004": {
+  "id": 124004,
+  "dropId": 124,
+  "itemId": 121108,
+  "dropWeight": 100,
+  "itemNum": 1,
+  "ownFilter": 1,
+  "levelFilter": 0,
+  "needOwnItem": 0
+ },
+ "124005": {
+  "id": 124005,
+  "dropId": 124,
+  "itemId": 121112,
+  "dropWeight": 100,
+  "itemNum": 1,
+  "ownFilter": 1,
+  "levelFilter": 0,
+  "needOwnItem": 0
+ },
+ "126001": {
+  "dropWeight": 100,
+  "itemNum": 1,
+  "id": 126001,
+  "dropId": 126,
+  "itemId": 126093
+ },
+ "126002": {
+  "dropWeight": 100,
+  "itemNum": 1,
+  "id": 126002,
+  "dropId": 126,
+  "itemId": 126094
+ },
+ "126003": {
+  "dropWeight": 100,
+  "itemNum": 1,
+  "id": 126003,
+  "dropId": 126,
+  "itemId": 126095
+ },
+ "126004": {
+  "dropWeight": 100,
+  "itemNum": 1,
+  "id": 126004,
+  "dropId": 126,
+  "itemId": 126096
+ },
+ "126005": {
+  "dropWeight": 100,
+  "itemNum": 1,
+  "id": 126005,
+  "dropId": 126,
+  "itemId": 126097
+ },
+ "126006": {
+  "dropWeight": 100,
+  "itemNum": 1,
+  "id": 126006,
+  "dropId": 126,
+  "itemId": 126098
+ },
+ "126007": {
+  "dropWeight": 100,
+  "itemNum": 1,
+  "id": 126007,
+  "dropId": 126,
+  "itemId": 126099
+ },
+ "126008": {
+  "dropWeight": 100,
+  "itemNum": 1,
+  "id": 126008,
+  "dropId": 126,
+  "itemId": 126100
+ },
+ "126009": {
+  "dropWeight": 100,
+  "itemNum": 1,
+  "id": 126009,
+  "dropId": 126,
+  "itemId": 126101
+ },
+ "126010": {
+  "dropWeight": 100,
+  "itemNum": 1,
+  "id": 126010,
+  "dropId": 126,
+  "itemId": 126102
+ },
+ "126011": {
+  "dropWeight": 100,
+  "itemNum": 1,
+  "id": 126011,
+  "dropId": 126,
+  "itemId": 126103
+ },
+ "126012": {
+  "dropWeight": 100,
+  "itemNum": 1,
+  "id": 126012,
+  "dropId": 126,
+  "itemId": 126104
+ },
+ "126013": {
+  "dropWeight": 100,
+  "itemNum": 1,
+  "id": 126013,
+  "dropId": 126,
+  "itemId": 126105
+ },
+ "126014": {
+  "dropWeight": 100,
+  "itemNum": 1,
+  "id": 126014,
+  "dropId": 126,
+  "itemId": 126106
+ },
+ "126015": {
+  "dropWeight": 100,
+  "itemNum": 1,
+  "id": 126015,
+  "dropId": 126,
+  "itemId": 126107
+ },
+ "126016": {
+  "dropWeight": 100,
+  "itemNum": 1,
+  "id": 126016,
+  "dropId": 126,
+  "itemId": 126108
+ },
+ "126017": {
+  "dropWeight": 100,
+  "itemNum": 1,
+  "id": 126017,
+  "dropId": 126,
+  "itemId": 126109
+ },
+ "126018": {
+  "dropWeight": 100,
+  "itemNum": 1,
+  "id": 126018,
+  "dropId": 126,
+  "itemId": 126110
+ },
+ "126019": {
+  "dropWeight": 100,
+  "itemNum": 1,
+  "id": 126019,
+  "dropId": 126,
+  "itemId": 126111
+ },
+ "126020": {
+  "dropWeight": 100,
+  "itemNum": 1,
+  "id": 126020,
+  "dropId": 126,
+  "itemId": 126112
+ },
+ "126021": {
+  "dropWeight": 100,
+  "itemNum": 1,
+  "id": 126021,
+  "dropId": 126,
+  "itemId": 126113
+ },
+ "126022": {
+  "dropWeight": 100,
+  "itemNum": 1,
+  "id": 126022,
+  "dropId": 126,
+  "itemId": 126114
+ },
+ "126023": {
+  "dropWeight": 100,
+  "itemNum": 1,
+  "id": 126023,
+  "dropId": 126,
+  "itemId": 126115
+ },
+ "126024": {
+  "dropWeight": 100,
+  "itemNum": 1,
+  "id": 126024,
+  "dropId": 126,
+  "itemId": 126116
+ },
+ "126025": {
+  "dropWeight": 100,
+  "itemNum": 1,
+  "id": 126025,
+  "dropId": 126,
+  "itemId": 126117
+ },
+ "126026": {
+  "dropWeight": 100,
+  "itemNum": 1,
+  "id": 126026,
+  "dropId": 126,
+  "itemId": 126118
+ },
+ "126027": {
+  "dropWeight": 100,
+  "itemNum": 1,
+  "id": 126027,
+  "dropId": 126,
+  "itemId": 126119
+ },
+ "126028": {
+  "dropWeight": 100,
+  "itemNum": 1,
+  "id": 126028,
+  "dropId": 126,
+  "itemId": 126120
+ },
+ "126029": {
+  "dropWeight": 100,
+  "itemNum": 1,
+  "id": 126029,
+  "dropId": 126,
+  "itemId": 126121
+ },
+ "126030": {
+  "dropWeight": 100,
+  "itemNum": 1,
+  "id": 126030,
+  "dropId": 126,
+  "itemId": 126122
+ },
+ "126031": {
+  "dropWeight": 100,
+  "itemNum": 1,
+  "id": 126031,
+  "dropId": 126,
+  "itemId": 126123
+ },
+ "126032": {
+  "dropWeight": 100,
+  "itemNum": 1,
+  "id": 126032,
+  "dropId": 126,
+  "itemId": 126124
+ },
+ "126033": {
+  "dropWeight": 100,
+  "itemNum": 1,
+  "id": 126033,
+  "dropId": 126,
+  "itemId": 126125
+ },
+ "126034": {
+  "dropWeight": 100,
+  "itemNum": 1,
+  "id": 126034,
+  "dropId": 126,
+  "itemId": 126126
+ },
+ "126035": {
+  "dropWeight": 100,
+  "itemNum": 1,
+  "id": 126035,
+  "dropId": 126,
+  "itemId": 126127
+ },
+ "126036": {
+  "dropWeight": 100,
+  "itemNum": 1,
+  "id": 126036,
+  "dropId": 126,
+  "itemId": 126128
+ },
+ "126037": {
+  "dropWeight": 100,
+  "itemNum": 1,
+  "id": 126037,
+  "dropId": 126,
+  "itemId": 126129
+ },
+ "126038": {
+  "dropWeight": 100,
+  "itemNum": 1,
+  "id": 126038,
+  "dropId": 126,
+  "itemId": 126130
+ },
+ "126039": {
+  "dropWeight": 100,
+  "itemNum": 1,
+  "id": 126039,
+  "dropId": 126,
+  "itemId": 126131
+ },
+ "126040": {
+  "dropWeight": 100,
+  "itemNum": 1,
+  "id": 126040,
+  "dropId": 126,
+  "itemId": 126132
+ },
+ "126041": {
+  "dropWeight": 100,
+  "itemNum": 1,
+  "id": 126041,
+  "dropId": 126,
+  "itemId": 126133
+ },
+ "126042": {
+  "dropWeight": 100,
+  "itemNum": 1,
+  "id": 126042,
+  "dropId": 126,
+  "itemId": 126134
+ },
+ "126043": {
+  "dropWeight": 100,
+  "itemNum": 1,
+  "id": 126043,
+  "dropId": 126,
+  "itemId": 126135
+ },
+ "126044": {
+  "dropWeight": 100,
+  "itemNum": 1,
+  "id": 126044,
+  "dropId": 126,
+  "itemId": 126136
+ }
+}

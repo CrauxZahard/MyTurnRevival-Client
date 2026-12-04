@@ -1,4 +1,4 @@
-// Revival rewrite of the game's "FX/Dissolution_Blend" from its compiled GLES3 programs (2.1 shaders.bundle).
+// Revival port of the game's "FX/Dissolution_Blend", from the original's GLES3 code (2.1 shaders.bundle; checked against it, every variant).
 // ShaderForge alpha-blended dissolve: threshold = vertex alpha * _N_mask against _T_mask.r; the band between mask and
 // mask + _N_BY_KD glows with _C_BYcolor * _N_BY_QD; rgb = _DiffuseTexture.rgb * _ColorAlpha.rgb * vertex rgb + glow,
 // alpha = coverage * tex alpha * _ColorAlpha.a, coverage being 0 outside, 1 inside and 2 in the edge band (as compiled).
@@ -20,7 +20,7 @@ Shader "FX/Dissolution_Blend" {
 
 		Pass {
 			Name "FORWARD"
-			Tags { "LightMode"="ForwardBase" "IgnoreProjector"="True" "Queue"="Transparent" "RenderType"="Transparent" }
+			Tags { "LightMode"="ForwardBase" "IgnoreProjector"="True" "Queue"="Transparent" "RenderType"="Transparent" "ShadowSupport"="True" }
 			Blend SrcAlpha OneMinusSrcAlpha
 			Cull Off
 			ZWrite Off

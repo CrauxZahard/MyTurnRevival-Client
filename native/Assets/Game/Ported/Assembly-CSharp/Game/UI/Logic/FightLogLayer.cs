@@ -147,7 +147,7 @@ namespace Game.UI.Logic
 		public static void BuildTimeString(ref string timeString)
 		{
 			CultureInfo provider = CultureInfo.CreateSpecificCulture("zh-CHS");
-			timeString = DateTime.Now.ToString("yyyy-MM-dd_hh-mm-ss", provider);
+			timeString = DateTime.UtcNow.ToString("yyyy-MM-dd_hh-mm-ss", provider);
 		}
 
 		public void Close()

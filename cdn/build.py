@@ -158,9 +158,40 @@ LUA_NAME = 'assets/hotres/lua.bundle'
 # content/lua/<new>.lua is stored as TextAsset <slot> and required by the slot's path.
 LUA_SLOTS = {
     'HomeHero.lua': 'Timeline.lua',  # utility/timeline.lua, require 'Utility/Timeline' (its require in Game.lua is commented out)
+    'RevivalUI.lua': 'ftp.lua',  # socket/ftp.lua, require 'Socket/ftp' (LuaSocket's FTP client; nothing requires it)
+    'LinkAccount.lua': 'http.lua',  # socket/http.lua, require 'Socket/http' (LuaSocket's HTTP client; nothing requires it)
+    'Guild.lua': 'tp.lua',  # socket/tp.lua, require 'Socket/tp' (LuaSocket's protocol helper; only ftp/smtp, both replaced, require it)
+    'StaffBadge.lua': 'smtp.lua',  # socket/smtp.lua, require 'Socket/smtp' (LuaSocket's mail sender; nothing requires it)
     'RankedMode.lua': 'mbox.lua',  # socket/mbox.lua, require 'Socket/mbox' (LuaSocket's mailbox helper; nothing requires it)
 }
 
+
+
+IMAGES_REPLACE = CONTENT / 'images_replace'
+
+
+def replace_images(lines: list[str]) -> list[str]:
+    """content/images_replace/<bundle name>.png swaps the picture inside that (image) bundle, same size and names: art we
+    reuse differently, e.g. the unused SglPic_Badge emblems as light guild icons that tint cleanly (tools/make_guild_emblems.py)."""
+    sys.path.insert(0, str(ROOT / 'tools'))
+    from en_image_bundle import replace_image
+    n = 0
+    for png in sorted(IMAGES_REPLACE.glob('*.png')) if IMAGES_REPLACE.exists() else []:
+        name = next((l.split('|')[0] for l in lines if l.split('|')[0].endswith('/' + png.stem.lower() + '.bundle')), None)
+        if not name or not (OUT / name).exists():
+            print(f'WARNING: images_replace/{png.name}: no bundle {png.stem}.bundle')
+            continue
+        dst = OUT / name
+        data = dst.read_bytes()  # dst may be a hard link to the source bundle: write a file of its own first
+        dst.unlink()
+        dst.write_bytes(data)
+        replace_image(str(dst), str(png))
+        h = md5(dst)
+        lines = [f'{name}|{h}|{dst.stat().st_size}|{h}' if l.split('|')[0] == name else l for l in lines]
+        n += 1
+    if n:
+        print(f'replaced images: {n} bundles from content/images_replace')
+    return lines
 
 def build_lua_bundle(src: Path, dst: Path) -> int:
     """content/lua/<Name>.lua replaces the TextAsset '<Name>.lua' in lua.bundle (whole-file overrides of 2.1 Lua; new
@@ -343,6 +374,7 @@ def main():
             missing.append(name)
     place(SOURCES[0][1] / 'Android', OUT / 'Android')
     lines, missing = build_en_images(lines, missing)
+    lines = replace_images(lines)
     lines = [header] + fix_ui_bundles(lines[1:], source_of)
     lines = [header] + hide_recharge_tiles(lines[1:])
     lines = [header] + replace_videos(lines[1:])

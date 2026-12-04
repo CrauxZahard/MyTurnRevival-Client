@@ -1,7 +1,9 @@
-// Revival rewrite of the game's "Effect/AlphaBlend" from its compiled GLES3 programs (2.1 shaders.bundle).
+// Revival port of the game's "Effect/AlphaBlend", ported from the original's compiled GLES3 programs (2.1 shaders.bundle,
+// extracted per keyword variant by tools/shader_source.py into work/shader_src/Effect_AlphaBlend).
 // Alpha-blended particle: color = 2 * vertex color * _TintColor * _MainTex, rgb * _GlowScale,
 // alpha = saturate(alpha) * _AlphaScale. Keyword features as in the original's variants:
-//   _USEUVTRAIL_ON      main UV = saturate(uv + TEXCOORD1.xy) (takes precedence over UV scroll)
+//   _USEUVTRAIL_ON      main UV = saturate(uv + TEXCOORD1.xy); with _USEUVANI_ON both apply, trail first (no original
+//                       variant has both, so that order is unverified)
 //   _USEUVANI_ON        main UV scrolls by _Time.y * (_SpeedU, _SpeedV)
 //   _USEUVDISTORTION_ON main UV += _UVNoiseTex.rg (scrolled by _NoiseScroll.xy) * _Distortion * _NoiseScroll.zw
 //   _USEMASK_ON         rgb *= _Mask.rgb, alpha = saturate(_Mask.r * alpha * _Mask.a) (mask scrolls by _MaskSpeedU/V)
@@ -9,7 +11,8 @@
 //                       _DissolveWidth; with _USEHARDEDGE_ON a hard cut (alpha * _EdgeColor.a where it survives) plus
 //                       _RampTex(frac(-s)) * _EdgeGlow * _EdgeColor.rgb added to the color
 //   _USEUIMASKCLIP_ON   alpha *= world-space _ClipRect test
-//   _USEDYE_ON          rgb replaced by _ramp at the levels-remapped luminance of the final color
+//   _USEDYE_ON          rgb replaced by _ramp at the levels-remapped luminance of the final color (with _USEHARDEDGE_ON
+//                       the luminance includes the edge glow: no original variant has both, unverified)
 // SOFTPARTICLES_ON and _USERECEIVEFOG_ON variants were identical to the plain ones in the original (no depth fade and
 // no fog keywords compiled), so they are dropped; the properties stay. Render states (ColorMask RGB, property-driven
 // Stencil and Cull) from the original bundle (_states.json).
@@ -70,20 +73,22 @@ Shader "Effect/AlphaBlend" {
 			Blend SrcAlpha OneMinusSrcAlpha
 			ColorMask RGB
 			ZWrite Off
+			ZTest LEqual
 			Cull [_RenderFaces]
+			Lighting Off
 
 			CGPROGRAM
 			#pragma vertex vert
 			#pragma fragment frag
 			#pragma target 3.0
-			#pragma shader_feature _USEUVTRAIL_ON
-			#pragma shader_feature _USEUVANI_ON
-			#pragma shader_feature _USEUVDISTORTION_ON
-			#pragma shader_feature _USEMASK_ON
-			#pragma shader_feature _USEDISSOLVE_ON
-			#pragma shader_feature _USEHARDEDGE_ON
-			#pragma shader_feature _USEUIMASKCLIP_ON
-			#pragma shader_feature _USEDYE_ON
+			#pragma shader_feature_local _USEUVTRAIL_ON
+			#pragma shader_feature_local _USEUVANI_ON
+			#pragma shader_feature_local _USEUVDISTORTION_ON
+			#pragma shader_feature_local _USEMASK_ON
+			#pragma shader_feature_local _USEDISSOLVE_ON
+			#pragma shader_feature_local _USEHARDEDGE_ON
+			#pragma shader_feature_local _USEUIMASKCLIP_ON
+			#pragma shader_feature_local _USEDYE_ON
 			#include "UnityCG.cginc"
 
 			sampler2D _MainTex, _UVNoiseTex, _Mask, _DissolveTex, _RampTex, _ramp;
@@ -107,7 +112,7 @@ Shader "Effect/AlphaBlend" {
 			v2f vert (appdata v) {
 				v2f o;
 				o.world = mul(unity_ObjectToWorld, v.vertex);
-				o.pos = mul(UNITY_MATRIX_VP, float4(o.world.xyz, 1.0));
+				o.pos = UnityObjectToClipPos(v.vertex);
 				o.color = v.color * _TintColor;
 				o.uv.xy = TRANSFORM_TEX(v.uv.xy, _MainTex);
 				o.uv.zw = v.uv.zw;
@@ -122,7 +127,8 @@ Shader "Effect/AlphaBlend" {
 				float2 uv = i.uv.xy;
 				#if _USEUVTRAIL_ON
 					uv = saturate(uv + i.uv1);
-				#elif _USEUVANI_ON
+				#endif
+				#if _USEUVANI_ON
 					uv = _Time.y * float2(_SpeedU, _SpeedV) + uv;
 				#endif
 				#if _USEUVDISTORTION_ON

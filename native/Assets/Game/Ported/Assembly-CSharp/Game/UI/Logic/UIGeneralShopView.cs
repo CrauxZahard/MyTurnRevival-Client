@@ -2,8 +2,8 @@
 // <RefreshUICo>d__77, <DeferredToCurrencyCo>d__78, <DeferredScrollToCurrency>d__98). All methods ported; field initializers
 // (colors, font sizes, item lists) from the .ctor; SendServerRedState's RedPosType[] from global-metadata
 // (<PrivateImplementationDetails>.7FD4F8EC...: 3, 0, 1, 13, 12).
-// Revival: none in this class (the real-money crystal packs are hidden by the bundle patch tools/ui_hide_recharge.py;
-// InitRechargeItem only activates their container).
+// Revival: InitRechargeItem hides the real-money crystal packs (UIRechargeItem tiles) and closes the gap they leave in the
+// "Resources" row (the APK did this with the bundle patch tools/ui_hide_recharge.py).
 using Tools;
 using System;
 using System.Collections;
@@ -339,8 +339,39 @@ namespace Game.UI.Logic
 			{
 				UIRechargeItem rechargeItem = RechargeItems[i];
 				RechargeItems[i].firstRecharge = !_generalShop.ContainsFirstRecharge(rechargeItem.ID);
+				// REVIVAL: no real money: the crystal packs (Cfg_Recharge, 1.99-99.99 USD) are not sold
+				rechargeItem.gameObject.SetActive(false);
 			}
 			NewCurrencyObj.SetActive(false);
+			RevivalCloseRechargeGap();
+		}
+
+		// REVIVAL: the "Resources" row is laid out by hand (OtherGroup | RechargeGroup | CoinsGroup): with the crystal packs
+		// gone, CoinsGroup moves into RechargeGroup's place and the row shrinks by the same amount, so the layout closes up.
+		private bool _revivalGapClosed;
+
+		private void RevivalCloseRechargeGap()
+		{
+			if (_revivalGapClosed || CurrencyItems == null)
+			{
+				return;
+			}
+			RectTransform row = CurrencyItems.transform as RectTransform;
+			RectTransform recharge = CurrencyItems.transform.Find("RechargeGroup") as RectTransform;
+			RectTransform coins = CurrencyItems.transform.Find("CoinsGroup") as RectTransform;
+			if (row == null || recharge == null || coins == null)
+			{
+				return;
+			}
+			float shift = coins.anchoredPosition.x - recharge.anchoredPosition.x;
+			if (shift <= 0f)
+			{
+				return;
+			}
+			coins.anchoredPosition = new Vector2(coins.anchoredPosition.x - shift, coins.anchoredPosition.y);
+			recharge.sizeDelta = new Vector2(0f, recharge.sizeDelta.y);
+			row.sizeDelta = new Vector2(row.sizeDelta.x - shift, row.sizeDelta.y);
+			_revivalGapClosed = true;
 		}
 
 		private RectTransform GetAreaTrans(NavigationType navigationType)

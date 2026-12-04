@@ -1,6 +1,8 @@
-// Revival rewrite of the game's "UI/Unlit/Text-UnZTest" from its compiled GLES3 programs (2.1 shaders.bundle).
-// Same properties and render states (Blend/ZWrite/ZTest/Cull/ColorMask/Stencil from the original pass), so ripped materials work unchanged.
-// UI-Default (2017) body: (tex + _TextureSampleAdd) * vertex colour * _Color, clip rect, alpha clip; Overlay queue, ZTest Always.
+// Revival port of the game's "UI/Unlit/Text-UnZTest" from its original GLES3 code (2.1 shaders.bundle, every keyword variant, via tools/shader_source.py).
+// Same properties, tags and render states (Blend/ZWrite/ZTest/Cull/ColorMask/Stencil from the original pass), so ripped materials work unchanged.
+// Clipping uses the object-space vertex position, as the 2018 original does. Nothing of the original left out.
+// UI-Default (2018) body: (tex + _TextureSampleAdd) * vertex colour * _Color; Overlay queue, ZTest Always.
+// UNITY_UI_CLIP_RECT: a *= clip; UNITY_UI_ALPHACLIP: discard if a < 0.001.
 Shader "UI/Unlit/Text-UnZTest" {
 	Properties {
 		[PerRendererData] _MainTex ("Font Texture", 2D) = "white" {}

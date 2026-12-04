@@ -1,8 +1,9 @@
-// Revival rewrite of the game's "UI/UVMoving-Add" from its compiled GLES3 programs (2.1 shaders.bundle).
-// Same properties and render states (Blend/ZWrite/ZTest/Cull/ColorMask/Stencil from the original pass), so ripped materials work unchanged.
+// Revival port of the game's "UI/UVMoving-Add" from its original GLES3 code (2.1 shaders.bundle, every keyword variant, via tools/shader_source.py).
+// Same properties, tags and render states (Blend/ZWrite/ZTest/Cull/ColorMask/Stencil from the original pass), so ripped materials work unchanged.
+// Clipping uses the object-space vertex position, as the 2018 original does. Nothing of the original left out.
 // Additive UI sprite whose UV slides from (_XBeginOffset,_YBeginOffset) to (_XEndOffset,_YEndOffset) (in units of the sprite
 // size _SpriteRect.zw) as the vertex alpha goes 0 -> 1; texels shifted outside _SpriteRect are cut. The vertex alpha is only
-// the progress: output alpha = texture alpha (* clip rect).
+// the progress: output alpha = texture alpha (* clip rect under UNITY_UI_CLIP_RECT); UNITY_UI_ALPHACLIP: discard if a < 0.001.
 Shader "UI/UVMoving-Add" {
 	Properties {
 		[PerRendererData] _MainTex ("Sprite Texture", 2D) = "white" {}

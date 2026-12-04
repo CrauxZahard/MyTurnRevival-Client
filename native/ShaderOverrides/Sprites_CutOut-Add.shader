@@ -1,6 +1,8 @@
-// Revival rewrite of the game's "Sprites/CutOut-Add" from its compiled GLES3 programs (2.1 shaders.bundle).
-// Same properties and render states (Blend/ZWrite/ZTest/Cull/ColorMask/Stencil from the original pass), so ripped materials work unchanged.
-// Sprites-Default variant: tex * vertex colour, alpha-tested at (alpha * vertex alpha) < _Cutoff, additive (One One).
+// Revival port of the game's "Sprites/CutOut-Add", ported from the original's GLES3 code (2.1 shaders.bundle, every keyword variant).
+// Sprites-Default variant: tex * (vertex colour * _Color * _RendererColor), discarded where tex.a * vertex alpha < _Cutoff,
+// additive (One One), ZWrite On. PIXELSNAP_ON snaps the clip position to the pixel grid (round-to-even, as the GLES code);
+// ETC1_EXTERNAL_ALPHA takes alpha from lerp(tex.a, _AlphaTex.r, _EnableExternalAlpha) - off by default, the texture's own
+// alpha is used. _Flip is declared but unused, as in the original. Properties, flags, tags and render state as in the original.
 Shader "Sprites/CutOut-Add" {
 	Properties {
 		[PerRendererData] _MainTex ("Sprite Texture", 2D) = "white" {}
@@ -24,7 +26,7 @@ Shader "Sprites/CutOut-Add" {
 			#pragma vertex vert
 			#pragma fragment frag
 			#pragma target 2.0
-			#pragma multi_compile_local _ PIXELSNAP_ON
+			#pragma multi_compile _ PIXELSNAP_ON
 			#pragma multi_compile _ ETC1_EXTERNAL_ALPHA
 			#include "UnityCG.cginc"
 

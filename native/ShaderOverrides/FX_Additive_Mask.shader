@@ -1,4 +1,4 @@
-// Revival rewrite of the game's "FX/Additive Mask" from its compiled GLES3 programs (2.1 shaders.bundle).
+// Revival port of the game's "FX/Additive Mask", from the original's GLES3 code (2.1 shaders.bundle; checked against it, every variant).
 // Additive particle: 2 * vertex color * _TintColor * _MainTex, with _MainTex alpha multiplied by _Mask.r. Keyword sets
 // MESH/BILLBOARD, MIRROR_OFF/MIRROR_ON, SCALE_OFF/SCALE_ON as in the original: with SCALE_ON the world position is scaled
 // about _Center by _Scale (MIRROR_ON first reflects it about _Center: xz across the plane with normal _Normal, y negated);

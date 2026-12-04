@@ -121,6 +121,44 @@ public static class NativeBuild
     }
 
     [MenuItem("Revival/Build Content (active target)")]
+    // Material keywords = what each .mat file lists (the rip's m_ShaderKeywords, or m_ValidKeywords/m_InvalidKeywords once
+    // Unity has re-saved it), checked against the shader the material uses now. A material imported while its shader was
+    // still AssetRipper's dummy (or an older rewrite without those keywords) keeps them as "invalid" in memory, and replacing
+    // the shader file does not reimport the material: e.g. the login dust (Effect/Additive, _USEMASK_ON _USEDISSOLVE_ON)
+    // then rendered with neither mask nor dissolve.
+    static void SyncMaterialKeywords()
+    {
+        int changed = 0;
+        var legacyFiles = new List<string>();
+        foreach (string guid in AssetDatabase.FindAssets("t:Material", new[] { "Assets" }))
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+            if (!path.EndsWith(".mat")) continue;
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null || mat.shader == null) continue;
+            string text = File.ReadAllText(Path.Combine(ProjectDir, path));
+            var want = new HashSet<string>();
+            var legacy = Regex.Match(text, @"\n  m_ShaderKeywords: ?([^\n]*)");
+            if (legacy.Success) foreach (string k in legacy.Groups[1].Value.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)) want.Add(k);
+            foreach (Match list in Regex.Matches(text, @"\n  m_(?:Valid|Invalid)Keywords:((?:\n  - [^\n]+)*)"))
+                foreach (Match k in Regex.Matches(list.Groups[1].Value, @"\n  - ([^\n]+)")) want.Add(k.Groups[1].Value.Trim());
+            bool dirty = false;
+            foreach (var kw in mat.shader.keywordSpace.keywords)
+            {
+                bool on = want.Contains(kw.name);
+                if (mat.IsKeywordEnabled(kw) != on) { mat.SetKeyword(kw, on); dirty = true; }
+            }
+            if (dirty) { EditorUtility.SetDirty(mat); changed++; }
+            else if (!text.Contains("m_ValidKeywords")) legacyFiles.Add(path);
+        }
+        if (changed > 0) AssetDatabase.SaveAssets();
+        // the bundle build takes shader variants from the materials' serialized keyword state: files still in the rip's
+        // format (m_ShaderKeywords only) are rewritten in this Unity's format, or their keyword variants are left out
+        if (legacyFiles.Count > 0) AssetDatabase.ForceReserializeAssets(legacyFiles);
+        Debug.Log($"[NativeBuild] material keywords: {legacyFiles.Count} materials re-serialized");
+        Debug.Log($"[NativeBuild] material keywords: {changed} materials updated from their files");
+    }
+
     public static void BuildContent()
     {
         var target = EditorUserBuildSettings.activeBuildTarget;
@@ -154,6 +192,7 @@ public static class NativeBuild
         else Debug.LogWarning("[NativeBuild] no AOT metadata yet (build the shell for this target first)");
 
         // 3. bundles
+        SyncMaterialKeywords();
         var map = (Dictionary<string, object>)MiniJson(File.ReadAllText(Path.Combine(ProjectDir, BundleMapFile)));
         var builds = map.Select(kv => new AssetBundleBuild
         {

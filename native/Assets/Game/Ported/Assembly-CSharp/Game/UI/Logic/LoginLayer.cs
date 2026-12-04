@@ -185,7 +185,9 @@ namespace Game.UI.Logic
 		private string CreateVersionInfo()
 		{
 			Cfg_GlobalConfig_JsonData globalConfig = LoadConfigMgr.GetGlobalConfig("version");
-			return string.Format("{0} {1} ({2})  {3}", (SysPlatform.OSEnum)SysPlatform.GetOs(), globalConfig.value, AppInfo.SvnVersion, AppInfo.BuildDatae);
+			// REVIVAL: "v<content version>" (the live APK patches this format to "v{1}"). Original:
+			// string.Format("{0} {1} ({2})  {3}", (SysPlatform.OSEnum)SysPlatform.GetOs(), globalConfig.value, AppInfo.SvnVersion, AppInfo.BuildDatae)
+			return string.Format("v{1}", (SysPlatform.OSEnum)SysPlatform.GetOs(), globalConfig.value, AppInfo.SvnVersion, AppInfo.BuildDatae);
 		}
 
 		private IEnumerator AutoLogin()
@@ -344,7 +346,8 @@ namespace Game.UI.Logic
 
 		private bool CheckName(string name)
 		{
-			return new System.Text.RegularExpressions.Regex("^[A-Za-z0-9]+$").IsMatch(name);
+			return true;   // REVIVAL: guests log in without a name (the server identifies them by phoneUuid). Original:
+			// return new System.Text.RegularExpressions.Regex("^[A-Za-z0-9]+$").IsMatch(name);
 		}
 
 		private void ReplaceScene(bool haveBattle = false)

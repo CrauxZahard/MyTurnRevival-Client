@@ -1,6 +1,6 @@
-// Revival rewrite of the game's "Transparent/Model-NoLightTransparent-YCutout" from its compiled GLES3 programs (2.1 shaders.bundle).
-// Unlit _MainTex * _Color; alpha forced to 0 below world Y = _ModelWorldYPos (the part of the model under the cut line).
-// Render states (Blend, ColorMask, ZWrite, Cull, Stencil) as read from the original bundle.
+// Revival port of the game's "Transparent/Model-NoLightTransparent-YCutout", ported from the original's GLES3 code (2.1 shaders.bundle, every keyword variant).
+// Unlit _MainTex * _Color; alpha forced to 0 where world Y <= _ModelWorldYPos (the part of the model under the cut line).
+// Properties, tags and render state as in the original. Nothing left out.
 Shader "Transparent/Model-NoLightTransparent-YCutout" {
 	Properties {
 		_MainTex ("Texture", 2D) = "white" {}

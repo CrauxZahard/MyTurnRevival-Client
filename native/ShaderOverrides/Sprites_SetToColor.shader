@@ -1,7 +1,8 @@
-// Revival rewrite of the game's "Sprites/SetToColor" from its compiled GLES3 programs (2.1 shaders.bundle).
-// Same properties and render states (Blend/ZWrite/ZTest/Cull/ColorMask/Stencil from the original pass), so ripped materials work unchanged.
-// Sprite that blends towards the vertex colour as the vertex alpha drops (rgb = lerp(vertexColor.rgb, tex.rgb, vertexColor.a)),
-// alpha-tested on the texture alpha (_Cutoff), premultiplied output.
+// Revival port of the game's "Sprites/SetToColor", ported from the original's GLES3 code (2.1 shaders.bundle, every keyword variant).
+// Sprite that blends towards the vertex colour as the vertex alpha drops (rgb = lerp(vertexColor.rgb, tex.rgb, vertexColor.a),
+// vertex colour = v.color * _Color * _RendererColor), discarded where the texture alpha < _Cutoff, output premultiplied with
+// the texture alpha. PIXELSNAP_ON snaps to the pixel grid; ETC1_EXTERNAL_ALPHA: alpha = lerp(tex.a, _AlphaTex.r,
+// _EnableExternalAlpha) (off by default). Properties, flags, tags and render state as in the original. Nothing left out.
 Shader "Sprites/SetToColor" {
 	Properties {
 		[PerRendererData] _MainTex ("Sprite Texture", 2D) = "white" {}
@@ -25,7 +26,7 @@ Shader "Sprites/SetToColor" {
 			#pragma vertex vert
 			#pragma fragment frag
 			#pragma target 2.0
-			#pragma multi_compile_local _ PIXELSNAP_ON
+			#pragma multi_compile _ PIXELSNAP_ON
 			#pragma multi_compile _ ETC1_EXTERNAL_ALPHA
 			#include "UnityCG.cginc"
 

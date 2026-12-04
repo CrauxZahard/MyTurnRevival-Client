@@ -1,0 +1,16 @@
+{
+ "_comment": "Fatigue (states 28/29, dur_effect 1023): 'Skill and Gear cards cost +1'. The shipped script installed LE14_0, which the client's cost display (PvpCardBuffController.ResetCardPower: LE13/LE14 _0 + _<skill_type> of the card's hero, team and card) applies to EVERY card type, attack cards too; the server computes the cost the same way (engine.ts cardMp). Installing LE14_2 / LE14_4 / LE14_8 instead makes Fatigue hit Skill (2), derived Skill (4) and Gear (8) cards only, on both sides. 2026-12-01.",
+ "1023001": {
+  "id": 1023001,
+  "effect_id": 1023,
+  "needShow": 0,
+  "para1": "target=getNowState();",
+  "para2": "a=1;",
+  "para3": "lastingEffect(target,LE14_2,a);\nlastingEffect(target,LE14_4,a);\nlastingEffect(target,LE14_8,a);",
+  "hitFx": [],
+  "colorAnim": "",
+  "hitAudio": [],
+  "hitAnim": "",
+  "showInterval": 0.0
+ }
+}

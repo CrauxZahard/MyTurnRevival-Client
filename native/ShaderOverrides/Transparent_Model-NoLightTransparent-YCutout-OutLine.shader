@@ -1,10 +1,11 @@
-// Revival rewrite of the game's "Transparent/Model-NoLightTransparent-YCutout-OutLine" from its compiled GLES3 programs (2.1 shaders.bundle).
+// Revival port of the game's "Transparent/Model-NoLightTransparent-YCutout-OutLine", ported from the original's GLES3 code (2.1 shaders.bundle, every keyword variant).
 // Pass "OutLine": front-face-culled hull, vertices pushed along the object-space normal by _EdgeThickness, clip-space z
-// biased by _DepthBias, flat _OutLineColor; pass "ModelPass": unlit _MainTex * _Color. Both force alpha to 0 below world
-// Y = _ModelWorldYPos (the Y test uses the un-extruded world position, as in the original).
-// Not exact: the original adds _DepthBias to GL clip z (pushes the hull back); on reversed-Z platforms (D3D11/Metal/Vulkan)
-// the sign is flipped here so the hull still goes back.
-// Render states (Blend, ColorMask, ZWrite, Cull, Stencil) as read from the original bundle.
+// biased by _DepthBias, flat _OutLineColor; pass "ModelPass": unlit _MainTex * _Color. Both force alpha to 0 where world
+// Y <= _ModelWorldYPos (the Y test uses the un-extruded world position, as in the original).
+// Platform adaptation: the original adds _DepthBias to GL clip z (range -w..w), which moves window depth back by
+// 0.5 * _DepthBias / w. On reversed-Z platforms (D3D11/12, Metal, Vulkan; clip z range w..0) the same depth offset is
+// z -= 0.5 * _DepthBias, which is what is done there; on OpenGL the original's z += _DepthBias is kept.
+// Properties, tags and render state as in the original.
 Shader "Transparent/Model-NoLightTransparent-YCutout-OutLine" {
 	Properties {
 		_MainTex ("Texture", 2D) = "white" {}
@@ -43,7 +44,7 @@ Shader "Transparent/Model-NoLightTransparent-YCutout-OutLine" {
 				float3 extruded = v.normal * _EdgeThickness + v.vertex.xyz;
 				o.pos = mul(UNITY_MATRIX_VP, mul(unity_ObjectToWorld, float4(extruded, 1.0)));
 				#if defined(UNITY_REVERSED_Z)
-				o.pos.z -= _DepthBias;
+				o.pos.z -= 0.5 * _DepthBias;
 				#else
 				o.pos.z += _DepthBias;
 				#endif

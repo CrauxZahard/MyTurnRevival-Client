@@ -1,6 +1,8 @@
-// Revival rewrite of the game's "UI/Default UnZTest" from its compiled GLES3 programs (2.1 shaders.bundle).
-// Same properties and render states (Blend/ZWrite/ZTest/Cull/ColorMask/Stencil from the original pass), so ripped materials work unchanged.
-// Old (Unity 5.x) UI-Default body: tex * vertex colour * _Color, clip(alpha - 0.01); drawn in the Overlay queue with ZTest Always. No clip rect (the original has none).
+// Revival port of the game's "UI/Default UnZTest" from its original GLES3 code (2.1 shaders.bundle, every keyword variant, via tools/shader_source.py).
+// Same properties, tags and render states (Blend/ZWrite/ZTest/Cull/ColorMask/Stencil from the original pass), so ripped materials work unchanged.
+// Nothing of the original left out.
+// Old (Unity 5.x) UI-Default body: tex * (vertex colour * _Color in the vertex stage), discard if tex.a * colour.a < 0.01;
+// Overlay queue, ZTest Always. No keywords, no _TextureSampleAdd, no clip rect (the original has none).
 Shader "UI/Default UnZTest" {
 	Properties {
 		[PerRendererData] _MainTex ("Sprite Texture", 2D) = "white" {}

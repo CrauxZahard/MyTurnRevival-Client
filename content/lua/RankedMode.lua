@@ -21,7 +21,8 @@
 --
 -- Messages (revival-only id range 9100-9199, schema registered here and in rankedmode.ts):
 --   9103 {set 0 query / 1 set, ranked 0|1} -> {ranked}
---   push 9104 {ranked, battleId} right before a Standard battle's result (1444): whether that battle was Ranked
+--   push 9104 {ranked, battleId, crystals} right before a battle's result (1444): whether that battle was Ranked, and the
+--   crystals it gave (the victory screen shows only gold: a Crystal entry is added next to it)
 
 RankedMode = RankedMode or {}
 local M = RankedMode
@@ -36,7 +37,15 @@ local DRAFT_PIC = 'Assets/HotRes/UI/UI_Lobby/UI_Lobby_Main/UI_Lobby_Main_ModeSel
 local PAD = 60 -- left/right margin of the card row inside the scroll content
 
 local CHOOSER_NAMES = { 'UI_Lobby_ChooseLineUp_Prefab(Clone)', 'UI_Lobby_ChooseLineUp_Prefab' }
+local INIT_NAMES = { 'UI_Battle_InitCard_Dialog_Prefab(Clone)', 'UI_Battle_InitCard_Dialog_Prefab' }
+local TIPS_NAMES = { 'UI_Battle_RoleInfo_Tips_Prefab(Clone)', 'UI_Battle_RoleInfo_Tips_Prefab' }
+local BATTLE_NAMES = { 'UI_Battle_MainLayer_Prefab(Clone)', 'UI_Battle_MainLayer_Prefab' }
 local RESULT_NAMES = { 'UI_Battle_ResultInfoLayer_Prefab(Clone)', 'UI_Battle_ResultInfoLayer_Prefab' }
+local VICTORY_NAMES = { 'UI_Battle_ResultLayer_Prefab(Clone)', 'UI_Battle_ResultLayer_Prefab' }
+local CRYSTAL_ICON = 'Assets/HotRes/UI/UI_Common/UI_Common_Icon/UI_Common_Icon_Diamond.png'
+local CRYSTAL_NAME = 'RevivalCrystals'
+local SCROLL_NAMES = { 'UI_Common_Scroll_Dialog_Prefab(Clone)', 'UI_Common_Scroll_Dialog_Prefab' }
+local KEY_RANK_RULES = 'UI_Lobby_PVP_Idle_InfoContent' -- the game's Standard rules text: it describes the ranks
 
 -- Cfg_Language keys: "Ranked" (排位赛 / 排位賽 / Ranked / ランクマッチ, also the language probe), "Standard", the chooser title
 local KEY_RANKED = 'UI_Battle_ResultInfoLayer_Prefab_5'
@@ -47,24 +56,68 @@ local PROBE = { ['排位赛'] = 'zh', ['排位賽'] = 'zht', ['ランクマッ�
 -- our own texts per language (no Cfg_Language row says these); standard/ranked are fallbacks for missing Cfg_Language rows
 local TEXTS = {
 	en = {
-		standard = 'Standard', ranked = 'Ranked', rankedMode = 'Ranked mode',
+		standard = 'Standard', ranked = 'Ranked', rankedMode = 'Ranked mode', crystal = 'Crystal',
 		standardTips = 'Play your saved deck\nJust for fun:\nyour rank stays the same',
 		rankedTips = 'Play your saved deck\nWins and losses\nchange your rank',
+		rankedTitle = 'About Ranked',
+		standardInfo = [[<size=21><size=28><color=#5b2c18>[Standard]</color></size>
+    · Play your saved deck against other players (or the AI when no one is free)
+    · Just for fun: wins and losses don't change your rank
+    · Card stars, Star Road stars and gold are earned as usual
+<size=28><color=#5b2c18>[Ranked]</color></size>
+    · Want your games to count? Pick the Ranked card: same rules, and your rank moves</size>]],
+		rankedHead = [[<size=28><color=#5b2c18>[Ranked]</color></size>
+    · Play your saved deck: wins and losses change your rank
+    · You only meet other Ranked players (or the AI when no one is free)
+]],
 	},
 	zh = {
-		standard = '标准模式', ranked = '排位赛', rankedMode = '排位模式',
+		standard = '标准模式', ranked = '排位赛', rankedMode = '排位模式', crystal = '水晶',
 		standardTips = '使用你保存的卡组\n休闲娱乐：\n段位不会变化',
 		rankedTips = '使用你保存的卡组\n胜负将会\n影响你的段位',
+		rankedTitle = '排位赛说明',
+		standardInfo = [[<size=21><size=28><color=#5b2c18>[标准模式]</color></size>
+    · 使用你保存的卡组与其他玩家对战（无人匹配时为AI）
+    · 休闲娱乐：胜负不会影响段位
+    · 卡牌星级、星光之路星数与金币照常获得
+<size=28><color=#5b2c18>[排位赛]</color></size>
+    · 想让对局计入段位？请选择排位赛：规则相同，段位会变化</size>]],
+		rankedHead = [[<size=28><color=#5b2c18>[排位赛]</color></size>
+    · 使用你保存的卡组对战：胜负会影响段位
+    · 只会匹配到同样选择排位赛的玩家（无人匹配时为AI）
+]],
 	},
 	zht = {
-		standard = '標準模式', ranked = '排位賽', rankedMode = '排位模式',
+		standard = '標準模式', ranked = '排位賽', rankedMode = '排位模式', crystal = '水晶',
 		standardTips = '使用你保存的卡組\n休閒娛樂：\n段位不會變化',
 		rankedTips = '使用你保存的卡組\n勝負將會\n影響你的段位',
+		rankedTitle = '排位賽說明',
+		standardInfo = [[<size=21><size=28><color=#5b2c18>[標準模式]</color></size>
+    · 使用你保存的卡組與其他玩家對戰（無人匹配時為AI）
+    · 休閒娛樂：勝負不會影響段位
+    · 卡牌星級、星光之路星數與金幣照常獲得
+<size=28><color=#5b2c18>[排位賽]</color></size>
+    · 想讓對局計入段位？請選擇排位賽：規則相同，段位會變化</size>]],
+		rankedHead = [[<size=28><color=#5b2c18>[排位賽]</color></size>
+    · 使用你保存的卡組對戰：勝負會影響段位
+    · 只會匹配到同樣選擇排位賽的玩家（無人匹配時為AI）
+]],
 	},
 	ja = {
-		standard = 'レギュラー', ranked = 'ランクマッチ', rankedMode = 'ランクマッチ',
+		standard = 'レギュラー', ranked = 'ランクマッチ', rankedMode = 'ランクマッチ', crystal = 'ダイヤ',
 		standardTips = '保存したデッキで対戦\n気軽に楽しもう：\nランクは変動しません',
 		rankedTips = '保存したデッキで対戦\n勝敗によって\nランクが変動します',
+		rankedTitle = 'ランクマッチについて',
+		standardInfo = [[<size=21><size=28><color=#5b2c18>[レギュラー]</color></size>
+    · 保存したデッキで他のプレイヤーと対戦（相手がいない時はAI）
+    · 気軽に楽しもう：勝敗でランクは変動しません
+    · カードのスター、スターロードのスター、ゴールドは通常どおり獲得できます
+<size=28><color=#5b2c18>[ランクマッチ]</color></size>
+    · ランクを上げたいならランクマッチを選ぼう：ルールは同じで、ランクが変動します</size>]],
+		rankedHead = [[<size=28><color=#5b2c18>[ランクマッチ]</color></size>
+    · 保存したデッキで対戦：勝敗によってランクが変動します
+    · 対戦相手はランクマッチを選んだプレイヤーのみ（相手がいない時はAI）
+]],
 	},
 }
 
@@ -73,7 +126,7 @@ syntax = "proto3";
 package Protocol;
 message request9103 { int32 set = 1; int32 ranked = 2; }
 message response9103 { int32 ranked = 1; }
-message response9104 { int32 ranked = 1; string battleId = 2; }
+message response9104 { int32 ranked = 1; string battleId = 2; int32 crystals = 3; }
 ]]
 
 local function log(msg)
@@ -165,7 +218,67 @@ function M:OnInit()
 		if not ok2 then log('tick: ' .. tostring(err2)) end
 	end, 0.3, -1, true)
 	self.timer:Start()
+	-- the timer alone let a freshly opened mode panel show its original three cards for a moment; LateUpdate runs after the
+	-- game's own work and before the frame is drawn, so a layer that opened this frame is patched before it is ever shown.
+	-- Only frames where the UI root's child count changed run the full tick (it does several GameObject.Find calls).
+	self.rootCount = -1
+	self.late = LateUpdateBeat:CreateListener(M.Late, M)
+	LateUpdateBeat:AddListener(self.late)
 	log('ready')
+end
+
+function M:Late()
+	local root = self.root
+	if root == nil or tolua.isnull(root) then
+		local ok, r = pcall(function() return Game.UI.UIMgr.LayerManager.GetInstance():GetRootCanvas() end)
+		root = ok and r or nil
+		self.root = root
+	end
+	if root == nil then return end
+	-- the result screen switches its reward row on a moment after it opens (animation), with nothing else changing: until the
+	-- result after a 9104 has been handled, look every frame (one Find)
+	if self.resultPending then
+		local okV, errV = pcall(M.TickVictory, M)
+		if not okV then log('result: ' .. tostring(errV)) self.resultPending = false end
+	end
+	local n = root.childCount
+	if n == self.rootCount then return end
+	self.rootCount = n
+	local ok, err = pcall(M.Tick, M)
+	if not ok then log('late tick: ' .. tostring(err)) end
+	ok, err = pcall(M.BattleScreen, M)
+	if not ok then log('battle screen: ' .. tostring(err)) end
+end
+
+-- The battle screen opened: tell the server (request1605 ty 100), which then deals the opening hand. The client reports its
+-- battle state by itself only in some modes; event stages and skin trials report theirs before the battle exists and so sat on
+-- the server's 12 s fallback. Sent once per opening (a screen that stays open sends nothing more).
+function M:BattleScreen()
+	local go = findAny(BATTLE_NAMES)
+	local up = go ~= nil and go.activeInHierarchy
+	if up and not self.battleUp then
+		local ok, data = pcall(function() return require('pb').encode('Protocol.request1605', { ty = 100 }) end)
+		if not ok or data == nil then data = string.char(8, 100) end -- field 1 (ty), varint 100
+		Tools.Singleton_Game_Manager_PBNetMgr.Ref():LuaSendMessage(1605, data, nil, false)
+		log('battle screen up')
+	end
+	self.battleUp = up
+	-- A hero info popup (BattleRoleInfoTips) opened before the starting-hand dialog stays drawn above it, and its tap-to-close
+	-- closed the starting-hand dialog instead (the top layer), leaving no Confirm button. Hide the popup while the dialog is up
+	-- and show it again afterwards (it is still an open layer: the game would not open another one, "Can not add same layer").
+	local init = findAny(INIT_NAMES)
+	local initUp = init ~= nil and init.activeInHierarchy
+	if initUp then
+		local tips = findAny(TIPS_NAMES)
+		if tips ~= nil and tips.activeSelf then
+			tips:SetActive(false)
+			self.hiddenTips = tips
+			log('hero info hidden for the starting hand')
+		end
+	elseif self.hiddenTips ~= nil then
+		if not tolua.isnull(self.hiddenTips) then self.hiddenTips:SetActive(true) end
+		self.hiddenTips = nil
+	end
 end
 
 function M:Reset()
@@ -187,7 +300,105 @@ end
 function M.OnBattleMode(retCode, tb)
 	if retCode ~= 0 or tb == nil then return end
 	M.lastBattleRanked = tb.ranked or 0
-	log('battle ' .. tostring(tb.battleId) .. ' ranked = ' .. M.lastBattleRanked)
+	M.lastCrystals = tb.crystals or 0
+	M.resultPending = true -- the result screen that follows gets (or hides) its crystal row
+	log('battle ' .. tostring(tb.battleId) .. ' ranked = ' .. M.lastBattleRanked .. ', crystals = ' .. M.lastCrystals)
+end
+
+-- Battle result screen (UI_Battle_ResultLayer_Prefab, C# UxBattleResultLayer): its reward row (Panel/PanelRewardInfo/AddLayout,
+-- a centred HorizontalLayoutGroup with Exp and Gold: "+N Gold") has nothing for crystals. When the battle gave crystals (9104),
+-- a copy of that row goes right under it (PanelRewardInfo is a VerticalLayoutGroup) with only the Gold entry, showing the
+-- crystal icon and "+N Crystal". The copy loses the number animation and language components, which C# would drive or reset.
+function M:TickVictory()
+	if not self.resultPending then return end
+	local layer = findAny(VICTORY_NAMES)
+	if layer == nil then return end
+	local panel = layer.transform:Find('Panel/PanelRewardInfo')
+	if panel == nil then return end
+	local row = panel:Find('AddLayout')
+	if row == nil or not row.gameObject.activeInHierarchy then return end
+	self.resultPending = false
+	local c = panel:Find(CRYSTAL_NAME)
+	if (self.lastCrystals or 0) <= 0 then
+		if c ~= nil then c.gameObject:SetActive(false) end -- a reused result screen: no crystals this time
+		return
+	end
+	if c == nil then
+		local go = UnityEngine.Object.Instantiate(row.gameObject)
+		go.name = CRYSTAL_NAME
+		go.transform:SetParent(panel, false)
+		go.transform:SetSiblingIndex(row:GetSiblingIndex() + 1)
+		c = go.transform
+		local comps = go:GetComponentsInChildren(typeof(UnityEngine.MonoBehaviour), true)
+		for i = 0, comps.Length - 1 do
+			local x = comps[i]
+			local n = tostring(x)
+			if string.find(n, 'UINumberAnim', 1, true) or string.find(n, 'LanguageTextTools', 1, true) then UnityEngine.Object.Destroy(x) end
+		end
+		for k = 0, c.childCount - 1 do
+			local x = c:GetChild(k)
+			x.gameObject:SetActive(x.name == 'Gold')
+		end
+		-- the row fades in by animation (CanvasGroup alpha on its parts); the copy is not animated: show it as it ends
+		local groups = go:GetComponentsInChildren(typeof(UnityEngine.CanvasGroup), true)
+		for i = 0, groups.Length - 1 do groups[i].alpha = 1 end
+		local anims = go:GetComponentsInChildren(typeof(UnityEngine.Animator), true)
+		for i = 0, anims.Length - 1 do anims[i].enabled = false end
+		local icon = c:Find('Gold/Icon')
+		if icon ~= nil then
+			local ok, sp = pcall(function() return Game.Manager.AssetBundleManager.Instance:LuaLoadSprite(CRYSTAL_ICON) end)
+			local img = icon:GetComponent(typeof(UnityEngine.UI.Image))
+			if ok and sp ~= nil and img ~= nil then img.sprite = sp end
+		end
+	end
+	c.gameObject:SetActive(true)
+	local icon = c:Find('Gold/Icon')
+	if icon ~= nil then
+		setText(icon, 'TextActiveValue', tostring(self.lastCrystals))
+		setText(icon, 'TextActive', cfgText('itemName_diamond') or T('crystal'))
+	end
+end
+
+-- the rules popup (UI_Common_Scroll_Dialog_Prefab) opened from a mode card's info button: our text for that card
+function M:TickInfo()
+	if self.infoFor == nil then return end
+	local pop = findAny(SCROLL_NAMES)
+	if pop == nil then
+		if self.infoSeen then self.infoFor, self.infoSeen = nil, nil end -- closed
+		return
+	end
+	self.infoSeen = true
+	local bg = pop.transform:Find('Panel/Bg')
+	if bg == nil then return end
+	local content = bg:Find('Scroll View/Viewport/Content')
+	local msg = content ~= nil and child(content, 'TxtMsg') or nil -- the client renames it TxtMsg_AutoReSize
+	-- the game's rules text as the client shows it: its size tags come back scaled (21/28 -> 42/56 here), so ours use the
+	-- same numbers; it is "<size=O><size=H>[Preset decks]...<size=H>[Ranks]...</size>"
+	local rules = cfgText(KEY_RANK_RULES) or ''
+	local outer = string.match(rules, '^<size=(%d+)>') or '21'
+	local head = string.match(rules, '^<size=%d+><size=(%d+)>') or '28'
+	local function sized(str)
+		str = string.gsub(str, '<size=21>', '<size=' .. outer .. '>')
+		return (string.gsub(str, '<size=28>', '<size=' .. head .. '>'))
+	end
+	local want
+	if self.infoFor == 'ranked' then
+		setText(bg, 'TextTitle', T('rankedTitle'))
+		-- keep the "[Ranks]" part (from the second heading on, with the outer </size> at its end), our Ranked part first
+		local mark = '<size=' .. head .. '><color=#5b2c18>'
+		local first = string.find(rules, mark, 1, true)
+		local second = first and string.find(rules, mark, first + 1, true) or nil
+		local ranks = second and string.sub(rules, second) or ''
+		ranks = string.gsub(ranks, 'Standard has 15 ranks', 'Ranked has 15 ranks')
+		want = '<size=' .. outer .. '>' .. sized(T('rankedHead')) .. ranks
+		if second == nil then want = want .. '</size>' end
+	else
+		want = sized(T('standardInfo'))
+	end
+	if msg ~= nil then
+		local t = msg:GetComponent(typeof(UnityEngine.UI.Text))
+		if t ~= nil and t.text ~= want then t.text = want end
+	end
 end
 
 -- result screen banner and deck chooser title
@@ -223,7 +434,64 @@ function M:TickTitles()
 	if want ~= nil and t.text ~= want then t.text = want end
 end
 
+-- Dropdown lists (leaderboard month pickers): the template's Viewport is inset by 60 px (anchored to the list's edges, offsets
+-- top -14 / total -60), but UnityEngine.UI.Dropdown sizes the list to the rows alone (55 px for one row), so the Viewport got a
+-- negative height and its Mask hid every row: the list opened as an empty plank. Stretch the Viewport over the list instead.
+function M:FixDropdownList()
+	local dl = UnityEngine.GameObject.Find('Dropdown List')
+	if dl == nil or tolua.isnull(dl) or self.fixedList == dl then return end
+	self.fixedList = dl
+	local vp = dl.transform:Find('Viewport')
+	if vp == nil then return end
+	local rt = vp:GetComponent(typeof(UnityEngine.RectTransform))
+	rt.offsetMin = Vector2.New(0, 0)
+	rt.offsetMax = Vector2.New(0, 0)
+	-- the list is also sized for one row only: make it as tall as its rows (top edge kept)
+	local content = vp:Find('Content')
+	local list = dl:GetComponent(typeof(UnityEngine.RectTransform))
+	if content ~= nil then
+		local h = content:GetComponent(typeof(UnityEngine.RectTransform)).sizeDelta.y
+		local old = list.sizeDelta.y
+		if h > old then
+			local pivotY = list.pivot.y
+			list.sizeDelta = Vector2.New(list.sizeDelta.x, h)
+			local p = list.anchoredPosition
+			list.anchoredPosition = Vector2.New(p.x, p.y - (h - old) * (1 - pivotY))
+		end
+	end
+end
+
+-- Collection shop: the card scales its icon by a per-item-type table (UIShopCollectingItem._scaleParams) that has no entry for
+-- portraits (the original shop never sold them), so a Mini portrait in the random cosmetic slot got scale 0 and showed only
+-- the sunburst. Give portrait icons (sprite SglPic_Portrait_*) still at scale 0 the monument scale, 1. Checked every 10 ticks
+-- while the shop is open.
+local SHOP_NAMES = { 'UI_Lobby_Shop_Prefab(Clone)', 'UI_Lobby_Shop_Prefab' }
+function M:FixShopPortraits()
+	self.shopTick = (self.shopTick or 0) + 1
+	if self.shopTick % 10 ~= 0 then return end
+	local shop = findAny(SHOP_NAMES)
+	if shop == nil then return end
+	local imgs = shop:GetComponentsInChildren(typeof(UnityEngine.UI.Image), true)
+	for i = 0, imgs.Length - 1 do
+		local img = imgs[i]
+		local tr = img.transform
+		if tr.localScale.x < 0.001 then
+			local sp = img.sprite
+			if sp ~= nil and string.find(sp.name, 'SglPic_Portrait_', 1, true) == 1 then
+				tr.localScale = Vector3.New(1, 1, 1)
+			end
+		end
+	end
+end
+
 function M:Tick()
+	pcall(M.FixDropdownList, M)
+	local okS, errS = pcall(M.FixShopPortraits, M)
+	if not okS then log('shop portraits: ' .. tostring(errS)) end
+	local okV, errV = pcall(M.TickVictory, M)
+	if not okV then log('victory: ' .. tostring(errV)) end
+	local okI, errI = pcall(M.TickInfo, M)
+	if not okI then log('info: ' .. tostring(errI)) end
 	local okT, errT = pcall(M.TickTitles, M)
 	if not okT then log('titles: ' .. tostring(errT)) end
 	-- lobby: ask once per lobby instance (relogin, other account), keep the title in step
@@ -272,8 +540,31 @@ function M:Patch(panel, grid)
 	card.transform:SetSiblingIndex(normal:GetSiblingIndex() + 1)
 	stripLang(card.transform)
 	stripLang(normal)
+	-- info buttons: both open the Standard card's rules popup (C#); TickInfo then puts in the text for the card that opened it
+	-- (Standard: casual play; Ranked: the game's rank rules)
 	local info = card.transform:Find('BtnInfo')
-	if info ~= nil then info.gameObject:SetActive(false) end -- its rules popup belongs to the Standard card
+	local normalInfo = normal:Find('BtnInfo')
+	local normalInfoBtn = normalInfo ~= nil and normalInfo:GetComponent(typeof(UnityEngine.UI.Button)) or nil
+	if info ~= nil then
+		local infoBtn = info:GetComponent(typeof(UnityEngine.UI.Button))
+		if infoBtn == nil or normalInfoBtn == nil then
+			info.gameObject:SetActive(false)
+		else
+			infoBtn.onClick:RemoveAllListeners()
+			infoBtn.onClick:AddListener(function()
+				M.infoFor = 'ranked'
+				M.forwardingInfo = true
+				local ok, err = pcall(function() normalInfoBtn.onClick:Invoke() end)
+				M.forwardingInfo = false
+				if not ok then log('info click: ' .. tostring(err)) end
+			end)
+		end
+	end
+	if normalInfoBtn ~= nil then
+		normalInfoBtn.onClick:AddListener(function()
+			if not M.forwardingInfo then M.infoFor = 'standard' end
+		end)
+	end
 
 	-- clicks: tell the server, then run the Standard card's own click (C#: lobby type 0, closes the panel)
 	local normalBtn = normal:GetComponent(typeof(UnityEngine.UI.Button))
@@ -320,7 +611,8 @@ function M:Patch(panel, grid)
 	sr.vertical = false
 	sr.horizontalNormalizedPosition = 0
 	self.panel = panel
-	log('mode panel: ' .. i .. ' cards, step ' .. step .. ', cell ' .. cellW .. 'x' .. cellH)
+	log('mode panel: ' .. i .. ' cards, step ' .. step .. ', cell ' .. cellW .. 'x' .. cellH .. ', parent '
+		.. tostring(panel.transform.parent and panel.transform.parent.name) .. ', root children ' .. tostring(self.rootCount))
 end
 
 local sprites = {}

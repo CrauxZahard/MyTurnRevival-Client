@@ -1,6 +1,7 @@
-// Revival rewrite of the game's "Custom/Shader_UI_Gray" from its compiled GLES3 programs (2.1 shaders.bundle).
-// Same properties and render states (Blend/ZWrite/ZTest/Cull/ColorMask/Stencil from the original pass), so ripped materials work unchanged.
-// UI-Default (2017) with greyscale output: rgb = dot(colour.rgb, (0.222, 0.707, 0.071)); uses _MainTex_ST.
+// Revival port of the game's "Custom/Shader_UI_Gray", ported from the original's GLES3 code (2.1 shaders.bundle, every keyword variant).
+// UI-Default (2018) with greyscale output: rgb = dot(((tex + _TextureSampleAdd) * vertex colour * _Color).rgb,
+// (0.222, 0.707, 0.071)); uses _MainTex_ST. UNITY_UI_CLIP_RECT multiplies alpha by the _ClipRect test on the object-space
+// position; UNITY_UI_ALPHACLIP discards where alpha < 0.001. Properties, flags, tags and render state as in the original.
 Shader "Custom/Shader_UI_Gray" {
 	Properties {
 		[PerRendererData] _MainTex ("Sprite Texture", 2D) = "white" {}
@@ -37,8 +38,8 @@ Shader "Custom/Shader_UI_Gray" {
 			#pragma target 2.0
 			#include "UnityCG.cginc"
 			#include "UnityUI.cginc"
-			#pragma multi_compile_local _ UNITY_UI_CLIP_RECT
-			#pragma multi_compile_local _ UNITY_UI_ALPHACLIP
+			#pragma multi_compile _ UNITY_UI_CLIP_RECT
+			#pragma multi_compile _ UNITY_UI_ALPHACLIP
 
 			sampler2D _MainTex;
 			float4 _MainTex_ST;

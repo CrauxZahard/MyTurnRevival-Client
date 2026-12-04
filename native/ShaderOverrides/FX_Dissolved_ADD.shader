@@ -1,4 +1,4 @@
-// Revival rewrite of the game's "FX/Dissolved ADD" from its compiled GLES3 programs (2.1 shaders.bundle).
+// Revival port of the game's "FX/Dissolved ADD", from the original's GLES3 code (2.1 shaders.bundle; checked against it, every variant).
 // ShaderForge cutout dissolve: discards where _node_5286.r + _Power - vertex alpha - 0.5 < 0; the surviving pixels are a flat
 // vertex rgb * _node_1703.rgb (the texture only drives the cutout), alpha 1. AlphaTest queue, depth writes on, as exported.
 // The forward-base lighting variants are dropped (the effect uses no lighting). CustomEditor "ShaderForgeMaterialInspector"
@@ -15,7 +15,7 @@ Shader "FX/Dissolved ADD" {
 
 		Pass {
 			Name "FORWARD"
-			Tags { "LightMode"="ForwardBase" "Queue"="AlphaTest" "RenderType"="TransparentCutout" }
+			Tags { "LightMode"="ForwardBase" "Queue"="AlphaTest" "RenderType"="TransparentCutout" "ShadowSupport"="True" }
 			Blend One One
 			Cull Off
 

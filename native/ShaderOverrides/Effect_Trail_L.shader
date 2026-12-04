@@ -1,15 +1,15 @@
-// Revival rewrite of the game's "Effect/Trail_L" from its compiled GLES3 programs (2.1 shaders.bundle).
+// Revival port of the game's "Effect/Trail_L", from the original's GLES3 code (2.1 shaders.bundle; checked against it, every variant).
 // Alpha-blended trail: a noise offset (_noise R*A * _noise_int) scaled by a falloff (1 - u)^_noise_range, U remapped as 3u - 2 and pushed +offset;
 // rgb = _MainTex.rgb * _Color.rgb, alpha = saturate((1 - falloff * noise) * _MainTex.a * _Color.a). No vertex color.
 // _Cutoff is declared but unused, as in the original. Render states from the original bundle (_states.json).
 Shader "Effect/Trail_L" {
 	Properties {
 		_MainTex ("MainTex", 2D) = "white" {}
-		_Color ("Color", Color) = (1,1,1,1)
+		[HDR] _Color ("Color", Color) = (1,1,1,1)
 		_noise ("noise", 2D) = "white" {}
 		_noise_int ("noise_int", Float) = 0
 		_noise_range ("noise_range", Float) = 11
-		_Cutoff ("Alpha cutoff", Range(0, 1)) = 0.5
+		[HideInInspector] _Cutoff ("Alpha cutoff", Range(0, 1)) = 0.5
 	}
 	SubShader {
 		Tags { "IgnoreProjector"="True" "Queue"="Transparent" "RenderType"="Transparent" }

@@ -1,5 +1,6 @@
-// Revival rewrite of the game's "UI/Tex_UV_Move" from its compiled GLES3 programs (2.1 shaders.bundle).
-// Same properties and render states (Blend/ZWrite/ZTest/Cull/ColorMask/Stencil from the original pass), so ripped materials work unchanged.
+// Revival port of the game's "UI/Tex_UV_Move" from its original GLES3 code (2.1 shaders.bundle, every keyword variant, via tools/shader_source.py).
+// Same properties, tags and render states (Blend/ZWrite/ZTest/Cull/ColorMask/Stencil from the original pass), so ripped materials work unchanged.
+// Nothing of the original left out.
 // Opaque wobble: s = sin(uv.x * _F + _Time.x * 4); colour = (tex(uv + _A * s) + tex(uv - 3 * _A * s)) * 0.5.
 // The original has no tags and default states (opaque, ZWrite On, Cull Back) and ignores _MainTex_ST; kept as is.
 Shader "UI/Tex_UV_Move" {

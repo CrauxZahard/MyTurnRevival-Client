@@ -1,7 +1,7 @@
-// Revival rewrite of the game's "Custom/UIBlur" from its compiled GLES3 programs (2.1 shaders.bundle).
-// Same properties and render states (Blend/ZWrite/ZTest/Cull/ColorMask/Stencil from the original pass), so ripped materials work unchanged.
+// Revival port of the game's "Custom/UIBlur", ported from the original's GLES3 code (2.1 shaders.bundle, every keyword variant).
 // 5-tap blur (centre + 4 diagonals at _BlurRadius texels) of _MainTex, sampled in screen space: uv = (clip.xy + clip.w) * 0.5
-// (no divide by w, no _ProjectionParams flip: the original computes it exactly so), times _Color, averaged. Opaque (Blend Off).
+// (no divide by w, no _ProjectionParams flip: the original computes it exactly so), each tap times _Color, averaged (* 0.2).
+// Opaque (Blend One Zero), ZTest Off. No GrabPass: the original has one program pass only and samples _MainTex.
 // Note: like the original, no y-flip handling; if the source is a D3D render texture sampled upside down, that is the original
 // GLES behaviour carried over unchanged.
 Shader "Custom/UIBlur" {

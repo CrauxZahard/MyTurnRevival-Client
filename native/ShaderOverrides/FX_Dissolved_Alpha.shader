@@ -1,4 +1,4 @@
-// Revival rewrite of the game's "FX/Dissolved Alpha" from its compiled GLES3 programs (2.1 shaders.bundle).
+// Revival port of the game's "FX/Dissolved Alpha", from the original's GLES3 code (2.1 shaders.bundle; checked against it, every variant).
 // ShaderForge dissolve: discards where _node_5286.r + _Power - vertex alpha - 0.5 < 0; the surviving pixels are
 // vertex rgb * _node_1703.rgb with the texture's alpha.
 // The forward-base lighting variants are dropped (the effect uses no lighting). CustomEditor "ShaderForgeMaterialInspector"
@@ -15,7 +15,7 @@ Shader "FX/Dissolved Alpha" {
 
 		Pass {
 			Name "FORWARD"
-			Tags { "LightMode"="ForwardBase" "IgnoreProjector"="True" "Queue"="Transparent" "RenderType"="Transparent" }
+			Tags { "LightMode"="ForwardBase" "IgnoreProjector"="True" "Queue"="Transparent" "RenderType"="Transparent" "ShadowSupport"="True" }
 			Blend SrcAlpha OneMinusSrcAlpha
 			Cull Off
 			ZWrite Off

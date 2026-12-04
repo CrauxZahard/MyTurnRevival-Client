@@ -23,6 +23,12 @@ const ice = () => {
 const d1 = ice(), d2 = ice(), d3 = ice();
 console.log(`Ice Scroll damage: fresh ${d1}, on Frost ${d2}, again ${d3}`);
 let ok = d2 === 2 * d1 && d3 === d1;
+// The used-up doubling keeps LE113 in the Frost state: the client draws the ice on the attack cards from it and removes the
+// ice only when a state carrying LE113 goes away (a ty-3 update without LE113 left the ice behind after Frost ended).
+const frostSt = foe.states.find((s) => Number(s.cfg.state_id) === 11);
+const keeps = !!frostSt?.seq.some((q) => q.key === 'LE113');
+console.log(`Frost still carries LE113 after the doubled hit: ${keeps}`);
+ok = ok && keeps;
 // Frostbite: give the foe attack cards, apply Frost three times (Frost wears off in between)
 b.cardsNow = [new BCard('atk1', 100110, b, foe), new BCard('atk2', 100110, b, foe), new BCard('sk', 100120, b, foe)];
 const stacks = () => foe.states.find((s) => Number(s.cfg.state_id) === 68)?.nowStack ?? 0;

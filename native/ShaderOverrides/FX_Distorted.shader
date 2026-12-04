@@ -1,4 +1,4 @@
-// Revival rewrite of the game's "FX/Distorted" from its compiled GLES3 programs (2.1 shaders.bundle).
+// Revival port of the game's "FX/Distorted", from the original's GLES3 code (2.1 shaders.bundle; checked against it, every variant).
 // ShaderForge GrabPass heat-haze: the screen behind is sampled at screen UV + (normal map xy, read at mip _node_8387)
 // * vertex alpha * _node_6810, and darkened by (1 - _node_3659); alpha 1. _Cutoff is declared but unused, as in the original.
 // The vertex stage's unused world normal/tangent/binormal outputs and the forward-base lighting variants are dropped (the
@@ -21,7 +21,7 @@ Shader "FX/Distorted" {
 
 		Pass {
 			Name "FORWARD"
-			Tags { "LightMode"="ForwardBase" "IgnoreProjector"="True" "Queue"="Transparent" "RenderType"="Transparent" }
+			Tags { "LightMode"="ForwardBase" "IgnoreProjector"="True" "Queue"="Transparent" "RenderType"="Transparent" "ShadowSupport"="True" }
 			Blend One OneMinusSrcAlpha
 			Cull Off
 			ZWrite Off
