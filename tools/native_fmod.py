@@ -8,9 +8,12 @@ What goes in (the runtime the original used, in the player/shell, not in the hot
 run P/Invoke from hot-update code):
   - src/Runtime (FMODUnity: RuntimeManager, Settings, StudioListener, ...), src/Runtime/wrapper (fmod*.cs), Timeline
   - addons/ResonanceAudio/Scripts (the original had FmodResonanceAudio too)
-  - lib/win/x86_64, lib/android/arm64-v8a + armeabi-v7a, with the package's import settings (.meta)
+  - lib/win/x86_64, lib/android/arm64-v8a + armeabi-v7a + fmod.jar (org.fmod.FMOD: RuntimeManager initialises FMOD with
+    the activity through it), with the package's import settings (.meta)
   - FMODUnity.asmdef (Game references it), Resources/FMODStudioSettings.asset = the original's settings (decoded from
     the 2.1 player data: project "MytrunFmod", BankLoadType None: the game loads its banks itself from the bundles)
+Patched: RuntimeUtils.EnforceLibraryOrder loads the libraries through native/Assets/Plugins/Android/NativeLibs.java
+(see there; Unity 6 runs the player on a native thread).
 Not installed: the editor integration (event browser, bank import; the banks come from the asset bundles), other
 platforms, fmodplugins.cpp (iOS).
 tools/native_import.py drops the rip's FMOD stubs and points scene references at these scripts.
@@ -25,7 +28,8 @@ ROOT = Path(__file__).resolve().parent.parent
 DEST = ROOT / 'native' / 'Assets' / 'Plugins' / 'FMOD'
 KEEP = ('Assets/Plugins/FMOD/src/Runtime/', 'Assets/Plugins/FMOD/addons/ResonanceAudio/Scripts/',
         'Assets/Plugins/FMOD/lib/win/x86_64/', 'Assets/Plugins/FMOD/lib/android/arm64-v8a/',
-        'Assets/Plugins/FMOD/lib/android/armeabi-v7a/', 'Assets/Plugins/FMOD/LICENSE.TXT')
+        'Assets/Plugins/FMOD/lib/android/armeabi-v7a/', 'Assets/Plugins/FMOD/lib/android/fmod.jar',
+        'Assets/Plugins/FMOD/LICENSE.TXT')
 SKIP = ('fmodplugins.cpp',)
 SETTINGS_GUID = 'eef8d824ea7b63742966aaa0e94ac383'   # src/Runtime/Settings.cs in the 2.00.09 package
 
@@ -130,6 +134,16 @@ def main():
             n += 1
     if n < 20:
         sys.exit(f'{pkg}: only {n} files matched; is this the FMOD for Unity 2.00.09 package?')
+    # Android: RuntimeUtils.EnforceLibraryOrder loads libfmod/libfmodstudio with java.lang.System.loadLibrary through JNI.
+    # From Unity 6's main thread (a native thread under GameActivity) that searches the system namespace and fails;
+    # native/Assets/Plugins/Android/NativeLibs.java does the same System.loadLibrary as a class of the app.
+    ru = DEST / 'src' / 'Runtime' / 'RuntimeUtils.cs'
+    src = ru.read_text(encoding='utf-8')
+    old_call = 'new AndroidJavaClass("java.lang.System");'
+    if src.count(old_call) != 1:
+        sys.exit(f'{ru}: expected one {old_call} (FMOD for Unity 2.00.09)')
+    ru.write_text(src.replace(old_call, 'new AndroidJavaClass("com.eclip5e.revival.NativeLibs");   // REVIVAL: tools/native_fmod.py'),
+                  encoding='utf-8')
     (DEST / 'FMODUnity.asmdef').write_text(ASMDEF, encoding='utf-8')
     res = DEST / 'Resources'
     res.mkdir(exist_ok=True)
