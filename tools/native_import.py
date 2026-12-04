@@ -152,41 +152,68 @@ def _index(root: Path, prev: dict) -> dict:
             st = os.stat(path)
             rel = os.path.relpath(path, root)
             old = prev.get(rel)
-            h = old[2] if old and old[0] == st.st_size and old[1] == st.st_mtime_ns else _hash(path)
+            h = old[2] if old and old[0] == st.st_size and old[1] == st.st_mtime_ns else _hash(path)   # [size, mtime, hash, ...]
             out[rel] = [st.st_size, st.st_mtime_ns, h]
     return out
 
 
 def main():
     """The import rebuilds native/Assets from the rip (deleting and rewriting whole folders keeps it simple and leaves
-    nothing stale), but a file whose content comes out the same gets its old timestamp back, so Unity sees only the files
-    that really changed and imports just those (instead of every one of them). work/import_index.json keeps the hashes."""
+    nothing stale), but Unity is shown only what really changed:
+      - a file whose content comes out the same gets its old timestamp back;
+      - a file Unity rewrote after the last import (the build re-saves the rip's materials in its own format, an import
+        upgrades an old .meta) keeps Unity's version, as long as the import writes the same as last time: otherwise
+        every build would put the rip's version back and Unity would import thousands of assets again.
+    work/import_index.json: rel path -> [size, mtime_ns, hash on disk, hash of what the import wrote]."""
     t0 = time.time()
     assets = NATIVE / 'Assets'
     index_file = ROOT / 'work' / 'import_index.json'
     prev = json.loads(index_file.read_text(encoding='utf-8')) if index_file.exists() else {}
     before = _index(assets, prev)
-    print(f'index: {len(before)} files ({time.time() - t0:.0f} s)')
+    # files Unity changed since the last import: their current content, to put back if the import writes the same again
+    keep = {}
+    for rel, (size, mtime, h) in before.items():
+        out = _out(prev.get(rel))
+        if out is not None and out != h and size < (8 << 20):
+            keep[rel] = Path(assets, rel).read_bytes()
+    print(f'index: {len(before)} files, {len(keep)} changed by Unity since the last import ({time.time() - t0:.0f} s)')
     _import()
     after = _index(assets, before)   # untouched files keep their hash; rewritten ones are hashed again
-    restored = changed = new = 0
+    restored = kept = changed = new = 0
+    index = {}
     for rel, (size, mtime, h) in after.items():
         old = before.get(rel)
+        path = os.path.join(assets, rel)
         if old is None:
             new += 1
+        elif rel in keep and _out(prev.get(rel)) == h:
+            with open(path, 'wb') as fh:      # the import wrote what it wrote last time: Unity's version stays
+                fh.write(keep[rel])
+            os.utime(path, ns=(os.stat(path).st_atime_ns, old[1]))
+            size, mtime = old[0], old[1]
+            index[rel] = [size, mtime, old[2], h]
+            kept += 1
+            continue
         elif old[2] == h:
             if old[1] != mtime:
-                path = os.path.join(assets, rel)
                 os.utime(path, ns=(os.stat(path).st_atime_ns, old[1]))
-                after[rel][1] = old[1]
+                mtime = old[1]
                 restored += 1
         else:
             changed += 1
+        index[rel] = [size, mtime, h, h]
     gone = sum(1 for rel in before if rel not in after)
     index_file.parent.mkdir(parents=True, exist_ok=True)
-    index_file.write_text(json.dumps(after), encoding='utf-8')
-    print(f'unchanged for Unity: {restored} rewritten files kept their timestamp; {changed} changed, {new} new, {gone} gone '
-          f'({time.time() - t0:.0f} s in all)')
+    index_file.write_text(json.dumps(index), encoding='utf-8')
+    print(f'unchanged for Unity: {restored} rewritten files kept their timestamp, {kept} kept the version Unity saved; '
+          f'{changed} changed, {new} new, {gone} gone ({time.time() - t0:.0f} s in all)')
+
+
+def _out(entry):
+    """What the import wrote last time (index entries from before this field: the hash taken right after that import)."""
+    if not entry:
+        return None
+    return entry[3] if len(entry) > 3 else entry[2]
 
 
 def _import():

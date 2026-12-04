@@ -1,7 +1,7 @@
 // Ported from the 2.1 arm64 IL2CPP code (Game.Manager.AudioMgr, incl. <>c, <>c__DisplayClass28_0/56_0 and the
 // MusicCallback/EffectCallback/PlaySoundWithDelay/VocalCallback iterators). All methods ported.
 // Calls that went to FMOD in the original (PlayEffect, FadeBackgroundMusic, UnPauseBackMusicSource and the BGM volume
-// tweens around vocals) stay calls into FmodComponent, which is a no-op in the revival.
+// tweens around vocals) go to FmodComponent (FMOD for Unity 2.00.09), as in the original.
 using System;
 using System.Collections;
 using DG.Tweening;
@@ -225,7 +225,6 @@ namespace Game.Manager
 			{
 				return;
 			}
-			// FMOD is a no-op in the revival (FmodComponent stub).
 			FmodComponent.Instance.StopBGM();
 		}
 
@@ -649,7 +648,6 @@ namespace Game.Manager
 		public static void PlayEffect(string audioKey, Action callback = null, bool loop = false, bool defAudio = true)
 		{
 			// The original plays effects by key through FMOD only (callback/loop/defAudio unused).
-			// PORT?: FmodComponent is a no-op in the revival, so key-based effects are silent unless it maps keys to AudioMgr.
 			FmodComponent.Instance.PlayAudioByKey(audioKey);
 		}
 
@@ -813,7 +811,6 @@ namespace Game.Manager
 
 		public static void UnPauseBackMusicSource()
 		{
-			// FMOD is a no-op in the revival (FmodComponent stub).
 			FmodComponent.Instance.ResumeBGM();
 		}
 	}
