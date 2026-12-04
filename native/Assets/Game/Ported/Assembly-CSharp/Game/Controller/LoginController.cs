@@ -300,8 +300,11 @@ namespace Game.Controller
 
 		private void AppEventNormal(MonoBehaviour obj, bool isReconnect, Action<ClientSocket.EStatus> callback, LoginModel loginModel, LoginModel.ServerStatus codeStatus)
 		{
-			// REVIVAL: no in-app resource update here (the shell is the updater). Original: if (new CheckDownloadMgr().Start(obj))
-			// { callback(CONN_OK); return; } -- it compared resVersion with the server's and showed the download layer.
+			if (new CheckDownloadMgr().Start(obj))
+			{
+				callback(ClientSocket.EStatus.CONN_OK);
+				return;
+			}
 			switch (codeStatus)
 			{
 			case LoginModel.ServerStatus.Normal:

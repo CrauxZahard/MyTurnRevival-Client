@@ -99,8 +99,7 @@ namespace Game.UI.Logic
 		private void ClearAppData()
 		{
 			Singleton<AssetBundleModel>.Ref();
-			// REVIVAL: the old in-app updater (CheckDownloadMgr) does not run: the shell downloads and updates everything
-			// before this code starts. Original: CheckDownloadMgr.CheckAndClearAppVersion();
+			CheckDownloadMgr.CheckAndClearAppVersion();
 		}
 
 		private void InitAssetBundleManager()

@@ -3,8 +3,8 @@
 // table read from the .so (Error / DownloadStart / DownloadEnd / UnZipStart / UnZipEnd / NotUpgrade / DownloadAllFinish /
 // UnZipError / FileCheckError / IOError; UpgradeApp and UpgradeRes do nothing). The interface call on
 // SDKManager.GetInstance() there is slot 26 of SDKInterface = EventResourceLoad.
-// Revival: the in-app hot update is gone and UpgradeScene no longer shows this layer (see UpgradeScene.cs); the class is
-// kept faithful for the prefab.
+// REVIVAL: when the update brings new code (Game.dll, AOT metadata, the scenes bundle: Revival.Game.Entry.NeedsAppRestart),
+// DownloadAllFinish starts the app again instead of RestartGame: the loaded code cannot be replaced in a running app.
 using Tools;
 using Game.Manager;
 using Game.Manager.Net;
@@ -27,6 +27,8 @@ namespace Game.UI.Logic
 
 		private bool _isDownloadObb;
 
+		private bool _revivalNeedsAppRestart;
+
 		private float _curProgress
 		{
 			get
@@ -48,6 +50,9 @@ namespace Game.UI.Logic
 
 		private void Start()
 		{
+			// REVIVAL: see the header (the list CheckDownloadMgr filled before this layer opened)
+			var fileInfos = Singleton<DownloadModel>.Ref().FileInfos;
+			_revivalNeedsAppRestart = fileInfos != null && fileInfos.Exists(f => Revival.Game.Entry.NeedsAppRestart(f.path));
 			if (_isDownloadObb)
 			{
 				_downLoad = new DownloadAsset();
@@ -120,6 +125,11 @@ namespace Game.UI.Logic
 						break;
 					}
 					SetFullProgress();
+					if (_revivalNeedsAppRestart)
+					{
+						Revival.Game.Entry.RestartApp();   // REVIVAL: see the header
+						break;
+					}
 					RestartGame();
 					break;
 				case DownloadModel.Status.UnZipError:

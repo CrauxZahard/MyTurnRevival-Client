@@ -1,6 +1,7 @@
 // Ported from the 2.1 arm64 IL2CPP code (Game.Manager.AssetBundleModel, incl. AssetBundleInfo and the .cctor).
-// All methods ported, nothing left PORT?. REVIVAL: InitResourcePath reads downloaded bundles from the shell's hot dir
-// (Revival.Game.Entry.HotDir + "/bundles") instead of persistentDataPath + "/Assetbundles/Android".
+// All methods ported, nothing left PORT?. The layout is the original's again: the app's snapshot in
+// StreamingAssets/Assetbundles/Android (ResRealPath), the in-app updater's downloads in persistentDataPath/Assetbundles/
+// Android (ResAddPath), which the shell also uses for the code (Revival.Shell.Boot.HotDir).
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -323,11 +324,7 @@ namespace Game.Manager
 			PlatformPath = "Assetbundles/Android";
 			GlobeManifestName = "Android";
 			ResRealPath = string.Format("{0}/{1}", Application.streamingAssetsPath, PlatformPath);
-			// REVIVAL: the original is string.Format("{0}/{1}", Application.persistentDataPath, PlatformPath), filled by the
-			// old in-app hot update. The shell now downloads the bundles into <HotDir>/bundles (same folder as
-			// Revival.Game.Entry.LoadBundle): each bundle at its bundle name as relative path (e.g.
-			// assets/hotres/cfg.bundle) and the main manifest bundle as a file named "Android".
-			ResAddPath = string.Format("{0}/{1}", Revival.Game.Entry.HotDir, "bundles");
+			ResAddPath = string.Format("{0}/{1}", Application.persistentDataPath, PlatformPath);
 			GlobeManifestPath = string.Format("{0}/{1}", ResRealPath, GlobeManifestName);
 			GlobeManifestPathHotRes = string.Format("{0}/{1}", ResAddPath, GlobeManifestName);
 			Debug.LogFormat("streamingAssetsPath:{0}", ResRealPath);

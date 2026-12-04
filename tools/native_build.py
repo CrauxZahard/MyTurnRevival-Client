@@ -68,7 +68,11 @@ def main():
 
     if a.do_import:
         print('import')
-        subprocess.run([sys.executable, '-I', str(ROOT / 'tools' / 'native_import.py')], check=True, creationflags=NO_WINDOW)
+        # its output handles passed on explicitly: without a console (NO_WINDOW) the child otherwise gets no stdout at
+        # all, and Python drops every print (the import's steps and timings never reached the build log)
+        sys.stdout.flush()
+        subprocess.run([sys.executable, '-I', str(ROOT / 'tools' / 'native_import.py')], check=True, creationflags=NO_WINDOW,
+                       stdout=sys.stdout, stderr=sys.stderr)
         unity('genlua', PLATFORMS[plats[0]][0], '-executeMethod', 'NativeBuild.GenLua')
     for p in plats:
         target, server, cdn = PLATFORMS[p]

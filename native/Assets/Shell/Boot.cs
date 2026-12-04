@@ -1,26 +1,24 @@
-// The shell's whole job: fetch the current game (DLLs, Lua, bundles) from the CDN and start it.
-// Everything that changes with game updates lives in the hot-update assembly `Game` and in bundles, not here.
+// The shell's whole job: start the game from what is installed, the way the original 2.1 client was laid out.
+//   - The app ships a snapshot of the content it was built with in StreamingAssets/Assetbundles/Android (the original's
+//     "ResRealPath"): game code, AOT metadata, the base bundles the boot and login screen need, the main manifest, and an
+//     updateFiles listing them. Bundles are read there in place.
+//   - Updates go to persistentDataPath/Assetbundles/Android (the original's "ResAddPath"): the ORIGINAL updater in the game
+//     code (CheckDownloadMgr -> update scene -> UgradeResLayer + DownloadMgr) compares updateFiles with the server's and
+//     downloads what changed, after login as in 2.1. Bundles found there win over the snapshot (AssetBundleModel.GetResBasePath).
+// The shell installs the snapshot's small files (code, lists, server address) into the update folder on the first start
+// and whenever the app itself changes, checks the CDN manifest for the content version and the lowest shell it needs, and
+// starts the newest game code it has. It downloads nothing itself.
 // Keep this file small and stable: a change here means a new APK/exe for every player.
 using System;
 using System.Collections;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using System.Security.Cryptography;
 using UnityEngine;
 using UnityEngine.Networking;
 
 namespace Revival.Shell
 {
-    [Serializable]
-    public class HotFile
-    {
-        public string name;   // path relative to the platform folder, e.g. "Game.dll.bytes", "bundles/ui_login"
-        public string md5;
-        public long size;
-    }
-
     [Serializable]
     public class HotManifest
     {
@@ -29,8 +27,8 @@ namespace Revival.Shell
         public string downloadUrl;    // where players get a new shell when minShell is above theirs
         public string entryAssembly;  // "Game"
         public string entryType;      // "Revival.Game.Entry"
-        public string[] aotMetadata;  // IL2CPP: AOT assemblies to load metadata for (names in files)
-        public HotFile[] files;
+        public string[] aotMetadata;  // IL2CPP: AOT assemblies to load metadata for (paths relative to the content folder)
+        public string[] snapshotFiles; // files the app ships besides bundles, installed into the update folder (code, lists)
     }
 
     public class Boot : MonoBehaviour
@@ -39,13 +37,17 @@ namespace Revival.Shell
         // built afterwards asks for at least this shell (NativeBuild writes it as the manifest's minShell).
         // 2: DOTween 1.3.045 instead of the ripped stubs. 3: SharpZipLib 1.4.2. 4: the original tags, layers, sorting
         // layers (TagManager) and quality level 0. 5: FMOD for Unity 2.00.09 (FMODUnity assembly, fmod native libraries,
-        // the original FMODStudioSettings): music and sound effects.
-        public const int ShellVersion = 5;
+        // the original FMODStudioSettings): music and sound effects. 6: content snapshot in the app, the original in-app
+        // updater (content layout Assetbundles/Android with updateFiles).
+        public const int ShellVersion = 6;
         public const string DefaultCdn = "http://127.0.0.1:10824/native/";
+        public const string ContentFolder = "Assetbundles/Android";   // the original AssetBundleModel.PlatformPath
 
         public static string Cdn { get; private set; }
-        public static string HotDir => Path.Combine(Application.persistentDataPath, "hot");
-        public static HotManifest Manifest { get; private set; }
+        /// <summary>Update folder: persistentDataPath/Assetbundles/Android (the original's downloaded resources).</summary>
+        public static string HotDir => Path.Combine(Application.persistentDataPath, ContentFolder);
+        /// <summary>The app's snapshot: StreamingAssets/Assetbundles/Android (inside the APK on Android).</summary>
+        public static string SnapshotDir => Application.streamingAssetsPath + "/" + ContentFolder;
         public static string Status = "";
 
         static string PlatformFolder()
@@ -79,101 +81,91 @@ namespace Revival.Shell
             return c.EndsWith("/") ? c : c + "/";
         }
 
+        // StreamingAssets is inside the APK on Android: read it with UnityWebRequest there, as a file elsewhere
+        static IEnumerator ReadSnapshot(string rel, Action<byte[]> done)
+        {
+            string path = SnapshotDir + "/" + rel;
+            if (path.Contains("://"))
+            {
+                using (var req = UnityWebRequest.Get(path))
+                {
+                    yield return req.SendWebRequest();
+                    done(req.result == UnityWebRequest.Result.Success ? req.downloadHandler.data : null);
+                }
+            }
+            else done(File.Exists(path) ? File.ReadAllBytes(path) : null);
+        }
+
         IEnumerator Start()
         {
             DontDestroyOnLoad(gameObject);
             Application.targetFrameRate = 60;
             Cdn = ReadCdn();
-            string baseUrl = Cdn + PlatformFolder() + "/";
+            string contentUrl = Cdn + PlatformFolder() + "/";
             Directory.CreateDirectory(HotDir);
-            Log($"shell {ShellVersion}, cdn {baseUrl}");
-
-            // 1. manifest (fall back to the last one we ran with when offline)
-            string localManifest = Path.Combine(HotDir, "manifest.json");
-            string json = null;
-            using (var req = UnityWebRequest.Get(baseUrl + "manifest.json?t=" + DateTime.UtcNow.Ticks))
+            Log($"shell {ShellVersion}, cdn {contentUrl}");
+            // shells up to 5 downloaded the whole content into persistentDataPath/hot: no longer used
+            string legacy = Path.Combine(Application.persistentDataPath, "hot");
+            if (Directory.Exists(legacy))
             {
-                req.timeout = 15;
+                try { Directory.Delete(legacy, true); } catch (Exception e) { Log("old content folder not removed: " + e.Message); }
+            }
+
+            // 1. the app's snapshot
+            byte[] snapJson = null;
+            yield return ReadSnapshot("manifest.json", b => snapJson = b);
+            if (snapJson == null) { Fail("the app is incomplete (no content snapshot); reinstall it"); yield break; }
+            var snapshot = JsonUtility.FromJson<HotManifest>(System.Text.Encoding.UTF8.GetString(snapJson));
+
+            // 2. first start, or another app build than last time (the original cleared its downloads on an app update too,
+            //    CheckDownloadMgr.CheckAndClearAppVersion): start from the snapshot again. Its updateFiles lists only what the
+            //    app ships, so the game's updater downloads everything else.
+            string installed = PlayerPrefs.GetString("RevivalSnapshot", "");
+            if (installed != snapshot.version + "|" + ShellVersion || !File.Exists(Path.Combine(HotDir, "manifest.json")))
+            {
+                Log($"installing the snapshot {snapshot.version}");
+                if (Directory.Exists(HotDir)) Directory.Delete(HotDir, true);
+                Directory.CreateDirectory(HotDir);
+                foreach (string rel in snapshot.snapshotFiles.Append("manifest.json"))
+                {
+                    byte[] data = null;
+                    yield return ReadSnapshot(rel, b => data = b);
+                    if (data == null) { Fail("the app is incomplete (" + rel + "); reinstall it"); yield break; }
+                    string dst = Path.Combine(HotDir, rel);
+                    Directory.CreateDirectory(Path.GetDirectoryName(dst));
+                    File.WriteAllBytes(dst, data);
+                }
+                // nothing downloaded yet (as the original's ClearDownLoadRes leaves it): the game's updater compares this with
+                // the server's content version, finds them different and downloads everything the snapshot does not have
+                PlayerPrefs.DeleteKey("ResVersion");
+                PlayerPrefs.SetString("RevivalSnapshot", snapshot.version + "|" + ShellVersion);
+                PlayerPrefs.Save();
+            }
+
+            // 3. the CDN's content version (for the game's updater) and the lowest shell it needs; offline: play what we have
+            string serverVersion = null;
+            using (var req = UnityWebRequest.Get(contentUrl + "manifest.json?t=" + DateTime.UtcNow.Ticks))
+            {
+                req.timeout = 10;
                 yield return req.SendWebRequest();
-                if (req.result == UnityWebRequest.Result.Success) json = req.downloadHandler.text;
-                else Log("manifest download failed: " + req.error);
-            }
-            if (json == null && File.Exists(localManifest)) json = File.ReadAllText(localManifest);
-            if (json == null) { Fail("cannot reach the update server"); yield break; }
-            Manifest = JsonUtility.FromJson<HotManifest>(json);
-            if (Manifest.minShell > ShellVersion)
-            {
-                Fail($"this version of the app is too old (needs {Manifest.minShell}, have {ShellVersion}); get the new one: {Manifest.downloadUrl}");
-                if (!string.IsNullOrEmpty(Manifest.downloadUrl)) Application.OpenURL(Manifest.downloadUrl);
-                yield break;
+                if (req.result == UnityWebRequest.Result.Success)
+                {
+                    var server = JsonUtility.FromJson<HotManifest>(req.downloadHandler.text);
+                    if (server.minShell > ShellVersion)
+                    {
+                        Fail($"this version of the app is too old (needs {server.minShell}, have {ShellVersion}); get the new one: {server.downloadUrl}");
+                        if (!string.IsNullOrEmpty(server.downloadUrl)) Application.OpenURL(server.downloadUrl);
+                        yield break;
+                    }
+                    serverVersion = server.version;
+                }
+                else Log("content server not reachable: " + req.error);
             }
 
-            // 2. changed files only. A file the last complete update wrote with the same md5 is trusted without hashing it
-            //    again (hashing all of them on every start is slow on phones); anything else is checked or downloaded.
-            var known = new Dictionary<string, string>();
-            if (File.Exists(localManifest))
-            {
-                try { foreach (var f in JsonUtility.FromJson<HotManifest>(File.ReadAllText(localManifest)).files) known[f.name] = f.md5; }
-                catch (Exception e) { Log("old manifest unreadable: " + e.Message); }
-            }
-            var todo = new List<HotFile>();
-            foreach (var f in Manifest.files)
-            {
-                string path = Path.Combine(HotDir, f.name);
-                if (File.Exists(path) && new FileInfo(path).Length == f.size &&
-                    ((known.TryGetValue(f.name, out var m) && m == f.md5) || Md5(path) == f.md5)) continue;
-                todo.Add(f);
-            }
-            if (todo.Count > 0)
-            {
-                long total = todo.Sum(f => f.size), done = 0;
-                int next = 0, running = 0, finished = 0;
-                string error = null;
-                Log($"updating {todo.Count} files ({total / 1048576.0:F1} MB)");
-                IEnumerator Get(HotFile f)
-                {
-                    for (int attempt = 0; attempt < 2; attempt++)
-                    {
-                        using (var req = UnityWebRequest.Get(baseUrl + f.name + "?v=" + f.md5))
-                        {
-                            req.timeout = 120;
-                            yield return req.SendWebRequest();
-                            if (req.result == UnityWebRequest.Result.Success && Md5(req.downloadHandler.data) == f.md5)
-                            {
-                                string path = Path.Combine(HotDir, f.name);
-                                Directory.CreateDirectory(Path.GetDirectoryName(path));
-                                File.WriteAllBytes(path, req.downloadHandler.data);
-                                done += f.size;
-                                finished++;
-                                running--;
-                                yield break;
-                            }
-                            if (attempt == 1)
-                                error = $"download {f.name}: " + (req.result == UnityWebRequest.Result.Success ? "checksum mismatch" : req.error);
-                        }
-                    }
-                    running--;
-                }
-                const int Parallel = 8;
-                while ((next < todo.Count || running > 0) && error == null)
-                {
-                    while (running < Parallel && next < todo.Count)
-                    {
-                        running++;
-                        StartCoroutine(Get(todo[next++]));
-                    }
-                    Status = $"downloading {finished}/{todo.Count} ({done / 1048576.0:F1} / {total / 1048576.0:F1} MB)";
-                    yield return null;
-                }
-                if (error != null) { Fail(error); yield break; }
-                Log($"updated {todo.Count} files");
-            }
-            File.WriteAllText(localManifest, json);
-
-            // 3. code
-            Assembly game;
+            // 4. code: the newest installed (an update downloads the new Game.dll and manifest.json next to the old ones)
+            var manifest = JsonUtility.FromJson<HotManifest>(File.ReadAllText(Path.Combine(HotDir, "manifest.json")));
 #if ENABLE_IL2CPP && !UNITY_EDITOR
-            foreach (var aot in Manifest.aotMetadata ?? new string[0])
+            foreach (var aot in manifest.aotMetadata ?? new string[0])
             {
                 var err = HybridCLR.RuntimeApi.LoadMetadataForAOTAssembly(File.ReadAllBytes(Path.Combine(HotDir, aot)),
                                                                          HybridCLR.HomologousImageMode.SuperSet);
@@ -181,20 +173,16 @@ namespace Revival.Shell
             }
 #endif
 #if UNITY_EDITOR
-            game = AppDomain.CurrentDomain.GetAssemblies().First(a => a.GetName().Name == Manifest.entryAssembly);
+            Assembly game = AppDomain.CurrentDomain.GetAssemblies().First(a => a.GetName().Name == manifest.entryAssembly);
 #else
-            game = Assembly.Load(File.ReadAllBytes(Path.Combine(HotDir, Manifest.entryAssembly + ".dll.bytes")));
+            Assembly game = Assembly.Load(File.ReadAllBytes(Path.Combine(HotDir, manifest.entryAssembly + ".dll.bytes")));
 #endif
-            var entry = game.GetType(Manifest.entryType, true);
-            Log($"starting {Manifest.entryType} (content {Manifest.version})");
+            var entry = game.GetType(manifest.entryType, true);
+            Log($"starting {manifest.entryType} (content {manifest.version}, server content {serverVersion ?? "unknown"})");
             Status = "";
             entry.GetMethod("Start", BindingFlags.Public | BindingFlags.Static)
-                 .Invoke(null, new object[] { HotDir, Manifest.version, ShellVersion });
+                 .Invoke(null, new object[] { HotDir, manifest.version, ShellVersion, serverVersion, contentUrl });
         }
-
-        static string Md5(string path) { using (var s = File.OpenRead(path)) return Md5Of(MD5.Create().ComputeHash(s)); }
-        static string Md5(byte[] data) => Md5Of(MD5.Create().ComputeHash(data));
-        static string Md5Of(byte[] h) => string.Concat(h.Select(b => b.ToString("x2")));
 
         static void Log(string s) => Debug.Log("[Shell] " + s);
         void Fail(string s) { Status = s; Debug.LogError("[Shell] " + s); }

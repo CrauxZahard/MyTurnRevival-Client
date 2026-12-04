@@ -1,8 +1,8 @@
 // Ported from the 2.1 arm64 build (Game.Manager.Net.CheckDownloadMgr incl. <Execute>d__7, <DownloadOneFileOc>d__14, <>c,
 // <>c__DisplayClass10_0). All methods ported.
-// Revival: the old in-app hot update is replaced by the shell, which has already updated everything:
-//   Start, CheckNeedDownloadFile and CheckObb report "nothing to download" (original logic kept in comments);
-//   ClearDownLoadRes never touches Application.persistentDataPath/hot (the shell's folder).
+// The original in-app updater, running as in 2.1 against the native CDN (Revival.Game.Entry.ContentUrl, set as
+// LoginModel.resUrl / resVersion). REVIVAL: CheckResVersionError (APK content versions, see there); CheckObb (no OBB:
+// the app ships its snapshot in StreamingAssets instead).
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -29,8 +29,11 @@ namespace Game.Manager.Net
 
 		public bool Start(MonoBehaviour obj)
 		{
-			// REVIVAL: the shell already updated everything; never start the old resource download. Original:
-			// if (CheckUpgradeRes()) { RunCoroutine(obj); return true; } return false;
+			if (CheckUpgradeRes())
+			{
+				RunCoroutine(obj);
+				return true;
+			}
 			return false;
 		}
 
@@ -162,10 +165,32 @@ namespace Game.Manager.Net
 
 		public static bool CheckNeedDownloadFile(string abName)
 		{
-			// REVIVAL: the shell already updated everything; no asset bundle needs a download. Original: read
-			// Path.Combine(LocalPathBase, AssetBundleModel.PlatformPath, VersionFileName) (resFileData if set, else ReadAllLines),
-			// find the first line i >= 1 whose ToLower() contains abName.ToLower(), split it by '|' into a FileInfo
-			// {path, hash, size (long.TryParse [2]), crc [3]}, DownloadOneFile(it) and return true; otherwise false.
+			string path = Path.Combine(DownloadModel.LocalPathBase, AssetBundleModel.PlatformPath, DownloadModel.VersionFileName);
+			if (!File.Exists(path))
+			{
+				return false;
+			}
+			string[] array = resFileData ?? File.ReadAllLines(path);   // the static cache is only read, never stored, in 2.1
+			if (array == null || array.Length < 2)
+			{
+				return false;
+			}
+			for (int i = 1; i < array.Length; i++)
+			{
+				if (array[i].ToLower().Contains(abName.ToLower()))
+				{
+					string[] array2 = array[i].Split('|');
+					DownloadModel.FileInfo fileInfo = new DownloadModel.FileInfo();
+					fileInfo.path = array2[0];
+					fileInfo.hash = array2[1];
+					long result = 0L;
+					long.TryParse(array2[2], out result);
+					fileInfo.size = result;
+					fileInfo.crc = array2[3];
+					DownloadOneFile(fileInfo);
+					return true;
+				}
+			}
 			return false;
 		}
 
@@ -275,6 +300,12 @@ namespace Game.Manager.Net
 
 		private bool CheckResVersionError()
 		{
+			// REVIVAL: this safety check compares the config table's version with the server's resVersion, both the APK
+			// clients' content version (3.0.x), not the native content's (3.1.0-pN): it would clear the downloads on every
+			// start. The native updater compares ResVersion with the CDN's content version only (CheckUpgradeRes).
+			return false;
+#pragma warning disable CS0162
+
 			string value = LoadConfigMgr.GetGlobalConfig("version").value;
 			string resVersion = Singleton<LoginModel>.Ref().resVersion;
 			string text = PlayerPrefs.GetString("ResVersion");
@@ -289,6 +320,7 @@ namespace Game.Manager.Net
 			}
 			ClearDownLoadRes();
 			return true;
+#pragma warning restore CS0162
 		}
 
 		private static bool CheckPlatform()
@@ -323,34 +355,15 @@ namespace Game.Manager.Net
 		{
 			string text = Path.Combine(DownloadModel.LocalPathBase, AssetBundleModel.PlatformPath);
 			Debug.LogWarning("ClearDownLoadRes start");
-			// REVIVAL: never delete the shell's hot-update folder (persistentDataPath/hot) or anything under it.
-			if (Directory.Exists(text) && !IsUnderShellHotFolder(text))
+			if (Directory.Exists(text))
 			{
 				Directory.Delete(text, true);
 				Debug.LogWarningFormat("CheckAppVersion del {0} finish", text);
 			}
 			PlayerPrefs.DeleteKey("ResVersion");
-			// REVIVAL: DownloadAsset.ClearDownLoadRes() sweeps *.zip / *.tmp files under persistentDataPath, which can reach the
-			// shell's hot folder; skipped. Original: DownloadAsset.ClearDownLoadRes();
+			DownloadAsset.ClearDownLoadRes();
 			DownloadAsset.ClearVersionMd5File();
 			Debug.LogWarning("ClearDownLoadRes end");
-		}
-
-		// REVIVAL: true when path is Application.persistentDataPath/hot or inside it.
-		private static bool IsUnderShellHotFolder(string path)
-		{
-			string fullPath = Path.GetFullPath(Path.Combine(Application.persistentDataPath, "hot")).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-			string fullPath2 = Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-			if (fullPath2.Equals(fullPath, StringComparison.OrdinalIgnoreCase))
-			{
-				return true;
-			}
-			if (fullPath2.StartsWith(fullPath + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) || fullPath2.StartsWith(fullPath + Path.AltDirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-			{
-				return true;
-			}
-			// The hot folder lies inside this path: deleting it would delete the hot folder too.
-			return fullPath.StartsWith(fullPath2 + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) || fullPath.StartsWith(fullPath2 + Path.AltDirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
 		}
 
 		public static string DownloadDebugInfo()

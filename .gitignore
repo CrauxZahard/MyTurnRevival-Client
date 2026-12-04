@@ -10,3 +10,7 @@ client/keys/
 original/
 server/node_modules/
 server/data/
+
+# the app's content snapshot, copied in only while NativeBuild.BuildShell runs
+native/Assets/StreamingAssets/
+native/Assets/StreamingAssets.meta

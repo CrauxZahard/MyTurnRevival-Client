@@ -1,4 +1,5 @@
-// Entry point of the hot-update assembly. The shell (Revival.Shell.Boot) calls Entry.Start after downloading this DLL.
+// Entry point of the hot-update assembly. The shell (Revival.Shell.Boot) calls Entry.Start with the newest installed
+// Game.dll (the app's snapshot, or what the original in-app updater downloaded into the update folder).
 // Starts the original game: loads our scene bundle and opens Scene_Main, whose MainScene (ported) does the original boot:
 // managers, main manifest + base bundles, configs, Lua, server list, then Scene_Login.
 // Test hooks: -autoLogin <s> presses the login button after <s> seconds (guest login, as a player would);
@@ -15,28 +16,73 @@ namespace Revival.Game
 {
     public static class Entry
     {
-        public const string GameCodeVersion = "p1-70";   // changes with this DLL; logged at start
+        public const string GameCodeVersion = "p1-73";   // changes with this DLL; logged at start
 
         public const string SceneBundle = "scenes.bundle";
         public const string FirstScene = "Scene_Main";
 
+        /// <summary>Update folder (persistentDataPath/Assetbundles/Android, the original's downloaded resources): code,
+        /// lists and downloaded bundles. Bundles not downloaded are read from the app's snapshot (StreamingAssets).</summary>
         public static string HotDir { get; private set; }
         public static string ContentVersion { get; private set; }
         public static int ShellVersion { get; private set; }
+        /// <summary>The CDN's content version (null when it was not reachable): what the original updater compares the
+        /// installed ResVersion with (it took the server's resVersion, which belongs to the APK clients' CDN).</summary>
+        public static string ServerContentVersion { get; private set; }
+        /// <summary>This platform's content on the CDN (".../native/StandaloneWindows64/"): the updater's resUrl.</summary>
+        public static string ContentUrl { get; private set; }
 
-        public static void Start(string hotDir, string contentVersion, int shellVersion)
+        public static void Start(string hotDir, string contentVersion, int shellVersion, string serverContentVersion, string contentUrl)
         {
             HotDir = hotDir;
             ContentVersion = contentVersion;
             ShellVersion = shellVersion;
-            Debug.Log($"[Game] content {contentVersion}, code {GameCodeVersion}, shell {shellVersion}, server {RevivalConfig.Server}");
+            ServerContentVersion = serverContentVersion;
+            ContentUrl = contentUrl;
+            Debug.Log($"[Game] content {contentVersion} (server {serverContentVersion ?? "-"}), code {GameCodeVersion}, shell {shellVersion}, server {RevivalConfig.Server}");
             var go = new GameObject("RevivalEntry");
             UnityEngine.Object.DontDestroyOnLoad(go);
             go.AddComponent<GameRunner>();
             go.AddComponent<ScreenAspect>();   // desktop: keep 16:9 across resizes and fullscreen
         }
 
-        public static AssetBundle LoadBundle(string name) => AssetBundle.LoadFromFile(Path.Combine(HotDir, "bundles", name));
+        // a downloaded copy wins over the app's snapshot (as AssetBundleModel.GetResBasePath does for the game's bundles)
+        public static AssetBundle LoadBundle(string name)
+        {
+            string path = Path.Combine(HotDir, name);
+            return AssetBundle.LoadFromFile(File.Exists(path) ? path : Application.streamingAssetsPath + "/Assetbundles/Android/" + name);
+        }
+
+        /// <summary>Files whose update needs a new start of the app: the code is loaded once (HybridCLR cannot unload it)
+        /// and the scenes bundle stays loaded for the session.</summary>
+        public static bool NeedsAppRestart(string updatedFile) =>
+            updatedFile == "Game.dll.bytes" || updatedFile.StartsWith("aot/") || updatedFile == SceneBundle;
+
+        /// <summary>Start the app again (after the original updater downloaded new code): Windows starts the exe again
+        /// with the same arguments, Android restarts the activity in a fresh process.</summary>
+        public static void RestartApp()
+        {
+            Debug.Log("[Game] restarting the app for the updated code");
+#if UNITY_ANDROID && !UNITY_EDITOR
+            using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+            using (var activity = player.GetStatic<AndroidJavaObject>("currentActivity"))
+            using (var pm = activity.Call<AndroidJavaObject>("getPackageManager"))
+            using (var intent = pm.Call<AndroidJavaObject>("getLaunchIntentForPackage", activity.Call<string>("getPackageName")))
+            {
+                intent.Call<AndroidJavaObject>("addFlags", 0x10000000 | 0x00008000);   // NEW_TASK | CLEAR_TASK
+                activity.Call("startActivity", intent);
+            }
+            using (var process = new AndroidJavaClass("android.os.Process"))
+                process.CallStatic("killProcess", process.CallStatic<int>("myPid"));
+#elif !UNITY_EDITOR
+            string[] args = Environment.GetCommandLineArgs();
+            var psi = new System.Diagnostics.ProcessStartInfo(args[0],
+                string.Join(" ", Array.ConvertAll(args, a => a.Contains(" ") ? "\"" + a + "\"" : a), 1, args.Length - 1))
+            { UseShellExecute = false };
+            System.Diagnostics.Process.Start(psi);
+            Application.Quit();
+#endif
+        }
     }
 
     public class GameRunner : MonoBehaviour

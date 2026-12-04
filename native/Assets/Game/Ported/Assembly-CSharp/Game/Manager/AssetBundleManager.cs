@@ -627,8 +627,7 @@ namespace Game.Manager
 				if (assetBundle == null)
 				{
 					Debug.LogError("LoadABFromFile " + abName + " fail");
-					// REVIVAL: no on-demand bundle download (the shell delivers every bundle). Original:
-					// CheckDownloadMgr.CheckNeedDownloadFile(abName);
+					CheckDownloadMgr.CheckNeedDownloadFile(abName);
 					return null;
 				}
 			}

@@ -159,14 +159,34 @@ public static class NativeBuild
         Debug.Log($"[NativeBuild] material keywords: {changed} materials updated from their files");
     }
 
-    public static void BuildContent()
+    // Bundles the app ships (with their dependencies): what the original boot loads (MainScene / RestartGame base bundles),
+    // the login screen's preloads, the scenes and the FMOD master bank. Everything else comes from the in-app updater.
+    static readonly string[] SnapshotBundles =
+    {
+        "assets/hotres/cfg.bundle", "assets/hotres/shaders.bundle", "assets/hotres/ui/ui_maincommon.bundle",
+        "assets/hotres/ui/ui_common.bundle", "assets/hotres/materials.bundle", "assets/hotres/audio.bundle",
+        "assets/hotres/lua.bundle", "assets/hotres/ui/ui_active.bundle", "assets/hotres/ui/ui_sdk.bundle",
+        "assets/hotres/fmod/master.bundle", "assets/hotres/fmod/master.strings.bundle", "scenes.bundle",
+        // the login screen before the update check: its music bank and the sign-in background (from a run's log)
+        "assets/hotres/music/music_login.bundle", "assets/hotres/sglpic/sglpic_bg/ui_lobby_signin_bg.bundle",
+    };
+
+    public static void BuildContent() => BuildContent(Arg("-contentVersion", DateTime.UtcNow.ToString("yyyyMMdd.HHmm")),
+                                                      Arg("-gameServer"));
+
+    // Content in the original 2.1 layout: <out>/<Platform>/Assetbundles/Android/ holds every file (bundles at their names,
+    // the main manifest "Android", Game.dll.bytes, aot/, assetmap.tsv, server.txt, manifest.json) and updateFiles, the
+    // original version list (line 0 = version, then path|md5|size|md5) that CheckDownloadMgr / DownloadMgr update from.
+    // <out>/<Platform>/manifest.json is the shell's copy (version, minShell); <out>/<Platform>/snapshot.txt lists what an
+    // app built from this content ships (BuildShell).
+    static void BuildContent(string version, string server)
     {
         var target = EditorUserBuildSettings.activeBuildTarget;
-        string version = Arg("-contentVersion", DateTime.UtcNow.ToString("yyyyMMdd.HHmm"));
         string outDir = Path.GetFullPath(Arg("-out", Path.Combine(ProjectDir, "Build", "cdn", "native")));
-        string dir = Path.Combine(outDir, PlatformFolder(target));
-        if (Directory.Exists(dir)) Directory.Delete(dir, true);
-        Directory.CreateDirectory(Path.Combine(dir, "bundles"));
+        string root = Path.Combine(outDir, PlatformFolder(target));
+        string dir = Path.Combine(root, "Assetbundles", "Android");
+        if (Directory.Exists(root)) Directory.Delete(root, true);
+        Directory.CreateDirectory(dir);
 
         // 1. hot-update code
         CompileDllCommand.CompileDll(target);
@@ -194,10 +214,23 @@ public static class NativeBuild
         // 3. bundles
         SyncMaterialKeywords();
         var map = (Dictionary<string, object>)MiniJson(File.ReadAllText(Path.Combine(ProjectDir, BundleMapFile)));
-        var builds = map.Select(kv => new AssetBundleBuild
+        // every asset is named by the lowercased path the original bundle listed it under (native/AssetNames.json where
+        // the rip changed its extension: .wav -> .ogg, sprite .png -> .asset, .mp4 -> .m4v), which the game loads it by
+        string namesFile = Path.Combine(ProjectDir, "AssetNames.json");
+        var originalNames = File.Exists(namesFile)
+            ? ((Dictionary<string, object>)MiniJson(File.ReadAllText(namesFile))).ToDictionary(kv => kv.Key, kv => (string)kv.Value)
+            : new Dictionary<string, string>();
+        var builds = map.Select(kv =>
         {
-            assetBundleName = kv.Key,
-            assetNames = ((List<object>)kv.Value).Cast<string>().ToArray(),
+            string[] assets = ((List<object>)kv.Value).Cast<string>().ToArray();
+            return new AssetBundleBuild
+            {
+                assetBundleName = kv.Key,
+                assetNames = assets,
+                // (not the scene bundle: scenes are loaded by name through SceneManager)
+                addressableNames = assets.All(a => a.EndsWith(".unity")) ? null
+                    : assets.Select(a => originalNames.TryGetValue(a.ToLowerInvariant(), out var o) ? o : a.ToLowerInvariant()).ToArray(),
+            };
         }).ToArray();
         var tmp = Path.Combine(ProjectDir, "Build", "bundles", PlatformFolder(target) + "-out", ManifestName);
         Directory.CreateDirectory(tmp);
@@ -205,34 +238,55 @@ public static class NativeBuild
         if (manifest == null) throw new Exception("bundle build failed");
         foreach (var b in manifest.GetAllAssetBundles().Append(ManifestName))
         {
-            string dst = Path.Combine(dir, "bundles", b);
+            string dst = Path.Combine(dir, b);
             Directory.CreateDirectory(Path.GetDirectoryName(dst));
             File.Copy(Path.Combine(tmp, b), dst, true);
         }
 
         // 3a. asset -> bundle index (lowercased asset path, tab, bundle name) for AssetBundleManager: the game learns an
         //     asset's bundle only once that bundle is loaded, so an asset whose bundle no earlier step loaded was not found
-        File.WriteAllLines(Path.Combine(dir, "assetmap.tsv"), builds.SelectMany(b => b.assetNames.Select(a =>
-            a.ToLowerInvariant() + "\t" + b.assetBundleName)));
+        File.WriteAllLines(Path.Combine(dir, "assetmap.tsv"), builds.SelectMany(b => (b.addressableNames ?? b.assetNames.Select(a => a.ToLowerInvariant()).ToArray()).Select(a =>
+            a + "\t" + b.assetBundleName)));
 
         // 3b. server address for the hot code (Revival.Game.RevivalConfig): -gameServer http://host:port
-        string server = Arg("-gameServer");
         if (server != null) File.WriteAllText(Path.Combine(dir, "server.txt"), server);
 
-        // 4. manifest.json
-        var files = Directory.GetFiles(dir, "*", SearchOption.AllDirectories).Select(p => new
+        // 4. what an app built from this content ships: the snapshot bundles with their dependencies, the main manifest,
+        //    and the small files the shell installs into the update folder (code, AOT metadata, lists, server address)
+        var snapBundles = new HashSet<string>();
+        var stack = new Stack<string>(SnapshotBundles);
+        while (stack.Count > 0)
         {
-            name = p.Substring(dir.Length + 1).Replace('\\', '/'),
-            md5 = Md5(p),
-            size = new FileInfo(p).Length,
-        }).OrderBy(f => f.name).ToList();
+            string b = stack.Pop();
+            if (!snapBundles.Add(b)) continue;
+            foreach (string d in manifest.GetAllDependencies(b)) stack.Push(d);
+        }
+        var installFiles = new List<string> { "Game.dll.bytes", "assetmap.tsv", "updateFiles" };
+        installFiles.AddRange(aot);
+        if (server != null) installFiles.Add("server.txt");
+
+        // 5. manifest.json (the shell's: version, lowest shell, code to start, files to install from the app)
         string json = "{\n  \"version\": \"" + version + "\",\n  \"minShell\": " + Revival.Shell.Boot.ShellVersion + ",\n  \"downloadUrl\": \"https://myturn.eclip5e.com/\",\n" +
                       "  \"entryAssembly\": \"Game\",\n  \"entryType\": \"Revival.Game.Entry\",\n" +
-                      "  \"aotMetadata\": [" + string.Join(", ", aot.Select(a => "\"" + a + "\"")) + "],\n  \"files\": [\n" +
-                      string.Join(",\n", files.Select(f => $"    {{\"name\": \"{f.name}\", \"md5\": \"{f.md5}\", \"size\": {f.size}}}")) +
-                      "\n  ]\n}\n";
+                      "  \"aotMetadata\": [" + string.Join(", ", aot.Select(a => "\"" + a + "\"")) + "],\n" +
+                      "  \"snapshotFiles\": [" + string.Join(", ", installFiles.Select(a => "\"" + a + "\"")) + "]\n}\n";
         File.WriteAllText(Path.Combine(dir, "manifest.json"), json);
-        Debug.Log($"[NativeBuild] content {version} for {target}: {files.Count} files -> {dir}");
+        File.WriteAllText(Path.Combine(root, "manifest.json"), json);
+
+        // 6. updateFiles: every file of the content (the in-app updater's list); the app's copy lists only what it ships
+        var lines = Directory.GetFiles(dir, "*", SearchOption.AllDirectories)
+            .Select(p => p.Substring(dir.Length + 1).Replace('\\', '/'))
+            .Where(n => n != "updateFiles").OrderBy(n => n, StringComparer.Ordinal)
+            .Select(n => { string m = Md5(Path.Combine(dir, n)); return n + "|" + m + "|" + new FileInfo(Path.Combine(dir, n)).Length + "|" + m; })
+            .ToList();
+        File.WriteAllText(Path.Combine(dir, "updateFiles"), version + "\n" + string.Join("\n", lines) + "\n");
+        var snapshot = new HashSet<string>(snapBundles) { ManifestName, "manifest.json" };
+        foreach (string f in installFiles) snapshot.Add(f);
+        snapshot.Remove("updateFiles");
+        File.WriteAllText(Path.Combine(root, "snapshot.txt"), version + "\n" +
+            string.Join("\n", lines.Where(l => snapshot.Contains(l.Substring(0, l.IndexOf('|'))))) + "\n");
+        long snapSize = lines.Where(l => snapshot.Contains(l.Substring(0, l.IndexOf('|')))).Sum(l => long.Parse(l.Split('|')[2]));
+        Debug.Log($"[NativeBuild] content {version} for {target}: {lines.Count} files -> {dir}; the app ships {snapshot.Count} ({snapSize / 1048576} MB)");
     }
 
     [MenuItem("Revival/Build Shell (active target)")]
@@ -250,7 +304,30 @@ public static class NativeBuild
             AssetDatabase.ImportAsset(cdnFile);
         }
         else if (File.Exists(cdnFile)) AssetDatabase.DeleteAsset(cdnFile);
+        // HybridCLR: AOT-stripped assemblies (for the content's AOT metadata), link.xml, bridges
         PrebuildCommand.GenerateAll();
+
+        // the content this app ships a snapshot of (built here, against this shell's AOT assemblies), into
+        // StreamingAssets/Assetbundles/Android: the snapshot bundles + main manifest as they are, plus the files the shell
+        // installs into the update folder; the app's updateFiles lists only these, so the in-app updater fetches the rest
+        string version = Arg("-contentVersion", DateTime.UtcNow.ToString("yyyyMMdd.HHmm"));
+        BuildContent(version, Arg("-gameServer"));
+        string contentRoot = Path.Combine(Path.GetFullPath(Arg("-out-content", Path.Combine(ProjectDir, "Build", "cdn", "native"))), PlatformFolder(target));
+        string contentDir = Path.Combine(contentRoot, "Assetbundles", "Android");
+        string[] snapshot = File.ReadAllLines(Path.Combine(contentRoot, "snapshot.txt"));
+        string streaming = Path.Combine(ProjectDir, "Assets", "StreamingAssets");
+        string snapDir = Path.Combine(streaming, "Assetbundles", "Android");
+        if (Directory.Exists(streaming)) Directory.Delete(streaming, true);
+        Directory.CreateDirectory(snapDir);
+        foreach (string line in snapshot.Skip(1).Where(l => l.Length > 0))
+        {
+            string rel = line.Substring(0, line.IndexOf('|'));
+            string dst = Path.Combine(snapDir, rel);
+            Directory.CreateDirectory(Path.GetDirectoryName(dst));
+            File.Copy(Path.Combine(contentDir, rel), dst, true);
+        }
+        File.WriteAllLines(Path.Combine(snapDir, "updateFiles"), snapshot);
+        AssetDatabase.Refresh();
 #if UNITY_EDITOR_WIN
         // HybridCLR's AOT-strip step builds with "create Visual Studio solution" on; make sure the real build is an exe
         UnityEditor.WindowsStandalone.UserBuildSettings.createSolution = false;
@@ -265,10 +342,23 @@ public static class NativeBuild
             target = target,
             options = Arg("-development") != null || Environment.GetCommandLineArgs().Contains("-development") ? BuildOptions.Development : BuildOptions.None,
         };
-        var report = BuildPipeline.BuildPlayer(opts);
+        UnityEditor.Build.Reporting.BuildReport report;
+        try { report = BuildPipeline.BuildPlayer(opts); }
+        finally
+        {
+            // the snapshot is in the app now; keep it out of the project
+            Directory.Delete(streaming, true);
+            if (File.Exists(streaming + ".meta")) File.Delete(streaming + ".meta");
+            AssetDatabase.Refresh();
+        }
         if (report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded)
             throw new Exception("shell build failed: " + report.summary.result);
-        Debug.Log($"[NativeBuild] shell -> {path} ({report.summary.totalSize / 1048576} MB)");
+        // what players get: the APK, or the player folder without IL2CPP's debug-symbol backup (report.summary.totalSize
+        // counts neither correctly)
+        long shipped = File.Exists(path) && path.EndsWith(".apk") ? new FileInfo(path).Length
+            : new DirectoryInfo(Path.GetDirectoryName(path)).EnumerateFiles("*", SearchOption.AllDirectories)
+                .Where(f => !f.FullName.Contains("_BackUpThisFolder_ButDontShipItWithYourGame")).Sum(f => f.Length);
+        Debug.Log($"[NativeBuild] shell -> {path} ({shipped / 1048576} MB shipped) with the content {version} snapshot ({snapshot.Length - 1} files)");
     }
 
     // Minimal JSON reader for BundleMap.json (objects, arrays, strings).

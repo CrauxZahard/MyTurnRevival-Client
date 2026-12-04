@@ -290,6 +290,10 @@ namespace Game.Model
 			appUrl = json.AsObjectGet("appUrl") != null ? json.AsObjectGetString("appUrl") : string.Empty;
 			resVersion = json.AsObjectGet("resVersion") != null ? json.AsObjectGetString("resVersion") : string.Empty;
 			resUrl = json.AsObjectGet("resUrl") != null ? json.AsObjectGetString("resUrl") : string.Empty;
+			// REVIVAL: the server's resUrl / resVersion describe the APK clients' CDN; the native client's content is on its
+			// own CDN (the shell's, per platform), whose version the shell read at start (null when unreachable: no update).
+			resUrl = Revival.Game.Entry.ContentUrl ?? resUrl;
+			resVersion = Revival.Game.Entry.ServerContentVersion ?? string.Empty;
 			if (json.AsObjectGet("payNotifyUrl") != null)
 			{
 				payNotifyUrl = json.AsObjectGetString("payNotifyUrl");
