@@ -22,6 +22,8 @@ Usage: python -I tools/native_import.py [--rip work/rip/cn21/ExportedProject] [-
 """
 import argparse
 import json
+import time
+import hashlib
 import os
 import re
 import shutil
@@ -47,13 +49,14 @@ BUNDLE_PREFIXES = ['assets/hotres/sglpic/', 'assets/hotres/ui/', 'assets/hotres/
                    'assets/hotres/char/', 'assets/hotres/music/', 'assets/hotres/vocal/', 'assets/hotres/uncompressed/',
                    'assets/hotres/fmod/']   # FMOD master bank + strings (FmodMgr loads them before any event)
 # Scenes (in data.unity3d in the original; here in a scene bundle of our own because they use hot-update scripts)
-# The game's scenes, loaded by name from scenes.bundle. Not Scene_Obb/Scene_Upgrade: the old in-app update is the shell's.
+# The game's scenes, loaded by name from scenes.bundle. Not Scene_Obb (no OBB: the app ships its snapshot instead).
 SCENES = ['Assets/Scenes/Scene_Main/Scene_Main.unity', 'Assets/Scenes/Scene_Login/Scene_Login.unity',
           'Assets/Scenes/Scene_Home/Scene_Home.unity', 'Assets/Scenes/Scene_Loading/Scene_Loading.unity',
           'Assets/Scenes/Scene_Common/Scene_Common.unity', 'Assets/Scenes/Scene_PVP/Scene_Pvp.unity',
           'Assets/Scenes/Scene_BattleLoading/Scene_BattleLoading.unity',
           'Assets/Scenes/Scene_ReconnectBsttleLoading/Scene_ReconnectBattleLoading.unity',
-          'Assets/Scenes/Scene_VS/Scene_VS.unity']
+          'Assets/Scenes/Scene_VS/Scene_VS.unity',
+          'Assets/Scenes/Scene_Upgrade/Scene_Upgrade.unity']   # the original in-app updater's screen
 SCENE_BUNDLE = 'scenes.bundle'
 TMP_DLL_GUID = '67dfb1fdfb2b407222eda8e23ac8b724'   # Unity.TextMeshPro.dll in the rip
 # DLLs from the rip that are not used: TMP is in ugui 2.0; CString/Debugger come with real tolua
@@ -114,6 +117,14 @@ def mark_as_dll(p: Path):
         p.write_bytes(bytes(b))
 
 
+_T0 = time.time()
+_print = print
+
+
+def print(*args, **kw):   # noqa: A001  (timestamped and flushed, so a running build's log shows where the time goes)
+    _print(f'[{time.time() - _T0:5.0f}s]', *args, flush=True, **kw)
+
+
 def fresh(d: Path):
     if d.exists():
         shutil.rmtree(d)
@@ -123,7 +134,62 @@ def fresh(d: Path):
     d.mkdir(parents=True)
 
 
+def _hash(path: str) -> str:
+    h = hashlib.blake2b(digest_size=16)
+    with open(path, 'rb') as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b''):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _index(root: Path, prev: dict) -> dict:
+    """rel path -> [size, mtime_ns, hash] for every file under root; the hash is taken from prev when size and mtime
+    still match (the file was not touched since), so an unchanged tree is not read again."""
+    out = {}
+    for dirpath, _, files in os.walk(root):
+        for fn in files:
+            path = os.path.join(dirpath, fn)
+            st = os.stat(path)
+            rel = os.path.relpath(path, root)
+            old = prev.get(rel)
+            h = old[2] if old and old[0] == st.st_size and old[1] == st.st_mtime_ns else _hash(path)
+            out[rel] = [st.st_size, st.st_mtime_ns, h]
+    return out
+
+
 def main():
+    """The import rebuilds native/Assets from the rip (deleting and rewriting whole folders keeps it simple and leaves
+    nothing stale), but a file whose content comes out the same gets its old timestamp back, so Unity sees only the files
+    that really changed and imports just those (instead of every one of them). work/import_index.json keeps the hashes."""
+    t0 = time.time()
+    assets = NATIVE / 'Assets'
+    index_file = ROOT / 'work' / 'import_index.json'
+    prev = json.loads(index_file.read_text(encoding='utf-8')) if index_file.exists() else {}
+    before = _index(assets, prev)
+    print(f'index: {len(before)} files ({time.time() - t0:.0f} s)')
+    _import()
+    after = _index(assets, before)   # untouched files keep their hash; rewritten ones are hashed again
+    restored = changed = new = 0
+    for rel, (size, mtime, h) in after.items():
+        old = before.get(rel)
+        if old is None:
+            new += 1
+        elif old[2] == h:
+            if old[1] != mtime:
+                path = os.path.join(assets, rel)
+                os.utime(path, ns=(os.stat(path).st_atime_ns, old[1]))
+                after[rel][1] = old[1]
+                restored += 1
+        else:
+            changed += 1
+    gone = sum(1 for rel in before if rel not in after)
+    index_file.parent.mkdir(parents=True, exist_ok=True)
+    index_file.write_text(json.dumps(after), encoding='utf-8')
+    print(f'unchanged for Unity: {restored} rewritten files kept their timestamp; {changed} changed, {new} new, {gone} gone '
+          f'({time.time() - t0:.0f} s in all)')
+
+
+def _import():
     ap = argparse.ArgumentParser()
     ap.add_argument('--rip', default=str(ROOT / 'work' / 'rip' / 'cn21' / 'ExportedProject'))
     ap.add_argument('--lua', default=str(ROOT / 'extracted' / '2.1' / 'lua' / 'TextAsset'))
@@ -196,6 +262,28 @@ def main():
                 os.replace(str(tmp) + suffix, str(real) + suffix)
     bundle_map = {b: sorted(asset_path(f) for f in bundle_files(b)) for b in bundles}
     bundle_map[SCENE_BUNDLE] = [asset_path(src_assets / sc[len('Assets/'):]) for sc in SCENES]
+
+    # 1b. pictures the live CDN serves from CN 1.6 / the 2020 APK, which CN 2.1 has not (English rule pages, a few
+    #     backgrounds): tools/native_rip_extra.py rips them to work/rip/live_extra in the same layout
+    extra_list = ROOT / 'lists' / 'live_extra_bundles.txt'
+    extra_root = ROOT / 'work' / 'rip' / 'live_extra' / 'ExportedProject' / 'Assets' / 'AssetBundles'
+    n_extra = 0
+    for line in extra_list.read_text(encoding='utf-8').splitlines() if extra_list.exists() else []:
+        b = line.split('\t')[0]
+        if not b or b in bundle_map:
+            continue
+        d = extra_root / b[:-len('.bundle')]
+        if not d.is_dir():
+            sys.exit(f'{b}: not in work/rip/live_extra (python -I tools/native_rip_extra.py)')
+        paths = []
+        for f in sorted(p for p in d.rglob('*') if p.is_file() and p.suffix != '.meta'):
+            rel = f.relative_to(d)
+            t = NATIVE / 'Assets' / rel if rel.parts[0] == 'hotres' else ripped / 'Bundled' / b[:-len('.bundle')] / rel
+            copy_with_meta(f, t)
+            paths.append('Assets/' + t.relative_to(NATIVE / 'Assets').as_posix())
+        bundle_map[b] = paths
+        n_extra += 1
+    print(f'live extra: {n_extra} bundles from work/rip/live_extra')
     print(f'assets: {len(files)} files')
 
     # 2a. Lua: the rip's lua bundle is CN 2.1; the revival runs global 2.1 + content/lua (new scripts in LUA_SLOTS slots)
@@ -559,6 +647,50 @@ def main():
     (NATIVE / 'BundleMap.json').write_text(json.dumps(bundle_map, indent=1), encoding='utf-8')
     print(f'bundles: {len(bundle_map)} ({sum(map(len, bundle_map.values()))} assets) -> native/BundleMap.json')
 
+    # 7a. each asset's name in its bundle = the path the original bundle listed it under (native/OriginalAssetPaths.json,
+    #     tools/native_containers.py), which is what the game loads it by. The rip changed some extensions (audio .wav ->
+    #     .ogg, atlas sprites .png -> a Sprite .asset, video .mp4 -> .m4v): matched by bundle, folder and file name.
+    #     NativeBuild names the assets so (addressable names) and keys assetmap.tsv by them.
+    originals = json.loads((NATIVE / 'OriginalAssetPaths.json').read_text(encoding='utf-8'))
+    names, n_renamed, unmatched, ambiguous = {}, 0, [], []
+    for b, assets in bundle_map.items():
+        orig = originals.get(b)
+        if not orig:
+            continue                                   # a bundle of our own: assets keep their paths
+        orig_set = set(orig)
+        by_stem = {}
+        for o in orig:
+            by_stem.setdefault(o.rsplit('.', 1)[0].strip(), []).append(o)   # some originals: "name .prefab"
+        for p in assets:
+            low = p.lower()
+            if low in orig_set:
+                continue
+            cands = by_stem.get(low.rsplit('.', 1)[0].strip(), [])
+            cands = [c for c in cands if c not in assets_lower(assets)]
+            if len(cands) == 1:
+                names[low] = cands[0]
+                n_renamed += 1
+            elif len(cands) > 1:
+                ambiguous.append(f'{p}: {cands}')
+            elif low.startswith('assets/hotres/'):
+                unmatched.append(p)
+    (NATIVE / 'AssetNames.json').write_text(json.dumps(names, indent=0, sort_keys=True) + '\n', encoding='utf-8')
+    print(f'asset names: {n_renamed} assets named by their original path (other extension), '
+          f'{len(unmatched)} hotres assets without an original path, {len(ambiguous)} ambiguous -> native/AssetNames.json')
+    for a in ambiguous[:10]:
+        print('  ambiguous:', a)
+
+
+
+def assets_lower(assets):
+    """lowercased asset paths of one bundle (cached per list object)"""
+    key = id(assets)
+    if _ASSETS_LOWER.get(key, (None,))[0] is not assets:
+        _ASSETS_LOWER[key] = (assets, {a.lower() for a in assets})
+    return _ASSETS_LOWER[key][1]
+
+
+_ASSETS_LOWER = {}
 
 def unpack_unitypackage(pkg: Path, project: Path):
     import tarfile

@@ -6,9 +6,10 @@
 
 Steps (each a Unity batch run, hidden, log in work/logs/unity_<step>_<platform>.log):
   --import   tools/native_import.py, then NativeBuild.GenLua (tolua wraps; needed after every import)
-  --shell    NativeBuild.BuildShell per platform -> native/Build/shell/<Platform>/   (before the content: the content build
-             takes the AOT metadata of the shell)
-  content    NativeBuild.BuildContent per platform -> native/Build/cdn/native/<Platform>/ (always)
+  --shell    NativeBuild.BuildShell per platform -> native/Build/shell/<Platform>/: HybridCLR's AOT strip, the content
+             (as below, against this shell's AOT assemblies) and the app with a snapshot of it (the base bundles + code)
+  content    NativeBuild.BuildContent per platform -> native/Build/cdn/native/<Platform>/ (without --shell): what the
+             in-app updater (the original CheckDownloadMgr / DownloadMgr) downloads, Assetbundles/Android + updateFiles
 
 Per-platform settings (the server address and dev CDN as each platform sees them) are in PLATFORMS below; --server/--cdn
 override them for every platform (e.g. a release build pointing at the live server).
@@ -59,6 +60,7 @@ def main():
     ap.add_argument('--server', help='usercenter URL for every platform (default: per platform, the local test server)')
     ap.add_argument('--cdn', help='CDN URL baked into every shell (default: per platform)')
     a = ap.parse_args()
+    sys.stdout.reconfigure(line_buffering=True)   # the log shows each step as it finishes, not at the end
     plats = [p.strip() for p in a.platforms.split(',') if p.strip()]
     for p in plats:
         if p not in PLATFORMS:
@@ -72,14 +74,16 @@ def main():
         target, server, cdn = PLATFORMS[p]
         print(p)
         if a.shell:
-            args = ['-executeMethod', 'NativeBuild.BuildShell']
+            # the shell build also builds the content it ships a snapshot of (against its own AOT assemblies)
+            args = ['-executeMethod', 'NativeBuild.BuildShell', '-contentVersion', a.version, '-gameServer', a.server or server]
             if a.cdn or cdn:
                 args += ['-cdn', a.cdn or cdn]
             if a.dev:
                 args.append('-development')
             unity('shell', target, *args)
-        unity('content', target, '-executeMethod', 'NativeBuild.BuildContent', '-contentVersion', a.version,
-              '-gameServer', a.server or server)
+        else:
+            unity('content', target, '-executeMethod', 'NativeBuild.BuildContent', '-contentVersion', a.version,
+                  '-gameServer', a.server or server)
     print('done: native/Build/cdn/native/<Platform>/' + (' + native/Build/shell/<Platform>/' if a.shell else ''))
 
 
