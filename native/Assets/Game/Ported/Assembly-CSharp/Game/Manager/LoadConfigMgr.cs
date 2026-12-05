@@ -314,7 +314,9 @@ namespace Game.Manager
 		{
 			Cfg_ResourceCode_JsonData value = null;
 			(Singleton<CfgMgr>.Ref().GetFile("Cfg_ResourceCode_Json.json") as Cfg_ResourceCode_JsonReader).DataInFile.TryGetValue(key, out value);
-			return value.res_path;
+			// an unknown key gives null (arm64: cbz on the value, then res_path), it does not throw: LuaLoadSprite passes
+			// asset paths here and discards the result
+			return value?.res_path;
 		}
 
 		public static bool CheckSensitiveWord(string word)

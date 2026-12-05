@@ -16,7 +16,7 @@ namespace Revival.Game
 {
     public static class Entry
     {
-        public const string GameCodeVersion = "p1-73";   // changes with this DLL; logged at start
+        public const string GameCodeVersion = "p1-78";   // changes with this DLL; logged at start
 
         public const string SceneBundle = "scenes.bundle";
         public const string FirstScene = "Scene_Main";
@@ -63,14 +63,26 @@ namespace Revival.Game
         public static void RestartApp()
         {
             Debug.Log("[Game] restarting the app for the updated code");
+            PlayerPrefs.Save();
 #if UNITY_ANDROID && !UNITY_EDITOR
             using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
             using (var activity = player.GetStatic<AndroidJavaObject>("currentActivity"))
-            using (var pm = activity.Call<AndroidJavaObject>("getPackageManager"))
-            using (var intent = pm.Call<AndroidJavaObject>("getLaunchIntentForPackage", activity.Call<string>("getPackageName")))
             {
-                intent.Call<AndroidJavaObject>("addFlags", 0x10000000 | 0x00008000);   // NEW_TASK | CLEAR_TASK
-                activity.Call("startActivity", intent);
+                string package = activity.Call<string>("getPackageName");
+                // PlayerPrefs.Save leaves the write to Android (SharedPreferences.apply, written in the background) and the
+                // process is killed below: commit() writes the preferences now (e.g. the updater's ResVersion; without it
+                // the restarted app offered the finished update again)
+                using (var prefs = activity.Call<AndroidJavaObject>("getSharedPreferences", package + ".v2.playerprefs", 0))
+                using (var editor = prefs.Call<AndroidJavaObject>("edit"))
+                {
+                    editor.Call<bool>("commit");
+                }
+                using (var pm = activity.Call<AndroidJavaObject>("getPackageManager"))
+                using (var intent = pm.Call<AndroidJavaObject>("getLaunchIntentForPackage", package))
+                {
+                    intent.Call<AndroidJavaObject>("addFlags", 0x10000000 | 0x00008000);   // NEW_TASK | CLEAR_TASK
+                    activity.Call("startActivity", intent);
+                }
             }
             using (var process = new AndroidJavaClass("android.os.Process"))
                 process.CallStatic("killProcess", process.CallStatic<int>("myPid"));

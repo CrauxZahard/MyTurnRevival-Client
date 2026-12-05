@@ -1,4 +1,4 @@
-// Ported from the 2.1 arm64 build (Game.UI.Logic.UISkinOverviewLayer). All methods ported.
+// Ported from the 2.1 arm64 build (Game.UI.Logic.UISkinOverviewLayer). All methods ported. Revival: GenerateDataSet lists unowned (Locked) skins too (docs/CLIENT_PATCHES.md).
 using Game.Config;
 using Game.Model;
 using Game.UI.UIMgr;
@@ -37,7 +37,9 @@ namespace Game.UI.Logic
 			for (int i = 0; i < heroCard.skins.Count; i++)
 			{
 				SkinModel.Skin skin = heroCard.skins[i];
-				if (skin.status != CollectingStatus.InUse && skin.status != CollectingStatus.Activated)
+				// REVIVAL: every skin but Hide (5) is listed, unowned ones as Locked (4, view only); the original took only
+				// InUse/Activated (1-2) (docs/CLIENT_PATCHES.md, UISkinOverviewLayer.GenerateDataSet: status 1-4).
+				if (skin.status < CollectingStatus.InUse || skin.status >= CollectingStatus.Hide)
 				{
 					continue;
 				}

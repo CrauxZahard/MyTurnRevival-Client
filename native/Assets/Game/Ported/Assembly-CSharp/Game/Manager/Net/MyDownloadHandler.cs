@@ -1,8 +1,13 @@
 // Ported from the 2.1 arm64 build (Game.Manager.Net.MyDownloadHandler). All methods ported.
 // Writes the response into _localFilePath (DownloadMgr passes "<file>.tmp"), appending to what is already there (resume),
 // and renames it to the name without ".tmp" when the content is complete.
+// REVIVAL (download speed): no flush after every chunk (the stream is closed, and so written out, when the content is
+// complete); a download that starts from an empty file hashes the data as it arrives (Md5), so DownloadMgr does not read
+// the file back to check it.
 using System;
 using System.IO;
+using System.Security.Cryptography;
+using System.Text;
 using Tools;
 using UnityEngine;
 using UnityEngine.Networking;
@@ -24,6 +29,11 @@ namespace Game.Manager.Net
 		public string error;
 
 		private UnityWebRequest _webRequest;
+
+		private MD5 _md5;
+
+		/// <summary>REVIVAL: md5 (lowercase hex) of the whole file once complete; null when it was resumed (not hashed).</summary>
+		public string Md5 { get; private set; }
 
 		public int contentLength
 		{
@@ -54,6 +64,10 @@ namespace Game.Manager.Net
 			if (_received > 0)
 			{
 				_stream.Seek(_stream.Length, SeekOrigin.Begin);
+			}
+			else
+			{
+				_md5 = new MD5CryptoServiceProvider();   // the type FileTools.GetMD5 uses (kept in the app)
 			}
 		}
 
@@ -90,7 +104,10 @@ namespace Game.Manager.Net
 				}
 				_received += dataLength;
 				_stream.Write(data, 0, dataLength);
-				_stream.Flush();
+				if (_md5 != null)
+				{
+					_md5.TransformBlock(data, 0, dataLength, null, 0);
+				}
 				return true;
 			}
 			catch (Exception ex)
@@ -117,12 +134,27 @@ namespace Game.Manager.Net
 		protected override void CompleteContent()
 		{
 			CloseStream();
+			if (_md5 != null && !isError)
+			{
+				_md5.TransformFinalBlock(new byte[0], 0, 0);
+				StringBuilder sb = new StringBuilder(32);
+				foreach (byte b in _md5.Hash)
+				{
+					sb.Append(b.ToString("x2"));
+				}
+				Md5 = sb.ToString();
+			}
 			ReName();
 		}
 
 		public new void Dispose()
 		{
 			CloseStream();
+			if (_md5 != null)
+			{
+				_md5.Dispose();
+				_md5 = null;
+			}
 			base.Dispose();
 		}
 

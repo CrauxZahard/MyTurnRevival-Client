@@ -50,8 +50,48 @@ namespace Game.Manager
 				LuaCoroutine.Register(lua, this);
 				Register(lua);
 				lua.Start();
+				// REVIVAL test hook: -luaTrace logs every error a Lua pcall catches (with its stack), which the scripts
+				// otherwise swallow; the results returned are the same
+				if (Array.IndexOf(Environment.GetCommandLineArgs(), "-luaTrace") >= 0)
+				{
+					lua.DoString(@"
+local _xpcall, _unpack, _select, _tb = xpcall, unpack, select, debug.traceback
+local function pack(...) return { n = _select('#', ...), ... } end
+pcall = function(f, ...)
+	local a = pack(...)
+	local r = pack(_xpcall(function() return f(_unpack(a, 1, a.n)) end, _tb))
+	if not r[1] then Debugger.Log('[luaTrace] ' .. tostring(r[2])) end
+	return _unpack(r, 1, r.n)
+end", "luaTrace");
+				}
 				StartMain();
 				StartLooper();
+				// REVIVAL test hook: -luaExec <code> runs that Lua once after start-up (errors are logged)
+				string[] cmd = Environment.GetCommandLineArgs();
+				int at = Array.IndexOf(cmd, "-luaExec");
+				if (at >= 0 && at + 1 < cmd.Length)
+				{
+					StartCoroutine(LuaExecLater(cmd[at + 1]));
+				}
+			}
+		}
+
+		// REVIVAL test hook (-luaExec): waits for the lobby (or 90 s), then runs the code and logs what happened
+		private System.Collections.IEnumerator LuaExecLater(string code)
+		{
+			for (float t = 0; t < 90f && GameObject.Find("UI_Lobby_Main_Prefab") == null; t += 1f)
+			{
+				yield return new WaitForSecondsRealtime(1f);
+			}
+			yield return new WaitForSecondsRealtime(3f);
+			try
+			{
+				lua.DoString(code, "luaExec");
+				Debug.Log("[luaExec] done");
+			}
+			catch (Exception e)
+			{
+				Debug.Log("[luaExec] error: " + e.Message);
 			}
 		}
 

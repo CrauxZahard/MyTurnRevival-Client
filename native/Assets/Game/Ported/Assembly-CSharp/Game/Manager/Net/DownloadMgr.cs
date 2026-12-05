@@ -1,10 +1,17 @@
 // Ported from the 2.1 arm64 build (Game.Manager.Net.DownloadMgr incl. <Execute>d__12, <DownloadAllFiles>d__13,
-// <Download>d__14). All methods ported.
+// <Download>d__14).
 // Per file of DownloadModel.FileInfos: GET <LoginModel.resUrl>/Assetbundles/Android/<path> into
 // persistentDataPath/Assetbundles/Android/<path>.tmp (MyDownloadHandler; resumed with a Range header), renamed to <path>
 // when complete, then checked against the crc column (md5). Progress of unfinished files is kept in
 // .../Assetbundles/Android/LastDownloadFileInfo. At the end updateFiles.tmp becomes updateFiles and PlayerPrefs
 // "ResVersion" = LoginModel.resVersion.
+// REVIVAL (download speed; same screen, callbacks, files and progress numbers): the original fetched one file at a time
+// (each costing a request plus a few frames, ~4000 files), rewrote the whole LastDownloadFileInfo twice per file and read
+// every file back for its md5. Here up to Parallel files download at once (finished ones are picked up every frame),
+// LastDownloadFileInfo is written at most once a second (and on every stop, error and the end), the md5 is taken while
+// the data arrives (MyDownloadHandler.Md5), a failed request is retried before the original error dialog appears, a file
+// that fails its check is fetched once more from scratch (this also covers a server that answers a Range request with
+// the whole file), and a leftover .tmp without a resume record is deleted instead of appended to.
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -20,9 +27,25 @@ namespace Game.Manager.Net
 {
 	public class DownloadMgr : Download
 	{
-		private UnityWebRequest _webRequest;
+		// REVIVAL: files downloaded at the same time, and attempts per file before the error dialog
+		private const int Parallel = 6;
 
-		private MyDownloadHandler _downloadHandlerFile;
+		private const int Attempts = 3;
+
+		private class Transfer
+		{
+			public DownloadModel.FileInfo info;
+
+			public string tmpPath;
+
+			public UnityWebRequest request;
+
+			public MyDownloadHandler handler;
+
+			public int attempt;
+		}
+
+		private readonly List<Transfer> _active = new List<Transfer>();
 
 		private Coroutine _coroutine;
 
@@ -39,6 +62,12 @@ namespace Game.Manager.Net
 		private long _downloadFileSize;
 
 		private long _localFileLength;
+
+		private bool _started;
+
+		private bool _infoDirty;
+
+		private float _infoWrittenAt;
 
 		public DownloadMgr()
 		{
@@ -78,27 +107,46 @@ namespace Game.Manager.Net
 			List<DownloadModel.FileInfo> updateFiles = Singleton<DownloadModel>.Ref().FileInfos;
 			if (updateFiles != null && updateFiles.Count != 0)
 			{
+				float t0 = Time.realtimeSinceStartup;
 				_localFileLength = 0L;
 				_downloadFileSize = DownloadModel.GetUpdateFileSize(updateFiles);
 				_totalDownloadFileNum = updateFiles.Count;
 				_totalLeftDownloadFileNum = updateFiles.Count;
-				while (updateFiles.Count > 0)
+				// a copy: finished files leave updateFiles (UpdateLastDownloadFileInfo), as in the original
+				Queue<DownloadModel.FileInfo> queue = new Queue<DownloadModel.FileInfo>(updateFiles);
+				while (queue.Count > 0 || _active.Count > 0)
 				{
 					if (IsStop)
 					{
 						WriteLastDownloadFileInfo();
 						yield break;
 					}
-					// PORT?: the arm64 checks Count again here and ends the coroutine (without DownloadFinish) when it is 0.
-					if (updateFiles.Count == 0)
+					while (_active.Count < Parallel && queue.Count > 0)
 					{
-						yield break;
+						Begin(new Transfer { info = queue.Dequeue() }, callback);
 					}
-					DownloadModel.FileInfo fileInfo = updateFiles[0];
-					string path = Path.Combine(DownloadModel.LocalPathBase, AssetBundleModel.PlatformPath, fileInfo.path + ".tmp");
-					yield return Download(fileInfo, UrlPathCombine(AssetBundleModel.PlatformPath, fileInfo.path), path, callback);
-					_totalLeftDownloadFileNum = (_totalLeftDownloadFileNum < 2) ? 1 : (_totalLeftDownloadFileNum - 1);
+					yield return null;
+					for (int i = _active.Count - 1; i >= 0; i--)
+					{
+						Transfer t = _active[i];
+						if (!t.request.isDone)
+						{
+							continue;
+						}
+						_active.RemoveAt(i);
+						if (!Complete(t, callback))
+						{
+							WriteLastDownloadFileInfo();
+							yield break;
+						}
+					}
+					if (_infoDirty && Time.realtimeSinceStartup - _infoWrittenAt > 1f)
+					{
+						WriteLastDownloadFileInfo();
+					}
 				}
+				Debug.LogFormat("DownloadAllFiles: {0} files, {1} in {2:0.0} s", _totalDownloadFileNum,
+					DownloadModel.GetByteStr(_downloadFileSize), Time.realtimeSinceStartup - t0);
 			}
 			else if (callback != null)
 			{
@@ -108,102 +156,126 @@ namespace Game.Manager.Net
 			Destroy();
 		}
 
-		private IEnumerator Download(DownloadModel.FileInfo fileInfo, string url, string path, Action<DownloadModel.Status, string> callback = null)
+		// Starts (or restarts) one file: resumes its .tmp when LastDownloadFileInfo says it was begun with the same hash.
+		private void Begin(Transfer t, Action<DownloadModel.Status, string> callback)
 		{
-			Debug.LogFormat("Download:{0} ===> {1}", url, path);
-			long localFileLength = GetLocalFileLength(fileInfo, path);
-			_webRequest = UnityWebRequest.Get(url);
-			_webRequest.timeout = _timeOut;
-			float st = Time.time;
-			_downloadHandlerFile = new MyDownloadHandler(_webRequest, path, 1048576);
-			_webRequest.downloadHandler = _downloadHandlerFile;
+			DownloadModel.FileInfo fileInfo = t.info;
+			t.tmpPath = Path.Combine(DownloadModel.LocalPathBase, AssetBundleModel.PlatformPath, fileInfo.path + ".tmp");
+			long localFileLength = GetLocalFileLength(fileInfo, t.tmpPath);
+			if (localFileLength <= 0 || localFileLength >= fileInfo.size)
+			{
+				// nothing to resume: a leftover .tmp would otherwise be appended to
+				localFileLength = 0L;
+				if (File.Exists(t.tmpPath))
+				{
+					FileTools.RemoveFile(t.tmpPath);
+				}
+			}
+			t.request = UnityWebRequest.Get(UrlPathCombine(AssetBundleModel.PlatformPath, fileInfo.path));
+			t.request.timeout = _timeOut;
+			t.handler = new MyDownloadHandler(t.request, t.tmpPath, 262144);
+			t.request.downloadHandler = t.handler;
 			UpdateLastDownloadFileInfo(fileInfo, DownloadModel.FileInfoType.Start);
-			if (localFileLength > 0 && localFileLength < fileInfo.size)
+			if (localFileLength > 0)
 			{
 				_localFileLength += localFileLength;
-				Debug.LogWarning(string.Format("Range:{0} , _localFileLength: {1}", localFileLength, _localFileLength));
-				_webRequest.SetRequestHeader("Range", "bytes=" + localFileLength + "-");
+				t.request.SetRequestHeader("Range", "bytes=" + localFileLength + "-");
 			}
-			if (callback != null)
+			callback?.Invoke(DownloadModel.Status.DownloadStart, string.Empty);
+			t.request.SendWebRequest();
+			_started = true;
+			_active.Add(t);
+		}
+
+		// A finished request: true to go on, false after an error the player has to answer (the original's dialogs).
+		private bool Complete(Transfer t, Action<DownloadModel.Status, string> callback)
+		{
+			callback?.Invoke(DownloadModel.Status.DownloadEnd, string.Empty);
+			DownloadModel.FileInfo fileInfo = t.info;
+			UnityWebRequest req = t.request;
+			MyDownloadHandler handler = t.handler;
+			string finalPath = Path.Combine(DownloadModel.LocalPathBase, AssetBundleModel.PlatformPath, fileInfo.path);
+			bool ioError = handler.isError;
+			string ioMessage = handler.error;
+			bool networkError = req.result == UnityWebRequest.Result.ConnectionError || req.result == UnityWebRequest.Result.DataProcessingError;
+			bool protocolError = req.result == UnityWebRequest.Result.ProtocolError;
+			long responseCode = req.responseCode;
+			string netMessage = networkError ? req.error : string.Format("responseCode:{0}", responseCode);
+			ulong downloaded = req.downloadedBytes;
+			string md5 = handler.Md5;
+			handler.Dispose();
+			req.Dispose();
+			if (ioError)
 			{
-				callback(DownloadModel.Status.DownloadStart, string.Empty);
-			}
-			yield return _webRequest.SendWebRequest();
-			Debug.LogFormat("end download...{0}, {1}", Time.time - st, Time.time);
-			if (callback != null)
-			{
-				callback(DownloadModel.Status.DownloadEnd, string.Empty);
-			}
-			if (_downloadHandlerFile.isError)
-			{
-				LoginController.LoginLog(607, _downloadHandlerFile.error);
-				if (callback != null)
-				{
-					callback(DownloadModel.Status.IOError, _downloadHandlerFile.error);
-				}
-				StopDownload();
-				FileTools.RemoveFile(path);
+				// the disk (full, not writable): the original's IO dialog
+				Debug.LogWarningFormat("Download {0}: {1}", fileInfo.path, ioMessage);
+				LoginController.LoginLog(607, ioMessage);
+				FileTools.RemoveFile(t.tmpPath);
 				UpdateLastDownloadFileInfo(fileInfo, DownloadModel.FileInfoType.Remove);
-				yield break;
+				Fail(callback, DownloadModel.Status.IOError, ioMessage);
+				return false;
 			}
-			if (_webRequest != null)
+			if (networkError || protocolError)
 			{
-				// Unity 6: isNetworkError / isHttpError -> result. PORT?: DataProcessingError (a download handler that failed,
-				// which 2018/2019 reported as a network error) is counted as a network error too.
-				bool isNetworkError = _webRequest.result == UnityWebRequest.Result.ConnectionError || _webRequest.result == UnityWebRequest.Result.DataProcessingError;
-				if (isNetworkError)
+				Debug.LogWarningFormat("Download {0} (attempt {1}): {2}", fileInfo.path, t.attempt + 1, netMessage);
+				if (protocolError)
 				{
-					LoginController.LoginLog(607, isNetworkError.ToString());
-					if (callback != null)
-					{
-						callback(DownloadModel.Status.Error, _webRequest.error);
-					}
-					StopDownload();
-					UpdateLastDownloadFileInfo(fileInfo, DownloadModel.FileInfoType.Fail);
-					yield break;
-				}
-				if (_webRequest.result == UnityWebRequest.Result.ProtocolError)
-				{
-					LoginController.LoginLog(607, _webRequest.responseCode.ToString());
-					if (callback != null)
-					{
-						callback(DownloadModel.Status.Error, string.Format("responseCode:{0}", _webRequest.responseCode));
-					}
-					StopDownload();
-					FileTools.RemoveFile(path);
+					// an error page is not the file: drop what was written (the handler renames completed content)
+					RemoveFile(t.tmpPath);
+					RemoveFile(finalPath);
 					UpdateLastDownloadFileInfo(fileInfo, DownloadModel.FileInfoType.Remove);
-					yield break;
 				}
-			}
-			if (CheckAbCrc(fileInfo))
-			{
-				UpdateLastDownloadFileInfo(fileInfo, DownloadModel.FileInfoType.Finish);
-				if (_webRequest != null && _webRequest.downloadedBytes != 0)
+				else
 				{
-					_localFileLength += (long)_webRequest.downloadedBytes;
+					UpdateLastDownloadFileInfo(fileInfo, DownloadModel.FileInfoType.Fail);   // resumed on the next attempt
 				}
-				yield break;
+				if (++t.attempt < Attempts)
+				{
+					Begin(t, callback);
+					return true;
+				}
+				LoginController.LoginLog(607, networkError ? networkError.ToString() : responseCode.ToString());
+				Fail(callback, DownloadModel.Status.Error, netMessage);
+				return false;
+			}
+			bool ok = File.Exists(finalPath) && (md5 ?? FileTools.GetMD5(finalPath)) == fileInfo.crc;
+			if (ok)
+			{
+				_localFileLength += (long)downloaded;
+				UpdateLastDownloadFileInfo(fileInfo, DownloadModel.FileInfoType.Finish);
+				_totalLeftDownloadFileNum = (_totalLeftDownloadFileNum < 2) ? 1 : (_totalLeftDownloadFileNum - 1);
+				return true;
+			}
+			Debug.LogWarningFormat("Download {0}: md5 check failed (attempt {1})", fileInfo.path, t.attempt + 1);
+			RemoveFile(finalPath);
+			UpdateLastDownloadFileInfo(fileInfo, DownloadModel.FileInfoType.Remove);   // the next attempt starts from scratch
+			if (++t.attempt < Attempts)
+			{
+				Begin(t, callback);
+				return true;
 			}
 			LoginController.LoginLog(607, "FileCheckError, " + fileInfo.path);
-			if (callback != null)
+			Fail(callback, DownloadModel.Status.FileCheckError, fileInfo.path);
+			return false;
+		}
+
+		// The original's error path: report once, stop everything. Files still in flight keep their .tmp and resume record.
+		private void Fail(Action<DownloadModel.Status, string> callback, DownloadModel.Status status, string info)
+		{
+			foreach (Transfer t in _active)
 			{
-				callback(DownloadModel.Status.FileCheckError, fileInfo.path);
+				UpdateLastDownloadFileInfo(t.info, DownloadModel.FileInfoType.Fail);
 			}
+			callback?.Invoke(status, info);
 			StopDownload();
-			FileTools.RemoveFile(Path.Combine(DownloadModel.LocalPathBase, AssetBundleModel.PlatformPath, fileInfo.path));
-			UpdateLastDownloadFileInfo(fileInfo, DownloadModel.FileInfoType.Remove);
 		}
 
-		private bool CheckAbCrc(DownloadModel.FileInfo fileInfo)
+		private static void RemoveFile(string path)
 		{
-			bool flag = CheckAbMd5(fileInfo.path, fileInfo.crc);
-			Debug.Log(string.Format("CheckAbCrc {0}, crc: {1}, result: {2}", fileInfo.path, fileInfo.crc, flag));
-			return flag;
-		}
-
-		private bool CheckAbMd5(string abPath, string hash)
-		{
-			return FileTools.GetMD5(AssetBundleModel.GetResBasePath(abPath)) == hash;
+			if (File.Exists(path))
+			{
+				FileTools.RemoveFile(path);
+			}
 		}
 
 		private void StopCoroutine()
@@ -216,16 +288,20 @@ namespace Game.Manager.Net
 
 		private void Destroy()
 		{
-			if (_webRequest != null)
+			if (_active.Count > 0)
+			{
+				foreach (Transfer t in _active)
+				{
+					t.request.Abort();
+					t.handler.Dispose();
+					t.request.Dispose();
+				}
+				_active.Clear();
+				WriteLastDownloadFileInfo();
+			}
+			if (_started)
 			{
 				IsStop = true;
-				if (_downloadHandlerFile != null)
-				{
-					_downloadHandlerFile.Dispose();
-					_downloadHandlerFile = null;
-				}
-				_webRequest.Dispose();
-				_webRequest = null;
 			}
 		}
 
@@ -270,13 +346,13 @@ namespace Game.Manager.Net
 			DownloadModel.FileInfo value = null;
 			if (_downloadFilesInfo.TryGetValue(fileInfo.path, out value) && !value.finish && value.hash.Equals(fileInfo.hash))
 			{
-				long fileLength = FileTools.GetFileLength(path);
-				Debug.LogFormat("Continue Download:{0}, from:{1}", fileInfo.path, fileLength);
-				return fileLength;
+				return FileTools.GetFileLength(path);
 			}
 			return 0L;
 		}
 
+		// REVIVAL: marks LastDownloadFileInfo for writing (the download loop writes it at most once a second; stops,
+		// errors and the end write it at once) instead of rewriting the whole file on every change.
 		private void UpdateLastDownloadFileInfo(DownloadModel.FileInfo fileInfo, DownloadModel.FileInfoType ty)
 		{
 			DownloadModel.FileInfo value = null;
@@ -296,11 +372,11 @@ namespace Game.Manager.Net
 					_downloadFilesInfo[fileInfo.path] = fileInfo;
 				}
 			}
-			else
+			else if (ty != DownloadModel.FileInfoType.Remove)
 			{
 				_downloadFilesInfo.Add(fileInfo.path, fileInfo);
 			}
-			WriteLastDownloadFileInfo();
+			_infoDirty = true;
 		}
 
 		private void RemoveLastDownloadFileInfo()
@@ -310,11 +386,14 @@ namespace Game.Manager.Net
 			{
 				FileTools.RemoveFile(text);
 			}
+			_infoDirty = false;
 		}
 
 		// File format: "path|hash|size|crc|finish(1/0)," per entry.
 		private void WriteLastDownloadFileInfo()
 		{
+			_infoDirty = false;
+			_infoWrittenAt = Time.realtimeSinceStartup;
 			string text = Path.Combine(DownloadModel.LocalPathBase, AssetBundleModel.PlatformPath, DownloadModel.LastDownloadFileInfo);
 			// PORT?: the start of the try range is not visible in the arm64; the catch (Exception) only deletes the file.
 			try
@@ -356,7 +435,7 @@ namespace Game.Manager.Net
 
 		public override float GetProcess()
 		{
-			if (_webRequest != null && GetLength() > 0)
+			if (_started && GetLength() > 0)
 			{
 				return (float)GetCurrentLength() / (float)GetLength();
 			}
@@ -365,11 +444,16 @@ namespace Game.Manager.Net
 
 		public override long GetCurrentLength()
 		{
-			if (_webRequest != null)
+			if (!_started)
 			{
-				return _localFileLength + (long)_webRequest.downloadedBytes;
+				return 0L;
 			}
-			return 0L;
+			long inFlight = 0L;
+			foreach (Transfer t in _active)
+			{
+				inFlight += (long)t.request.downloadedBytes;
+			}
+			return _localFileLength + inFlight;
 		}
 
 		public override long GetLength()
