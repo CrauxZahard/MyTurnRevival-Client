@@ -4,7 +4,8 @@
 // UnZipError / FileCheckError / IOError; UpgradeApp and UpgradeRes do nothing). The interface call on
 // SDKManager.GetInstance() there is slot 26 of SDKInterface = EventResourceLoad.
 // REVIVAL: when the update brings new code (Game.dll, AOT metadata, the scenes bundle: Revival.Game.Entry.NeedsAppRestart),
-// DownloadAllFinish starts the app again instead of RestartGame: the loaded code cannot be replaced in a running app.
+// DownloadAllFinish starts the app again instead of RestartGame (the loaded code cannot be replaced in a running app), or,
+// where it cannot (Windows), shows the original's ShowQuitGameDialog ("Update complete. Please restart the game!").
 using Tools;
 using Game.Manager;
 using Game.Manager.Net;
@@ -127,7 +128,10 @@ namespace Game.UI.Logic
 					SetFullProgress();
 					if (_revivalNeedsAppRestart)
 					{
-						Revival.Game.Entry.RestartApp();   // REVIVAL: see the header
+						// REVIVAL: see the header. Where the app cannot start itself again (Windows: IL2CPP has no
+						// Process.Start), the original's own "Update complete. Please restart the game!" and quit.
+						if (Revival.Game.Entry.CanRestartApp) Revival.Game.Entry.RestartApp();
+						else ShowQuitGameDialog();
 						break;
 					}
 					RestartGame();

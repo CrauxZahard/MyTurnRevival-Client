@@ -113,7 +113,9 @@ namespace Game.SDK
 
 		public static void DoKillGame()
 		{
-			// REVIVAL: no Feiyu SDK. Original: FYSDK2Bridge.GetInstance().DoKillGame() (unconditional).
+			// REVIVAL: no Feiyu SDK. Original: FYSDK2Bridge.GetInstance().DoKillGame() (unconditional), which ends the app
+			// (e.g. after "Update complete. Please restart the game!"): the same here.
+			UnityEngine.Application.Quit();
 		}
 
 		public static void AddSDKEvents(string str, float value = 0f, string key = "")

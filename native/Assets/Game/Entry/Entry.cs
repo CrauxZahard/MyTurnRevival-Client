@@ -16,7 +16,7 @@ namespace Revival.Game
 {
     public static class Entry
     {
-        public const string GameCodeVersion = "p1-78";   // changes with this DLL; logged at start
+        public const string GameCodeVersion = "p1-81";   // changes with this DLL; logged at start
 
         public const string SceneBundle = "scenes.bundle";
         public const string FirstScene = "Scene_Main";
@@ -60,6 +60,10 @@ namespace Revival.Game
 
         /// <summary>Start the app again (after the original updater downloaded new code): Windows starts the exe again
         /// with the same arguments, Android restarts the activity in a fresh process.</summary>
+        /// <summary>Whether <see cref="RestartApp"/> can start the app again (Android); Windows players cannot: IL2CPP does
+        /// not implement Process.Start (CreateProcess_internal / ShellExecuteEx_internal are IL2CPP_NOT_IMPLEMENTED_ICALL).</summary>
+        public static bool CanRestartApp => Application.platform == RuntimePlatform.Android;
+
         public static void RestartApp()
         {
             Debug.Log("[Game] restarting the app for the updated code");
@@ -86,13 +90,6 @@ namespace Revival.Game
             }
             using (var process = new AndroidJavaClass("android.os.Process"))
                 process.CallStatic("killProcess", process.CallStatic<int>("myPid"));
-#elif !UNITY_EDITOR
-            string[] args = Environment.GetCommandLineArgs();
-            var psi = new System.Diagnostics.ProcessStartInfo(args[0],
-                string.Join(" ", Array.ConvertAll(args, a => a.Contains(" ") ? "\"" + a + "\"" : a), 1, args.Length - 1))
-            { UseShellExecute = false };
-            System.Diagnostics.Process.Start(psi);
-            Application.Quit();
 #endif
         }
     }

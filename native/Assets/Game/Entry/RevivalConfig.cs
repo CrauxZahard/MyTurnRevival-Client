@@ -32,12 +32,35 @@ namespace Revival.Game
         /// <summary>Host part of <see cref="Server"/>.</summary>
         public static string ServerHost => new Uri(Server).Host;
 
-        /// <summary>The game server address the usercenter hands out is the one the Android emulator sees (10.0.2.2) or a
-        /// loopback meant for the old APK's WebSocket relay; both mean "the machine the usercenter runs on".</summary>
-        public static string MapGameHost(string ip)
+        /// <summary>The game server address loginWeb hands out:
+        ///   127.0.0.1 / localhost: production (no public game port): the relay inside the app (RevivalNet, as the live APK's
+        ///     RevivalNet.java) carries the game socket to <see cref="GameWebSocketUrl"/>; the game connects to the relay;
+        ///   10.0.2.2 (local development: the address the Android emulator sees) or empty: the usercenter's own host, plain TCP;
+        ///   anything else: as given.</summary>
+        public static string MapGameHost(string ip, ref int port)
         {
-            if (string.IsNullOrEmpty(ip) || ip == "10.0.2.2" || ip == "127.0.0.1" || ip == "localhost") return ServerHost;
+            if (ip == "127.0.0.1" || ip == "localhost")
+            {
+                port = RevivalNet.Ensure(GameWebSocketUrl);   // the relay's own port (any free one)
+                return "127.0.0.1";
+            }
+            if (string.IsNullOrEmpty(ip) || ip == "10.0.2.2") return ServerHost;
             return ip;
+        }
+
+        /// <summary>The game socket as a WebSocket: -gameWs, else from <see cref="Server"/>: https://host -> wss://host/ws
+        /// (production, through Cloudflare); http://host:port -> ws://host:10822/ws (a local server's WebSocket listener,
+        /// MT_WS_PORT's default).</summary>
+        public static string GameWebSocketUrl
+        {
+            get
+            {
+                string a = Arg("-gameWs");
+                if (!string.IsNullOrEmpty(a)) return a;
+                var u = new Uri(Server);
+                return u.Scheme == "https" ? "wss://" + u.Host + (u.IsDefaultPort ? "" : ":" + u.Port) + "/ws"
+                                           : "ws://" + u.Host + ":10822/ws";
+            }
         }
 
         static string Arg(string name)
