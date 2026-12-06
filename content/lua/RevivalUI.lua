@@ -22,6 +22,44 @@
 RevivalUI = RevivalUI or {}
 local M = RevivalUI
 
+-- ------------------------------------------------------------------------------------------------------------ hooks
+-- RevivalHooks: events from C# (native/Assets/Game/Revival/LuaHooks.cs), so a module can change a screen the moment it opens
+-- instead of polling for it:
+--   RevivalHooks.On(event, layerName or nil, fn)   fn(name, gameObject); returns a handle for RevivalHooks.Off(handle)
+--   events: LayerEnter (set up, not drawn yet), LayerPause, LayerResume, LayerExit, LayerDestroy, SceneLoaded (go = nil)
+--   layerName: the prefab name, e.g. 'UI_Lobby_Main_Prefab', 'UI_Common_Setting_Prefab'; nil = every layer
+-- Each handler runs in a pcall: one broken module does not stop the others or the game.
+RevivalHooks = RevivalHooks or { handlers = {} }
+local H = RevivalHooks
+
+function H.On(event, name, fn)
+	local list = H.handlers[event]
+	if list == nil then list = {} H.handlers[event] = list end
+	local handle = { event = event, name = name, fn = fn }
+	list[#list + 1] = handle
+	return handle
+end
+
+function H.Off(handle)
+	local list = handle and H.handlers[handle.event]
+	if list == nil then return end
+	for i = #list, 1, -1 do
+		if list[i] == handle then table.remove(list, i) end
+	end
+end
+
+function H.Fire(event, name, go)
+	local list = H.handlers[event]
+	if list == nil then return end
+	for i = 1, #list do
+		local h = list[i]
+		if h ~= nil and (h.name == nil or h.name == name) then
+			local ok, err = pcall(h.fn, name, go)
+			if not ok then pcall(Debugger.Log, '[RevivalHooks] ' .. event .. ' ' .. tostring(name) .. ': ' .. tostring(err)) end
+		end
+	end
+end
+
 local PROTO = [[
 syntax = "proto3";
 package Protocol;

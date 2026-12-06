@@ -126,6 +126,13 @@ function onMsg(cmd: number, body: Record<string, any>) {
   } else if (cmd === 1111) {
     say(`battle ${body.battleId}: ${(body.teams ?? []).map((t: any) => `${t.teamid}${t.isAI ? '(AI)' : ''}`).join(' vs ')}`);
     if (process.argv.includes('--surrender')) setTimeout(() => send(1113, { op: 1 }), wait(3000)); // quick end (result checks)
+    // --dump: per team, the entries the 2.1 client's PvpSceneModel.CheckSameFlashCardTypeIndex writes into its int[10]
+    // (one per hero + one per hero gear + one per bagItems entry, or 3 when bagItems is empty)
+    if (process.argv.includes('--dump')) for (const t of body.teams ?? []) {
+      const cells = t.cells ?? [], gear = cells.reduce((n: number, c: any) => n + (c.equips ?? []).length, 0);
+      const bag = (t.bagItems ?? []).length;
+      say(`team ${t.teamid}: ${cells.length} heroes, ${gear} gear, bagItems ${bag}, items ${JSON.stringify(t.items ?? [])} -> ${cells.length + gear + (bag || 3)} flash slots`);
+    }
     for (const t of body.teams ?? []) {
       const ids = (t.cells ?? []).sort((a: any, b: any) => a.pos - b.pos).map((c: any) => c.cellid);
       if (t.teamid === me) myCells = ids;

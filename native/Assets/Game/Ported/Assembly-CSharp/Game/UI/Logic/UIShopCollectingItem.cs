@@ -1,5 +1,5 @@
 // Ported from the 2.1 arm64 build (Game.UI.Logic.UIShopCollectingItem). All methods ported; Type and _scaleParams
-// initializers from the .ctor. Revival: none.
+// initializers from the .ctor. Revival: _scaleParams has a portrait (ItemType.Avatar) entry.
 using System;
 using System.Collections.Generic;
 using Game.Config;
@@ -66,6 +66,12 @@ namespace Game.UI.Logic
 			{
 				ItemType.AvatarFrame,
 				0.5f
+			},
+			{
+				// REVIVAL: portraits (the original shop never sold them; without an entry a Mini portrait in the random cosmetic
+				// slot got scale 0 and showed only the sunburst), at the monument's scale
+				ItemType.Avatar,
+				1f
 			},
 			{
 				ItemType.BlindBox,

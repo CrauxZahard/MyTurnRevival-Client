@@ -13,6 +13,13 @@
 //   9111 {} -> {url}
 //   push 9112 {result, username}   result = link.ts CD code (160490 linked, 160491 switched, 160494 choose, 160493 already linked)
 //   9113 {choice 1 keep the linked save / 2 keep this device's save} -> {ok, error}
+// Before login (the login screen's link button, LoginLayer + LinkAccount.lua): there is no game session and maybe no save yet,
+// so the token is bound to the device (the key loginWeb maps to a save) and the game asks over HTTP (usercenter.ts):
+//   preLink {uuid, phoneUuid} -> {code 0, url}      (url: account.html#link=<token>, the same page and confirm as above)
+//   preLinkState {token}      -> {result, username} (result 0 while waiting)
+// On confirm (confirmFor): the device has a save -> the same rules as linking that save in the game (applyLink); no save and
+// the Penumbra account has one -> the device plays that save from its next login (no guest save is ever made); no save on
+// either side -> the device's save id is allocated now and linked, the save itself is created by the first login as always.
 import crypto from 'node:crypto';
 import protobuf from 'protobufjs';
 import { config } from './config.ts';
@@ -20,7 +27,7 @@ import { log } from './log.ts';
 import { on, sessionOf } from './game.ts';
 import { root } from './proto.ts';
 import { loadPlayer, type PlayerRecord } from './players.ts';
-import { penumbraOf } from './accounts.ts';
+import { penumbraOf, deviceUserOf, deviceAccount, accountOfPenumbra, linkPenumbra, moveDevice } from './accounts.ts';
 import { applyLink, penumbraUser, pendingOf, setPenumbraName, CD } from './link.ts';
 import { resolvePending, summaryOf } from './account.ts';
 
@@ -40,8 +47,12 @@ protobuf.parse(LINK_WINDOW_PROTO, root, { keepCase: true });
 root.resolveAll();
 
 const TOKEN_MS = 10 * 60_000;
-/** One-time link tokens: token -> the save that asked. */
-const tokens = new Map<string, { userId: number; exp: number }>();
+/** One-time link tokens: token -> the save that asked (in the game) or the device (login screen, before any save). */
+const tokens = new Map<string, { userId?: number; device?: string; exp: number }>();
+/** Login-screen links: token -> its result for preLinkState (kept 30 minutes after the token was made). */
+const deviceResults = new Map<string, { result: number; username: string; exp: number }>();
+/** Penumbra names of saves linked before their first login (no player file yet to keep it in): written by linkState. */
+const namesToSave = new Map<number, string>();
 /** Results the window has not seen yet (the game is usually in the background, often disconnected, while the player signs in on
  *  the website): save -> result, handed out once with the next 9110. */
 const results = new Map<number, { result: number; username: string }>();
@@ -54,6 +65,11 @@ function linkSave(userId: number) {
 }
 
 export function linkState(userId: number) {
+  const later = namesToSave.get(userId);
+  if (later !== undefined && loadPlayer(userId)) {
+    setPenumbraName(userId, later);
+    namesToSave.delete(userId);
+  }
   const p = loadPlayer(userId) as (PlayerRecord & { penumbraName?: string }) | null;
   const ch = choosing.get(userId);
   const pend = ch ? pendingOf(ch.pid) : undefined;
@@ -74,12 +90,66 @@ export function linkState(userId: number) {
   };
 }
 
+/** A one-time token for a device on the login screen (preLink). */
+export function newDeviceLinkToken(device: string): string {
+  const key = device.trim();
+  const now = Date.now();
+  for (const [k, v] of tokens) if (v.device === key || v.exp < now) tokens.delete(k);
+  for (const [k, v] of deviceResults) if (v.exp < now) deviceResults.delete(k);
+  const token = crypto.randomBytes(18).toString('base64url');
+  tokens.set(token, { device: key, exp: now + TOKEN_MS });
+  deviceResults.set(token, { result: 0, username: '', exp: now + 3 * TOKEN_MS });
+  return token;
+}
+
+/** preLinkState: the result of a login-screen link (0 while the player has not confirmed on the website yet). */
+export function deviceLinkState(token: string): { result: number; username: string } {
+  const r = deviceResults.get(token);
+  if (!r || r.exp < Date.now()) return { result: -1, username: '' }; // unknown / expired: the game starts over
+  return { result: r.result, username: r.username };
+}
+
 /** A one-time token for save `userId` (9111). */
 export function newLinkToken(userId: number): string {
   for (const [k, v] of tokens) if (v.userId === userId || v.exp < Date.now()) tokens.delete(k);
   const token = crypto.randomBytes(18).toString('base64url');
   tokens.set(token, { userId, exp: Date.now() + TOKEN_MS });
   return token;
+}
+
+const DEVICE_TEXT: Record<number, string> = {
+  [CD.linked]: 'Linked! Go back to the game and tap to start: your new profile is linked from the start.',
+  [CD.switched]: 'Linked! Go back to the game and tap to start: you continue your linked profile.',
+  [CD.choose]: 'This phone already has a profile and your Penumbra account has another one. Start the game and choose which one to keep in Settings -> Link Account.',
+  [CD.alreadyLinked]: "This phone's profile is already linked to another Penumbra account.",
+};
+
+/** confirmFor of a login-screen token: the device may have no save yet. */
+function confirmDevice(user: { id: number; username: string }, device: string, token: string): number {
+  let result: number;
+  const own = deviceUserOf(device);
+  if (own !== undefined) {
+    // a save already: exactly as linking it in the game
+    result = applyLink(user.id, user.username, own);
+    if (result === CD.choose) choosing.set(own, { pid: user.id, name: user.username });
+    else if (result !== CD.switched) results.set(own, { result, username: user.username });
+  } else {
+    const linked = accountOfPenumbra(user.id);
+    if (linked !== undefined) {
+      moveDevice(device, linked); // its next login plays the linked save
+      setPenumbraName(linked, user.username);
+      result = CD.switched;
+    } else {
+      const userId = deviceAccount(device); // the save id only; the first login creates the save as for any new player
+      linkPenumbra(user.id, userId);
+      namesToSave.set(userId, user.username);
+      result = CD.linked;
+    }
+  }
+  const r = deviceResults.get(token);
+  deviceResults.set(token, { result, username: user.username, exp: r?.exp ?? Date.now() + 3 * TOKEN_MS });
+  log.info(`link window (login screen): device ${device.slice(0, 8)}… + penumbra ${user.id} (${user.username}) -> ${result}`);
+  return result;
 }
 
 const RESULT_TEXT: Record<number, string> = {
@@ -97,6 +167,11 @@ export function confirmFor(user: { id: number; username: string }, token: string
     return { status: 410, body: { error: 'This link has expired. Tap "Link Account" in the game again.' } };
   }
   tokens.delete(token);
+  if (t.device !== undefined) {
+    const dr = confirmDevice(user, t.device, token);
+    return { status: 200, body: { result: dr, username: user.username, message: DEVICE_TEXT[dr] ?? 'Something went wrong. Try again in the game.' } };
+  }
+  if (t.userId === undefined) return { status: 410, body: { error: 'This link has expired. Tap "Link Account" in the game again.' } };
   const result = applyLink(user.id, user.username, t.userId);
   if (result === CD.choose) choosing.set(t.userId, { pid: user.id, name: user.username });
   log.info(`link window: save ${t.userId} + penumbra ${user.id} (${user.username}) -> ${result}`);
@@ -126,7 +201,7 @@ export function chooseFor(userId: number, choiceNum: number): { ok: number; erro
   return { ok: 1 }; // the save that lost is kicked by resolvePending; its client reconnects
 }
 
-export const _test = { tokens, results, choosing };
+export const _test = { tokens, results, choosing, deviceResults };
 
 export function registerLinkWindow() {
   on(9110, (s, _req, hdr) => {

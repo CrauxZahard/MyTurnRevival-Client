@@ -9,6 +9,7 @@ import { noticesOverride, banOf, blockedByMaintenance, maintenance, handleAdmin 
 import { handleDownload } from './download.ts';
 import { payWithCrystals } from './pay.ts';
 import { deviceAccount, newSession } from './accounts.ts';
+import { newDeviceLinkToken, deviceLinkState } from './linkwindow.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { config } from './config.ts';
@@ -116,6 +117,14 @@ const handlers: Record<string, (req: Json, http: { ip: string }) => unknown> = {
       maintainImgUrl: '',
     };
   },
+  // The login screen's Link Account button (linkwindow.ts): link a device before it has played (no guest save is made).
+  preLink: (req) => {
+    const key = String(req.uuid || req.phoneUuid || ''); // the same key as loginWeb
+    if (!key) return { code: 1, url: '', token: '' };
+    const token = newDeviceLinkToken(key);
+    return { code: 0, token, url: `${config.appUrl.replace(/\/?$/, '/')}account.html#link=${token}` };
+  },
+  preLinkState: (req) => deviceLinkState(String(req.token ?? '')),
   // NoticeModel.ParseNotice: the body is a bare JSON array of {ty, title, content, startDate, endDate, image}, all strings.
   getNewNotify: () => noticesOverride() ?? readNotices(),
   // gift-code box: Penumbra link codes and admin gift codes (link.ts)
@@ -172,7 +181,7 @@ export function startUsercenter() {
         return;
       }
       const ip = clientIp(req);
-      if (name === 'loginWeb' && !allowLogin(ip)) {
+      if ((name === 'loginWeb' || name === 'preLink') && !allowLogin(ip)) {
         res.writeHead(429).end();
         return;
       }
@@ -185,7 +194,8 @@ export function startUsercenter() {
         return;
       }
       const shown = Object.keys(body).length ? JSON.stringify(body) : `RAW(${req.headers['content-type']}): ${raw.slice(0, 300)}`;
-      log.http(`${req.method} ${url.pathname} ${shown} -> ${JSON.stringify(out).replace(/"loginToken":"[^"]*"/, '"loginToken":"***"')}`);
+      const shownSafe = shown.replace(/"token":"[^"]*"/, '"token":"***"');
+      log.http(`${req.method} ${url.pathname} ${shownSafe} -> ${JSON.stringify(out).replace(/"loginToken":"[^"]*"/, '"loginToken":"***"').replace(/"token":"[^"]*"/, '"token":"***"').replace(/#link=[^"]*/, '#link=***')}`);
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' }).end(JSON.stringify(out));
     });
   });

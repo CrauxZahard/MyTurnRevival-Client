@@ -1,6 +1,7 @@
 // Ported from the 2.1 arm64 build (Game.UI.Logic.BattleRoleInfoTips incl. <>c and <>c__DisplayClass59_0 as lambdas).
 // All methods ported, incl. the .ctor initializers (BUFF_ITEM_PREFAB, MinPanelHeight = 80, _maxHeight = 700,
 // _textPadding = 8, _addPadding = 10, _touchTipsPositionOffsetX = 220) and TutorialTips' [Header] (string from the .so).
+// REVIVAL: hidden while the starting-hand dialog (InitCardDialogLayer) is up: HideForInitCards / ShowAfterInitCards.
 using System.Collections.Generic;
 using Game.Config;
 using Game.Controller;
@@ -117,17 +118,53 @@ namespace Game.UI.Logic
 
 		private int _touchTipsPositionOffsetX = 220;
 
+		// REVIVAL: hidden while the starting-hand dialog is up (InitCardDialogLayer.IsUp), see there
+		private static BattleRoleInfoTips _current;
+
+		private static BattleRoleInfoTips _hidden;
+
+		public static void HideForInitCards()
+		{
+			if (_current != null && _current.gameObject.activeSelf)
+			{
+				_current.gameObject.SetActive(false);
+				_hidden = _current;
+			}
+		}
+
+		public static void ShowAfterInitCards()
+		{
+			if (_hidden != null)
+			{
+				_hidden.gameObject.SetActive(true);
+			}
+			_hidden = null;
+		}
+
 		public override void OnEnter(Intent intent)
 		{
 			base.OnEnter(intent);
+			_current = this;   // REVIVAL
 			_role = (Role)intent.GetExtras().GetObject("role");
 			_skillStateCfgReader = Singleton<CfgMgr>.Ref().GetFile("Cfg_SkillState_Json.json") as Cfg_SkillState_JsonReader;
 			FillUI();
+			if (InitCardDialogLayer.IsUp)   // REVIVAL: opened while the starting-hand dialog is up
+			{
+				HideForInitCards();
+			}
 		}
 
 		protected override void OnDestroy()
 		{
 			base.OnDestroy();
+			if (_current == this)   // REVIVAL
+			{
+				_current = null;
+			}
+			if (_hidden == this)
+			{
+				_hidden = null;
+			}
 			SkillIcon superSkillIcon = SuperSkillIcon.GetComponentInChildren<SkillIcon>();
 			if (superSkillIcon != null)
 			{

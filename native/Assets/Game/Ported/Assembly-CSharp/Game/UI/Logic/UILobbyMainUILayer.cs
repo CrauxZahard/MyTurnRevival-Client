@@ -1,5 +1,6 @@
 // Ported from the 2.1 arm64 build (Game.UI.Logic.UILobbyMainUILayer). All methods ported.
 // [EventMethod] event names recovered from the attribute generators (dump.cs lists the attribute without arguments).
+// REVIVAL: asks for the Ranked mode state once per lobby and titles the Standard lobby Standard / Ranked (SetBackgroudParams).
 using System;
 using DG.Tweening;
 using Game.Controller;
@@ -163,6 +164,27 @@ namespace Game.UI.Logic
 			_mainUIModel.CurrentSelectLobby = (MainUIModel.PVPType)PlayerPrefs.GetInt(_curLobbyTypeKey);
 			InitUI(intent);
 			SyncStatus();
+			// REVIVAL: Ranked mode: the state for this lobby (relogin, other account) and the title once it is known
+			Revival.Game.RankedMode.Changed -= OnRankedModeChanged;
+			Revival.Game.RankedMode.Changed += OnRankedModeChanged;
+			Revival.Game.RankedMode.Query();
+		}
+
+		// REVIVAL: the Standard lobby's mode title says Ranked or Standard (the server's state, or the card just picked)
+		private void OnRankedModeChanged()
+		{
+			if (this != null && TxtLobbyType != null)
+			{
+				SetRankedModeTitle();
+			}
+		}
+
+		private void SetRankedModeTitle()
+		{
+			if (_mainUIModel.CurrentSelectLobby == MainUIModel.PVPType.Normal && Revival.Game.RankedMode.Ranked >= 0)
+			{
+				TxtLobbyType.text = Revival.Game.RankedMode.IsRanked ? Revival.Game.RankedTexts.Ranked : Revival.Game.RankedTexts.Standard;
+			}
 		}
 
 		public override void OnResume()
@@ -250,6 +272,7 @@ namespace Game.UI.Logic
 		protected override void OnDestroy()
 		{
 			base.OnDestroy();
+			Revival.Game.RankedMode.Changed -= OnRankedModeChanged;   // REVIVAL
 			OnSaveState();
 		}
 
@@ -454,6 +477,7 @@ namespace Game.UI.Logic
 			_mainUIModel.TryGetModeParams(out backgroundPath, out title, out titleFontColor, out modeIcon, out effectPath);
 			ImgBackground.sprite = AssetBundleManager.Instance.LoadAsset<Sprite>(backgroundPath);
 			TxtLobbyType.text = title;
+			SetRankedModeTitle();   // REVIVAL
 			string[] colors = titleFontColor.Split(';');
 			ColorUtility.TryParseHtmlString(colors[0], out topColor);
 			ColorUtility.TryParseHtmlString(colors[1], out bottomColor);

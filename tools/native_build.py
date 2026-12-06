@@ -50,6 +50,36 @@ def unity(step, target, *args):
     print(f'  {step} {target}: ok ({time.time() - t:.0f} s)')
 
 
+ANDROID = Path(UNITY).parent / 'Data' / 'PlaybackEngines' / 'AndroidPlayer'
+MAIN = ROOT.parent / 'MyTurnRevival'
+
+
+def release_keystore():
+    """The live APK's key, found as the live client build finds it (MyTurnRevival/client/build.py): MT_KEYSTORE, else the
+    path in MyTurnRevival/client/keys/release_keystore.txt; password in <keystore>.password (MT_KEYSTORE_PASS_FILE)."""
+    import os
+    local = MAIN / 'client' / 'keys' / 'release_keystore.txt'
+    ks = Path(os.environ.get('MT_KEYSTORE') or (local.read_text(encoding='utf-8').strip() if local.exists() else ''))
+    pw = Path(os.environ.get('MT_KEYSTORE_PASS_FILE', str(ks) + '.password'))
+    if not ks.is_file() or not pw.is_file():
+        sys.exit(f'release keystore or its password file missing: {ks}')
+    return ks, os.environ.get('MT_KEY_ALIAS', 'myturn'), pw
+
+
+def sign_apk(apk):
+    """Re-sign the APK Unity built (debug key) with the live APK's key, so it installs as an update of the live APK."""
+    ks, alias, pw = release_keystore()
+    tools = sorted((ANDROID / 'SDK' / 'build-tools').iterdir())[-1]
+    java = ANDROID / 'OpenJDK' / 'bin' / 'java.exe'
+    base = [str(java), '-jar', str(tools / 'lib' / 'apksigner.jar')]
+    # the password is read from its file by apksigner: it never appears on a command line
+    subprocess.run(base + ['sign', '--ks', str(ks), '--ks-key-alias', alias, '--ks-pass', f'file:{pw}', str(apk)],
+                   check=True, creationflags=NO_WINDOW)
+    out = subprocess.run(base + ['verify', '--print-certs', str(apk)], check=True, capture_output=True, text=True,
+                         creationflags=NO_WINDOW).stdout
+    print('   ', next((l for l in out.splitlines() if 'DN:' in l), 'signed'))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--version', required=True, help='content version, e.g. 3.1.0-r1')
@@ -59,6 +89,9 @@ def main():
     ap.add_argument('--dev', action='store_true', help='development shells (log console, debuggable)')
     ap.add_argument('--server', help='usercenter URL for every platform (default: per platform, the local test server)')
     ap.add_argument('--cdn', help='CDN URL baked into every shell (default: per platform)')
+    ap.add_argument('--package', help='app id (default com.eclip5e.myturn.port; com.eclip5e.myturn = the live APK id, '
+                                      'then also --sign)')
+    ap.add_argument('--sign', action='store_true', help='sign the APK with the live APK release key (an update of it)')
     a = ap.parse_args()
     sys.stdout.reconfigure(line_buffering=True)   # the log shows each step as it finishes, not at the end
     plats = [p.strip() for p in a.platforms.split(',') if p.strip()]
@@ -84,7 +117,11 @@ def main():
                 args += ['-cdn', a.cdn or cdn]
             if a.dev:
                 args.append('-development')
+            if a.package:
+                args += ['-package', a.package]
             unity('shell', target, *args)
+            if a.sign and target == 'Android':
+                sign_apk(ROOT / 'native' / 'Build' / 'shell' / 'Android' / 'MyTurnRevival.apk')
         else:
             unity('content', target, '-executeMethod', 'NativeBuild.BuildContent', '-contentVersion', a.version,
                   '-gameServer', a.server or server)

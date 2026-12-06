@@ -135,6 +135,7 @@ namespace Game.UI.Logic
 			if (BtnExit != null)
 			{
 				BtnExit.gameObject.SetActive(isWatch && IsFight);
+				ShowQuitGameButton();
 			}
 			if (SwitchLang != null)
 			{
@@ -163,7 +164,28 @@ namespace Game.UI.Logic
 
 		private void SetAccountLinkBtnStatue()
 		{
-			BtnAccountLink.gameObject.SetActive(false);
+			// REVIVAL: the original always hid it (Feiyu account binding, gone). It opens the revival's Link Account window
+			// (content/lua/LinkAccount.lua) outside battles; the label is that module's text in the client language
+			// (LinkAccount.ButtonText), and the button's own language text component, which would write the old label back,
+			// is removed.
+			LuaInterface.LuaFunction label = IsFight ? null : LuaManager.Instance.GetFunction("LinkAccount.ButtonText");
+			bool show = label != null;
+			BtnAccountLink.gameObject.SetActive(show);
+			if (!show)
+			{
+				return;
+			}
+			foreach (LanguageTextTools lang in BtnAccountLink.GetComponentsInChildren<LanguageTextTools>(true))
+			{
+				Destroy(lang);
+			}
+			Text text = BtnAccountLink.GetComponentInChildren<Text>(true);
+			string str = label.Invoke<string>();
+			label.Dispose();
+			if (text != null && !string.IsNullOrEmpty(str))
+			{
+				text.text = str;
+			}
 		}
 
 		private void Start()
@@ -238,12 +260,14 @@ namespace Game.UI.Logic
 		{
 			SwitchLang.ClearOptions();
 			SwitchLang.AddOptions(Singleton<LanguageMgr>.Ref().SupportLangName);
+			Revival.Game.DropdownFit.Apply(SwitchLang);   // REVIVAL: the list showed no rows (Revival.Game.DropdownFit)
 		}
 
 		private void CreateVLangDropdown()
 		{
 			SwitchVLang.ClearOptions();
 			SwitchVLang.AddOptions(Singleton<LanguageMgr>.Ref().SupportVLangName);
+			Revival.Game.DropdownFit.Apply(SwitchVLang);   // REVIVAL: the list showed no rows (Revival.Game.DropdownFit)
 		}
 
 		public void OnClickLang(int index)
@@ -276,6 +300,34 @@ namespace Game.UI.Logic
 			WatchUI(false);
 		}
 
+		// REVIVAL: on PC (not Android: its system Back / home closes the app, and the original's Feiyu SDK offered "Quit the
+		// game?" on Back) Settings outside a battle gets an Exit button: a copy of the prefab's Exit (the spectator's exit,
+		// label UI_Common_Setting_Prefab_14) in the same button row, asking the original's "Quit the game?" (system_10).
+		// A copy, not BtnExit itself: LinkAccount.lua reads an active BtnExit as "in a battle".
+		private GameObject _quitGameButton;
+
+		private void ShowQuitGameButton()
+		{
+			bool show = !IsFight && Application.platform != RuntimePlatform.Android && Application.platform != RuntimePlatform.IPhonePlayer;
+			if (_quitGameButton == null)
+			{
+				if (!show)
+				{
+					return;
+				}
+				_quitGameButton = Instantiate(BtnExit.gameObject, BtnExit.transform.parent, false);
+				_quitGameButton.name = "BtnQuitGame";
+				_quitGameButton.transform.SetAsLastSibling();
+				Button button = _quitGameButton.GetComponent<Button>();
+				button.onClick = new Button.ButtonClickedEvent();
+				button.onClick.AddListener(delegate
+				{
+					UITools.ShowConfirm(LanguageMgr.LanguageUI("system_10"), Application.Quit);
+				});
+			}
+			_quitGameButton.SetActive(show);
+		}
+
 		public void OnClickUserCenter()
 		{
 			OnCloseLayer();
@@ -291,6 +343,13 @@ namespace Game.UI.Logic
 
 		public void OnClickAccountLink()
 		{
+			// REVIVAL: empty in the original; opens the Link Account window (content/lua/LinkAccount.lua) over Settings
+			LuaInterface.LuaFunction open = LuaManager.Instance.GetFunction("LinkAccount.OpenWindow");
+			if (open != null)
+			{
+				open.Call();
+				open.Dispose();
+			}
 		}
 
 		public void OnClickCustomer()

@@ -1,5 +1,6 @@
 // Ported from the 2.1 arm64 build (Game.UI.Logic.ProfileLayer). All methods ported, incl. the ctor field initializers and
 // the [Header] attributes the stub dropped.
+// REVIVAL: the month picker's list is fitted to its rows (Revival.Game.DropdownFit).
 using System.Collections.Generic;
 using Game.Controller;
 using Game.Manager;
@@ -487,6 +488,7 @@ namespace Game.UI.Logic
 		{
 			DropdownDate.ClearOptions();
 			DropdownDate.AddOptions(FormatMonth());
+			Revival.Game.DropdownFit.Apply(DropdownDate);   // REVIVAL: the list showed no rows (Revival.Game.DropdownFit)
 		}
 
 		public void OnValueChange()

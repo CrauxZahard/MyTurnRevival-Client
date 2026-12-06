@@ -418,7 +418,10 @@ namespace Game.Model.PVP
 		{
 			if (team.FlashCards == null)
 			{
-				team.FlashCards = new List<int> { 0, 0, 0 };
+				// two empty slots, as the arm64 (0x10bfa74: two List.Add(0); the third Add there is on the null-list path). With
+				// three, a team of 4 heroes with 4 gear and no bagItems (the live server's AI) overflowed the int[10] in
+				// CheckSameFlashCardTypeIndex and the battle never started.
+				team.FlashCards = new List<int> { 0, 0 };
 			}
 			if (bagItems == null || bagItems.Count <= 0)
 			{

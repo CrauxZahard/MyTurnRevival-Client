@@ -1,4 +1,5 @@
 // Ported from the 2.1 arm64 build (Game.UI.Logic.UIRankView). All methods ported (incl. ctor field initializers).
+// REVIVAL: the month picker's list is fitted to its rows (Revival.Game.DropdownFit).
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -157,6 +158,7 @@ namespace Game.UI.Logic
 		{
 			DropdownDate.ClearOptions();
 			DropdownDate.AddOptions(FormatMonth(months));
+			Revival.Game.DropdownFit.Apply(DropdownDate);   // REVIVAL: the list showed no rows (Revival.Game.DropdownFit)
 		}
 
 		public void OnValueChange()

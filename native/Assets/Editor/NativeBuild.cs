@@ -67,6 +67,8 @@ public static class NativeBuild
         PlayerSettings.resizableWindow = true;
         PlayerSettings.runInBackground = true;
         PlayerSettings.insecureHttpOption = InsecureHttpOption.AlwaysAllowed;   // dev CDN is plain http; release uses https
+        ApplySplash();
+        ApplyIcons();
 
         // HybridCLR: Game is the hot-update assembly
         var settings = HybridCLRSettings.instance;
@@ -92,6 +94,103 @@ public static class NativeBuild
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(BootScene, true) };
         AssetDatabase.SaveAssets();
         Debug.Log("[NativeBuild] setup done");
+    }
+
+    // Boot logos as in the 2.1 player settings (read from its globalgamemanagers): Unity's splash screen without the Unity
+    // logo, two logos of 2 s each in sequence (splash_1 = Feiyu, the original's; splash_2 = the live APK's revival notice,
+    // content/splash/), light-on-dark on gray (34, 34, 34), custom animation (background zoom 1, logo zoom 0).
+    const string SplashDir = "Assets/Shell/Splash";
+
+    static void ApplySplash()
+    {
+        var logos = new List<PlayerSettings.SplashScreenLogo>();
+        foreach (string name in new[] { "splash_1", "splash_2" })
+        {
+            string path = SplashDir + "/" + name + ".png";
+            var imp = (TextureImporter)AssetImporter.GetAtPath(path);
+            if (imp.textureType != TextureImporterType.Sprite || imp.spriteImportMode != SpriteImportMode.Single
+                || imp.mipmapEnabled || imp.textureCompression != TextureImporterCompression.Uncompressed)
+            {
+                imp.textureType = TextureImporterType.Sprite;
+                imp.spriteImportMode = SpriteImportMode.Single;
+                imp.mipmapEnabled = false;
+                imp.textureCompression = TextureImporterCompression.Uncompressed;
+                imp.SaveAndReimport();
+            }
+            var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+            if (sprite == null) throw new Exception("[NativeBuild] splash logo missing: " + path);
+            logos.Add(PlayerSettings.SplashScreenLogo.Create(2f, sprite));
+        }
+        PlayerSettings.SplashScreen.show = true;
+        PlayerSettings.SplashScreen.showUnityLogo = false;
+        PlayerSettings.SplashScreen.backgroundColor = new Color(0.13333334f, 0.13333334f, 0.13333334f, 1f);
+        PlayerSettings.SplashScreen.overlayOpacity = 1f;
+        PlayerSettings.SplashScreen.animationMode = PlayerSettings.SplashScreen.AnimationMode.Custom;
+        PlayerSettings.SplashScreen.animationBackgroundZoom = 1f;
+        PlayerSettings.SplashScreen.animationLogoZoom = 0f;
+        PlayerSettings.SplashScreen.unityLogoStyle = PlayerSettings.SplashScreen.UnityLogoStyle.LightOnDark;
+        PlayerSettings.SplashScreen.drawMode = PlayerSettings.SplashScreen.DrawMode.AllSequential;
+        PlayerSettings.SplashScreen.logos = logos.ToArray();
+        AssetDatabase.SaveAssets();
+        Debug.Log("[NativeBuild] splash: " + logos.Count + " logos, Unity logo " + PlayerSettings.SplashScreen.showUnityLogo);
+    }
+
+    // App icon as the original's: app_icon.png = its 1024x1024 player-settings icon (data.unity3d icon_1024), for the exe and
+    // Android's classic / round icon; Android 8+ launchers get the original APK's adaptive layers (res/mipmap-xxxhdpi
+    // ic_launcher_foreground / _background, 432x432), which the live APK shows too.
+    const string IconDir = "Assets/Shell/Icon";
+
+    static Texture2D IconTexture(string name)
+    {
+        string path = IconDir + "/" + name + ".png";
+        var imp = (TextureImporter)AssetImporter.GetAtPath(path);
+        if (imp == null) throw new Exception("[NativeBuild] icon missing: " + path);
+        if (imp.textureType != TextureImporterType.Default || imp.mipmapEnabled || imp.npotScale != TextureImporterNPOTScale.None
+            || imp.textureCompression != TextureImporterCompression.Uncompressed || imp.maxTextureSize < 1024)
+        {
+            imp.textureType = TextureImporterType.Default;
+            imp.mipmapEnabled = false;
+            imp.npotScale = TextureImporterNPOTScale.None;
+            imp.textureCompression = TextureImporterCompression.Uncompressed;
+            imp.maxTextureSize = 2048;
+            imp.SaveAndReimport();
+        }
+        return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+    }
+
+    // The app's identity. -package com.eclip5e.myturn makes the APK an update of the live APK (same package; it must also be
+    // signed with the live APK's key, which tools/native_build.py --sign does after the build): same Android data folder,
+    // PlayerPrefs and device id (Android's ANDROID_ID depends on the signing key; Unity 2018 and 6 both hash it the same
+    // way, checked on the emulator). Without -package the test identity com.eclip5e.myturn.port installs beside it.
+    // versionCode 31000 + the shell version: above the live APK's 30105, and growing with every new app.
+    static void ApplyIdentity()
+    {
+        string package = Arg("-package", "com.eclip5e.myturn.port");
+        PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, package);
+        PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Standalone, package);
+        PlayerSettings.bundleVersion = "3.1." + Revival.Shell.Boot.ShellVersion;
+        PlayerSettings.Android.bundleVersionCode = 31000 + Revival.Shell.Boot.ShellVersion;
+        Debug.Log($"[NativeBuild] identity: {package} {PlayerSettings.bundleVersion} ({PlayerSettings.Android.bundleVersionCode})");
+    }
+
+    static void ApplyIcons()
+    {
+        Texture2D icon = IconTexture("app_icon"), fg = IconTexture("app_icon_foreground"), bg = IconTexture("app_icon_background");
+        PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);              // default: exe, all sizes
+        var android = NamedBuildTarget.Android;
+        foreach (var kind in new[] { UnityEditor.Android.AndroidPlatformIconKind.Legacy, UnityEditor.Android.AndroidPlatformIconKind.Round,
+                                     UnityEditor.Android.AndroidPlatformIconKind.Adaptive })
+        {
+            var icons = PlayerSettings.GetPlatformIcons(android, kind);
+            foreach (var pi in icons)
+            {
+                if (kind == UnityEditor.Android.AndroidPlatformIconKind.Adaptive) pi.SetTextures(bg, fg);   // layer 0 background, 1 foreground
+                else pi.SetTextures(icon);
+            }
+            PlayerSettings.SetPlatformIcons(android, kind, icons);
+        }
+        AssetDatabase.SaveAssets();
+        Debug.Log("[NativeBuild] icons: " + icon.width + "x" + icon.height + " + adaptive " + fg.width + "x" + fg.height);
     }
 
     [MenuItem("Revival/Generate Lua wraps")]
@@ -304,6 +403,9 @@ public static class NativeBuild
             AssetDatabase.ImportAsset(cdnFile);
         }
         else if (File.Exists(cdnFile)) AssetDatabase.DeleteAsset(cdnFile);
+        ApplySplash();
+        ApplyIcons();
+        ApplyIdentity();
         // HybridCLR: AOT-stripped assemblies (for the content's AOT metadata), link.xml, bridges
         PrebuildCommand.GenerateAll();
 

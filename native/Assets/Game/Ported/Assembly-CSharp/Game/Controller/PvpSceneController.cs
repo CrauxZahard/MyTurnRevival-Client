@@ -1,6 +1,6 @@
 // Ported from the 2.1 arm64 build (Game.Controller.PvpSceneController incl. <>c, <>c__DisplayClass69_0, <>c__DisplayClass73_0
 // and the <ProcressEvent1111>b__37_0 lambda). All methods ported.
-// Revival: none needed (no SDK/analytics calls in this class).
+// Revival: ShowPvpControlUILayer reports the battle screen to the server (request1605 ty 100), see there.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -501,7 +501,18 @@ namespace Game.Controller
 		{
 			Intent intent = new Intent(LayerType.UIBattleMainLayer);
 			intent.SetAction(Intent.ACTION_ROOT_LAYER | Intent.ACTION_MASK_ALL | Intent.ACTION_TOUCH_NONE);
+			bool wasUp = LayerManager.ExistsLayerByName(intent);   // REVIVAL (below)
 			LayerManager.ShowLayer(intent);
+			// REVIVAL: the battle screen is up: tell the server (request1605 ty 100), which then deals the opening hand. The client
+			// reports its battle state by itself only in some modes; event stages and skin trials reported theirs before the battle
+			// existed and sat on the server's 12 s fallback. Once per opening (a screen that stays open sends nothing more); sent
+			// directly, as OnReq1605 skips a type equal to the last one it sent.
+			if (!wasUp)
+			{
+				request1605 report = new request1605();
+				report.Ty = 100;
+				mPBNetMgr.SendMessage(1605, report, null, false, PBNetMgr.EnumLoadingStyle.CommonLoading);
+			}
 		}
 
 		public void ShowBattleStatusHelpLayer()

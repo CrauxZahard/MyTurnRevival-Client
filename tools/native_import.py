@@ -665,6 +665,12 @@ def _import():
             f.write_text(new, encoding='utf-8', newline='\n')
     print(f'event arguments: {n_args} types pointed at their assembly in {n_files} prefabs/scenes')
 
+    # 6d. fonts: empty zero-width glyphs for the name-badge mark and keys (tools/native_fonts.py; Revival.Game.NameBadges),
+    #     so marked names print as plain names instead of the OS fallback font's dashed boxes
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import native_fonts
+    print(f'fonts: badge characters added to {native_fonts.patch_fonts(NATIVE / "Assets")} font(s)')
+
     # 7. bundle map for NativeBuild: only files that are still there (package shaders replace some), each asset in one
     #    bundle (bundles of the original share a few assets, e.g. TMP shaders; Unity allows one bundle per asset)
     seen = set()

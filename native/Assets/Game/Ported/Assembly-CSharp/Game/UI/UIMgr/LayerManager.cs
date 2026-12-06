@@ -124,7 +124,9 @@ namespace Game.UI.UIMgr
 			List<Intent> list = _mIntentList[0];
 			for (int num = list.Count - 1; num >= 0; num--)
 			{
-				GetSingleUI(list[num].LayerType).GetComponent<BaseLayer>().OnExit();
+				BaseLayer exiting = GetSingleUI(list[num].LayerType).GetComponent<BaseLayer>();
+				exiting.OnExit();
+				Revival.Game.LuaHooks.Layer("Exit", exiting);   // REVIVAL: Lua mod hook
 				DestroySingleUI(list[num].LayerType);
 			}
 			List<List<Intent>> list2 = new List<List<Intent>>();
@@ -529,6 +531,7 @@ namespace Game.UI.UIMgr
 			BaseLayer component = GetSingleUI(curIntent.LayerType).GetComponent<BaseLayer>();
 			DestroySingleUI(curIntent.LayerType);
 			component.OnExit();
+			Revival.Game.LuaHooks.Layer("Exit", component);   // REVIVAL: Lua mod hook
 		}
 
 		private bool OnExitLayer(Intent intent)
@@ -557,7 +560,9 @@ namespace Game.UI.UIMgr
 		{
 			if (lastIntent != null)
 			{
-				GetSingleUI(lastIntent.LayerType).GetComponent<BaseLayer>().OnResume();
+				BaseLayer resumed = GetSingleUI(lastIntent.LayerType).GetComponent<BaseLayer>();
+				resumed.OnResume();
+				Revival.Game.LuaHooks.Layer("Resume", resumed);   // REVIVAL: Lua mod hook
 			}
 		}
 
@@ -594,6 +599,7 @@ namespace Game.UI.UIMgr
 			nextIntent.CheckOutState();
 			component.OnEnter(nextIntent);
 			component.OnRegisterEvent();
+			Revival.Game.LuaHooks.Layer("Enter", component);   // REVIVAL: Lua mod hook (the layer is set up, not drawn yet)
 			return component;
 		}
 
@@ -611,6 +617,7 @@ namespace Game.UI.UIMgr
 			Intent intent = PeekIntent(list);
 			BaseLayer component = GetSingleUI(intent.LayerType).GetComponent<BaseLayer>();
 			component.OnPause();
+			Revival.Game.LuaHooks.Layer("Pause", component);   // REVIVAL: Lua mod hook
 			if (nextIntent.CheckAction(Intent.ACTION_MASK_ALL) && !intent.CheckAction(Intent.ACTION_NOT_AUTO_CLOSE_LAYER) && component.GetUIRootCanvas() != null)
 			{
 				component.EnableLayer(false);

@@ -96,10 +96,39 @@ namespace Revival.Shell
             else done(File.Exists(path) ? File.ReadAllBytes(path) : null);
         }
 
+        // The original's first scene (Scene_Main) shows its loading picture right after the boot logos, while the game loads.
+        // The shell comes first here (snapshot install, game code), so it shows that same picture, laid out as Scene_Main
+        // does (black camera; 1560x720 picture, scaled to the screen height, centred), until the game's first scene is
+        // loaded; without it the screen stayed plain gray (the splash background) for that time.
+        Texture2D _cover;
+        GameObject _coverCamera;
+
+        void ShowCover()
+        {
+            _cover = Resources.Load<Texture2D>("splash/GameBg");
+            _coverCamera = new GameObject("BootCamera");
+            DontDestroyOnLoad(_coverCamera);
+            var cam = _coverCamera.AddComponent<Camera>();
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = Color.black;
+            cam.cullingMask = 0;
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded += HideCover;
+        }
+
+        void HideCover(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode)
+        {
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded -= HideCover;
+            _cover = null;
+            if (_coverCamera != null) Destroy(_coverCamera);
+        }
+
         IEnumerator Start()
         {
             DontDestroyOnLoad(gameObject);
             Application.targetFrameRate = 60;
+            ShowCover();
+            yield return null;   // the picture is on screen before the work below (which can block for a while)
+            yield return null;
             Cdn = ReadCdn();
             string contentUrl = Cdn + PlatformFolder() + "/";
             Directory.CreateDirectory(HotDir);
@@ -189,6 +218,11 @@ namespace Revival.Shell
 
         void OnGUI()
         {
+            if (_cover != null && Event.current.type == EventType.Repaint)
+            {
+                float h = Screen.height, w = h * 1560f / 720f;
+                GUI.DrawTexture(new Rect((Screen.width - w) / 2f, 0f, w, h), _cover, ScaleMode.StretchToFill);
+            }
             if (string.IsNullOrEmpty(Status)) return;
             GUI.Label(new Rect(20, Screen.height - 40, Screen.width - 40, 30), Status);
         }

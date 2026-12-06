@@ -24,6 +24,12 @@ SKIP = {'System_Array', 'System_NullObject', 'System_Object', 'System_String', '
         'LuaInterface_LuaProperty', 'LuaInterface_LuaField', 'LuaInterface_LuaConstructor', 'LuaInterface_LuaOut',
         'LuaProfiler', 'UnityEngine_BlendWeights'}
 SPECIAL = {'LuaInterface_Debugger': '_GT(typeof(LuaInterface.Debugger)).SetNameSpace(null)'}
+# revival types for Lua (not in the original export list): the name-badge registry (Lua modules register event badges)
+REVIVAL = ['_GT(typeof(Revival.Game.NameBadges))',
+           # types the 2.1 export list lacks that Lua mods kept working around: TextMesh Pro texts (the lobby titles), the grid
+           # layout (mode panel), the game's language-text component (it writes its text back over a changed label)
+           '_GT(typeof(TMPro.TMP_Text))', '_GT(typeof(TMPro.TextMeshProUGUI))', '_GT(typeof(UnityEngine.UI.GridLayoutGroup))',
+           '_GT(typeof(LanguageTextTools))']
 PRIMS = {'int': 'int', 'string': 'string', 'bool': 'bool', 'float': 'float', 'long': 'long', 'double': 'double'}
 GENERICS = [  # wrap-name prefix -> C# generic with {0}/{1}
     ('System_Collections_Generic_Dictionary_', 'System.Collections.Generic.Dictionary<{0}, {1}>', 2),
@@ -114,6 +120,7 @@ def main():
     src = src.replace('LuaClient.Instance.DetachProfiler();', '// (Revival: no LuaClient) DetachProfiler')
     header = ('// tolua CustomSettings (upstream topameng/tolua 729e306, MIT) with the original game\'s export list: written by\n'
               '// tools/native_tolua_settings.py from native/ToLuaTypes.txt (the wraps the 2.1 client had). Do not edit by hand.\n')
+    lines += [f'        {r},   // revival' for r in REVIVAL]
     src = header + src[:body_start] + '{\n' + '\n'.join(lines) + '\n    ' + src[i:]
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(src, encoding='utf-8')

@@ -6,6 +6,10 @@
 //   3. a used / unknown token is refused
 //   4. a played phone of the same Penumbra user: "choose"; 9110 shows both saves; 9113 choice 1 keeps the linked save
 //   5. another played phone: 9113 choice 2 keeps the phone's save; a second 9113 has nothing to choose
+//   6. login screen (preLink, no save on the phone): a new Penumbra user -> the phone's save id is made and linked, no guest
+//      save before; the first login gets that id, the name shows once the save exists
+//   7. login screen, no save on the phone, the Penumbra user has a save -> the phone plays it from its first login
+//   8. login screen on a phone that already plays: the same rules as in the game (here: choose)
 import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -27,7 +31,8 @@ const { getOrCreatePlayer, savePlayer } = await import('../src/players.ts');
 const { sessions } = await import('../src/game.ts');
 const { CD } = await import('../src/link.ts');
 const { accountApi } = await import('../src/account.ts');
-const { linkState, newLinkToken, chooseFor } = await import('../src/linkwindow.ts');
+const { linkState, newLinkToken, chooseFor, newDeviceLinkToken, deviceLinkState } = await import('../src/linkwindow.ts');
+const { deviceUserOf, accountOfPenumbra } = await import('../src/accounts.ts');
 const { arenaOf } = await import('../src/arena.ts');
 
 type Sess = { id: number; userId: number; ip: string; socket: unknown; send: (id: number, body: unknown) => void; pushed: unknown[] };
@@ -92,7 +97,37 @@ try {
   for (const ph of ['winA', 'winC', 'winD']) assert.equal(deviceAccount(ph), d, `${ph} follows the account`);
   assert.equal(chooseFor(d, 1).ok, 0, 'nothing left to choose');
 
-  console.log('link window: state, offline confirm, one-time result, tokens, both choices: all checks passed');
+  // 6: a new player links on the login screen with a new Penumbra account
+  const t6 = newDeviceLinkToken('winE');
+  assert.equal(deviceLinkState(t6).result, 0, 'waiting');
+  assert.equal(deviceUserOf('winE'), undefined, 'no guest save made by asking');
+  const r6 = await confirm(t6, 'tok-77');
+  assert.equal(r6.body.result, CD.linked);
+  const e = deviceUserOf('winE')!;
+  assert.ok(e, 'the save id is made at the link');
+  assert.equal(accountOfPenumbra(77), e);
+  assert.deepEqual(deviceLinkState(t6), { result: CD.linked, username: 'user77' });
+  assert.equal(deviceAccount('winE'), e, 'the first login (loginWeb) gets the linked id');
+  phone('winE', false); // the first login makes the save
+  assert.equal(linkState(e).linked, 1);
+  assert.equal(linkState(e).penumbraName, 'user77', 'the name is kept once the save exists');
+  assert.equal((await confirm(t6, 'tok-77')).status, 410, 'one-time');
+
+  // 7: a returning player on a new phone: no save made, the linked one is played
+  const t7 = newDeviceLinkToken('winF');
+  assert.equal((await confirm(t7, 'tok-77')).body.result, CD.switched);
+  assert.equal(deviceAccount('winF'), e, 'the new phone plays the linked save');
+  assert.equal(deviceLinkState(t7).result, CD.switched);
+
+  // 8: a phone that already plays a save of its own -> as linking in the game
+  phone('winG', true);
+  const g = deviceUserOf('winG')!;
+  const t8 = newDeviceLinkToken('winG');
+  assert.equal((await confirm(t8, 'tok-77')).body.result, CD.choose);
+  assert.equal(linkState(g).pending, 1, 'the choice waits in Settings -> Link Account');
+  assert.equal(deviceLinkState('nope').result, -1, 'unknown token');
+
+  console.log('link window: state, offline confirm, one-time result, tokens, both choices, login-screen links: all checks passed');
 } finally {
   fake.closeAllConnections();
   fake.close();

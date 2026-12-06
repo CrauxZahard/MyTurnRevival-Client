@@ -2,6 +2,7 @@
 // <RewardInfoCo>d__76, the lambdas <PlayLvProgressAnim>b__92_0..3, <>c__DisplayClass88_0 (PlayAduio end sound) and
 // <>c__DisplayClass93_0 (PlayLvUpAnim callback), and the .ctor initializers (floats read from the .so).
 // IsNeedShowRewardInfo's / OnExit's battle-type bit tests are written as the sets of BattleType they encode.
+// REVIVAL: a "+N Crystal" row under the totals when the battle gave crystals (push 9104, Revival.Game.RankedMode): ShowCrystalRow.
 using System.Collections;
 using System.Collections.Generic;
 using DG.Tweening;
@@ -265,6 +266,7 @@ namespace Game.UI.Logic
 
 		private void InitRewardInfo()
 		{
+			HideCrystalRow();   // REVIVAL: a reused result screen shows no crystals until this battle's are known
 			bool isNeedShowRewardInfo = IsNeedShowRewardInfo();
 			UI_Battle_Result_WinFailAnim winFailAnim = GetWinFailAnim();
 			if (isNeedShowRewardInfo)
@@ -424,6 +426,117 @@ namespace Game.UI.Logic
 			{
 				TextExpTotal.text = "0";
 			}
+			ShowCrystalRow();   // REVIVAL
+		}
+
+		// REVIVAL: the totals row (Panel/PanelRewardInfo/AddLayout: Exp and Gold, "+N Gold"; switched on by the animation that
+		// calls AnimShowLineC) has nothing for crystals. When the battle gave crystals, a copy of it with only the Gold entry goes
+		// right under it (PanelRewardInfo is a VerticalLayoutGroup), with the crystal icon and "+N Crystal". The copy is not
+		// animated: number animation and language components off, shown as the row ends.
+		private const string CrystalRowName = "RevivalCrystals";
+
+		private const string CrystalIcon = "Assets/HotRes/UI/UI_Common/UI_Common_Icon/UI_Common_Icon_Diamond.png";
+
+		private void HideCrystalRow()
+		{
+			Transform c = (PanelRewardInfo != null) ? PanelRewardInfo.Find(CrystalRowName) : null;
+			if (c != null)
+			{
+				c.gameObject.SetActive(false);
+			}
+		}
+
+		private void ShowCrystalRow()
+		{
+			int crystals = Revival.Game.RankedMode.LastCrystals;
+			if (crystals <= 0 || PanelRewardInfo == null || TextGoldTotal == null)
+			{
+				HideCrystalRow();
+				return;
+			}
+			// the totals row and its Gold entry: the ancestors of TextGoldTotal under PanelRewardInfo
+			Transform row = null;
+			Transform entry = null;
+			for (Transform t = TextGoldTotal.transform; t != null && t != PanelRewardInfo; t = t.parent)
+			{
+				if (t.parent == PanelRewardInfo)
+				{
+					row = t;
+				}
+				else if (t.parent != null && t.parent.parent == PanelRewardInfo)
+				{
+					entry = t;
+				}
+			}
+			if (row == null || entry == null)
+			{
+				return;
+			}
+			string valuePath = RelativePath(row, TextGoldTotal.transform);
+			Transform copy = PanelRewardInfo.Find(CrystalRowName);
+			if (copy == null)
+			{
+				GameObject go = Instantiate(row.gameObject, PanelRewardInfo, false);
+				go.name = CrystalRowName;
+				copy = go.transform;
+				foreach (UINumberAnim anim in go.GetComponentsInChildren<UINumberAnim>(true))
+				{
+					DestroyImmediate(anim);
+				}
+				foreach (LanguageTextTools tools in go.GetComponentsInChildren<LanguageTextTools>(true))
+				{
+					DestroyImmediate(tools);
+				}
+				foreach (Animator animator in go.GetComponentsInChildren<Animator>(true))
+				{
+					animator.enabled = false;
+				}
+				for (int k = 0; k < copy.childCount; k++)
+				{
+					Transform x = copy.GetChild(k);
+					x.gameObject.SetActive(x.name == entry.name);
+				}
+				Transform icon = copy.Find(entry.name + "/Icon");
+				Image img = (icon != null) ? icon.GetComponent<Image>() : null;
+				Sprite sprite = AssetBundleManager.Instance.LoadAsset<Sprite>(CrystalIcon);
+				if (img != null && sprite != null)
+				{
+					img.sprite = sprite;
+				}
+			}
+			copy.SetSiblingIndex(row.GetSiblingIndex() + 1);
+			foreach (CanvasGroup group in copy.GetComponentsInChildren<CanvasGroup>(true))
+			{
+				group.alpha = 1f;
+			}
+			copy.gameObject.SetActive(true);
+			Transform value = copy.Find(valuePath);
+			Text valueText = (value != null) ? value.GetComponent<Text>() : null;
+			if (valueText != null)
+			{
+				valueText.text = crystals.ToString();
+				// the item name next to it ("TextActive", or "TextActive_AutoReSize" once the client's auto-fit renamed it)
+				for (int k = 0; k < value.parent.childCount; k++)
+				{
+					Transform label = value.parent.GetChild(k);
+					Text labelText = label.GetComponent<Text>();
+					if (labelText != null && (label.name == "TextActive" || label.name.StartsWith("TextActive_")))
+					{
+						labelText.text = Revival.Game.RankedTexts.Crystal;
+					}
+				}
+			}
+			UITools.ForceRebuildLayoutImmediate(PanelRewardInfo);
+		}
+
+		private static string RelativePath(Transform root, Transform t)
+		{
+			string path = t.name;
+			for (Transform p = t.parent; p != null && p != root; p = p.parent)
+			{
+				path = p.name + "/" + path;
+			}
+			return path;
 		}
 
 		private void PlayAduio(float animTime, float soundInterval, string loopAudio, string endAudio)

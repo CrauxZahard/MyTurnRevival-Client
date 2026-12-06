@@ -1,5 +1,6 @@
 // Ported from the 2.1 arm64 build (Game.UI.Logic.UIMainUIWarOrder incl. <>c__DisplayClass48_0, <ResetSortingOrderCo>d__54).
-// All methods ported. Revival: none.
+// All methods ported. Revival: a raised bar (UpSortingOrder) always goes back down (PlayProgressAnim's early exit,
+// RaiseLimitCo).
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -284,6 +285,13 @@ namespace Game.UI.Logic
 			}
 			if (num < 0)
 			{
+				// REVIVAL: the original returns here and leaves isPlaying set: no later cheese animation plays again and the
+				// raised sorting order (UpSortingOrder) is never reset, so the bar stays above every screen. Finish as the
+				// animation's OnComplete does.
+				isPlaying = false;
+				isSetProgressInfo = false;
+				ResetBundle();
+				PlayNextAnim();
 				return;
 			}
 			for (int i = 0; i <= num; i++)
@@ -407,6 +415,36 @@ namespace Game.UI.Logic
 				canvas.enabled = true;
 				canvas.overrideSorting = true;
 				canvas.sortingOrder = sortingOrder;
+				// REVIVAL: the raise is for the cheese reward's fly-in (the bar shows above the shop / task dialog while it
+				// fills); only the progress animation's end resets it (ResetBundle). When that end never comes (no animation
+				// event queued for the award, or the early exit above) the bar stayed above every later screen (guild, rank
+				// chest, leaderboard). The fly-in and a level-up fill take ~3 s: after 6 s the bar goes back to the lobby's
+				// order whatever happened; a late ResetSortingOrder then finds nothing to do.
+				if (_raiseLimitCo != null)
+				{
+					StopCoroutine(_raiseLimitCo);
+				}
+				if (isActiveAndEnabled)
+				{
+					_raiseLimitCo = StartCoroutine(RaiseLimitCo());
+				}
+			}
+		}
+
+		private Coroutine _raiseLimitCo;
+
+		private IEnumerator RaiseLimitCo()
+		{
+			yield return new WaitForSecondsRealtime(6f);
+			_raiseLimitCo = null;
+			if (sortingOrderNum > 0)
+			{
+				sortingOrderNum = 0;
+				StopResetSortingOrder();
+				if (canvas != null)
+				{
+					canvas.overrideSorting = false;
+				}
 			}
 		}
 

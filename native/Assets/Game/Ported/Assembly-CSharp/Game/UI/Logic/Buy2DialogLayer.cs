@@ -292,6 +292,7 @@ namespace Game.UI.Logic
 				options.Add(string.Format("{0}{1}", i, LanguageMgr.LanguageUI("ui_lobby_peak_8")));
 			}
 			DropdownObj.AddOptions(options);
+			Revival.Game.DropdownFit.Apply(DropdownObj);   // REVIVAL: the list showed no rows (Revival.Game.DropdownFit)
 		}
 	}
 }

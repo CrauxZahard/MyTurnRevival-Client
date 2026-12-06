@@ -1,5 +1,6 @@
 // Ported from the 2.1 arm64 build (Game.UI.Logic.InitCardDialogLayer, incl. the ShowTimer coroutine). All methods ported.
-// Revival: the timer sound goes through FmodComponent as in the original (a no-op there).
+// Revival: the timer sound goes through FmodComponent as in the original (a no-op there). While this dialog is up the hero
+// info popup (BattleRoleInfoTips) is hidden (IsUp, see OnEnter).
 using System.Collections.Generic;
 using Game.Controller;
 using Game.Manager;
@@ -52,9 +53,16 @@ namespace Game.UI.Logic
 
 		private int _curPlayAudioID = -1;
 
+		// REVIVAL: a hero info popup (BattleRoleInfoTips) opened before this dialog stayed drawn above it, and its tap-to-close
+		// closed this dialog instead (the top layer), leaving no Confirm button. It is hidden while this dialog is up and shown
+		// again afterwards (it stays an open layer: the game would not open another one, "Can not add same layer").
+		public static bool IsUp;
+
 		public override void OnEnter(Intent intent)
 		{
 			base.OnEnter(intent);
+			IsUp = true;   // REVIVAL
+			BattleRoleInfoTips.HideForInitCards();
 			_timeTools = Singleton<TimeTools>.Ref();
 			_cardModel = Singleton<PvpCardModel>.Ref();
 			TextTimer.gameObject.SetActive(false);
@@ -68,11 +76,15 @@ namespace Game.UI.Logic
 		{
 			base.OnDestroy();
 			StopTimerAudio();
+			IsUp = false;   // REVIVAL
+			BattleRoleInfoTips.ShowAfterInitCards();
 		}
 
 		public override void OnExit()
 		{
 			base.OnExit();
+			IsUp = false;   // REVIVAL
+			BattleRoleInfoTips.ShowAfterInitCards();
 			StopTimer();
 			Singleton<TutorialController>.Ref().CloseTutorial(true);
 		}

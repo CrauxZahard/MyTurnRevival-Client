@@ -77,6 +77,11 @@ export function deviceAccount(deviceKey: string): number {
   return id;
 }
 
+/** The game user id of a device if it has one (never creates one: the login screen's link, linkwindow.ts). */
+export function deviceUserOf(deviceKey: string): number | undefined {
+  return load().devices[deviceKey.trim()];
+}
+
 /** Everything that points at a deleted save (admin delete): its devices (they get a new account at their next login), its
  *  Penumbra link, a detached entry and its sessions. */
 export function forgetUser(userId: number) {

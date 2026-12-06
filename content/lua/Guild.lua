@@ -357,6 +357,11 @@ local function fit(tr, minSize)
 	t.resizeTextMaxSize = math.max(t.fontSize, minSize or 12)
 end
 local function show(tr, on) if tr ~= nil then tr.gameObject:SetActive(on) end end
+-- a player name without the server's badge mark (C# Revival.Game.NameBadges; the fonts draw the mark as nothing anyway)
+local function plainName(s)
+	local ok, r = pcall(function() return Revival.Game.NameBadges.Strip(s) end)
+	return ok and r or s
+end
 local function now() return os.time() end
 local function fmtLeft(secs)
 	secs = math.max(0, secs)
@@ -742,7 +747,7 @@ function M:MemberRow(parent, m, w)
 	self:Avatar(UI.Path(r, 'Avatar'), 84, m.avatarIcon, m.frameIcon, nil)
 	local nick = UI.Path(r, 'NameObj/NickName')
 	show(nick, true)
-	setTxt(nick, m.name, INK)
+	setTxt(nick, plainName(m.name), INK)
 	fit(nick, 14)
 	-- role tag: the yellow / green labels of the friend row
 	UI.StripLang(r)
@@ -813,7 +818,7 @@ function M:MemberActions(g, m)
 	if me == 2 and m.role < 2 then acts[#acts + 1] = { 'mkLeader', 4 } end
 	if (me == 2 and m.role < 2) or (me == 1 and m.role == 0) then acts[#acts + 1] = { 'remove', 3 } end
 	if #acts == 0 then return end
-	local frame = self:Dialog(m.name, 620, 140 + #acts * 84)
+	local frame = self:Dialog(plainName(m.name), 620, 140 + #acts * 84)
 	local y = (#acts - 1) * 42 - 20
 	for _, a in ipairs(acts) do
 		local b

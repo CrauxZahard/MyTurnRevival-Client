@@ -37,7 +37,9 @@ namespace Game.UI.Logic
 			base.OnEnter(intent);
 			if (NameInputField != null)
 			{
-				NameInputField.text = Singleton<PlayerModel>.Ref().AccountInfo.nickname;
+				// REVIVAL: the name without the server's badge mark (Revival.Game.NameBadges; players cannot type it). Original:
+				// NameInputField.text = AccountInfo.nickname
+				NameInputField.text = Revival.Game.NameBadges.Strip(Singleton<PlayerModel>.Ref().AccountInfo.nickname);
 			}
 			SetConfirTxtValue();
 			SetConfirmButtonState();
@@ -106,7 +108,8 @@ namespace Game.UI.Logic
 				return;
 			}
 			string text = NameInputField.text.Trim();
-			if (Singleton<PlayerModel>.Ref().AccountInfo.nickname.Equals(text))
+			// REVIVAL: compared without the badge mark (the field shows the name without it); original: nickname.Equals(text)
+			if (Revival.Game.NameBadges.Strip(Singleton<PlayerModel>.Ref().AccountInfo.nickname).Equals(text))
 			{
 				LayerManager.CloseLayer();
 				return;

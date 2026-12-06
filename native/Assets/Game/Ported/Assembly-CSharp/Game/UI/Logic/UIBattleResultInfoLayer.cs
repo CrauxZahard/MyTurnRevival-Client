@@ -1,6 +1,7 @@
 // Ported from the 2.1 arm64 build (Game.UI.Logic.UIBattleResultInfoLayer). All methods ported, incl. the lambdas
 // <>c.<InitHeroProgressInfo>b__40_0/1 and <>c__DisplayClass45_0 (GrStar by team id), and the .ctor initializer
 // (_colorAry). ShowBattleName's switch: jump table read from the .so; delay literals 0.3 / 0.08 read from the .so.
+// REVIVAL: the battle-name banner says Ranked after a Ranked battle (Revival.Game.RankedMode, push 9104).
 using Tools;
 using System.Collections.Generic;
 using System.Linq;
@@ -218,6 +219,11 @@ namespace Game.UI.Logic
 			case BattleType.Psw_Arena2Vs:
 				text = LanguageMgr.LanguageUI("common_battleType_psw_vs_arena2");
 				break;
+			}
+			// REVIVAL: a battle the server reported as Ranked (push 9104) is named Ranked
+			if (Revival.Game.RankedMode.LastBattleRanked)
+			{
+				text = Revival.Game.RankedTexts.Ranked;
 			}
 			TextBattleName.text = text;
 		}

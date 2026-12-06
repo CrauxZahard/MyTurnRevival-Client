@@ -104,7 +104,8 @@ namespace Game.UI.Logic
 				{
 					stringBuilder.Append("      ");
 				}
-				if (playerNameBase.PlayName.Official)
+				// REVIVAL: || HasBadge: a name badge sits on the same icon (Revival.Game.NameBadges); original: Official only
+				if (playerNameBase.PlayName.Official || playerNameBase.PlayName.HasBadge)
 				{
 					stringBuilder.Append("      ");
 				}

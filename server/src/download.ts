@@ -1,4 +1,4 @@
-// APK downloads: GET /usercenter/download/<name>.apk streams the file from MT_DOWNLOAD_DIR (the website's download folder,
+// APK and Windows downloads: GET /usercenter/download/<name>.apk (or .zip: the Windows game, the port) streams the file from MT_DOWNLOAD_DIR (the website's download folder,
 // mounted read-only; Apache refuses that folder itself, website/download/.htaccess), so the admin switch really stops
 // downloads. Range requests are answered (download managers resume big files). Off -> 403 with the admin's message.
 // The website asks POST /usercenter/downloadState (account.ts) whether to show the button.
@@ -9,7 +9,7 @@ import { log } from './log.ts';
 import { downloadsState, event } from './admin.ts';
 
 const DIR = process.env.MT_DOWNLOAD_DIR ?? path.resolve('download');
-const NAME = /^[A-Za-z0-9._-]+\.apk$/;
+const NAME = /^[A-Za-z0-9._-]+\.(apk|zip)$/;
 
 export function handleDownload(req: http.IncomingMessage, res: http.ServerResponse, name: string) {
   const st = downloadsState();
@@ -29,7 +29,7 @@ export function handleDownload(req: http.IncomingMessage, res: http.ServerRespon
     return;
   }
   const head = {
-    'Content-Type': 'application/vnd.android.package-archive',
+    'Content-Type': name.endsWith('.zip') ? 'application/zip' : 'application/vnd.android.package-archive',
     'Content-Disposition': `attachment; filename="${name}"`,
     'Accept-Ranges': 'bytes',
     'Cache-Control': 'no-store', // never from Cloudflare's cache: the switch must apply at once

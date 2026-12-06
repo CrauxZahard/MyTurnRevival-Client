@@ -124,9 +124,28 @@ namespace Game.Controller
 			{
 				BinaryFormatter binaryFormatter = new BinaryFormatter();
 				FileStream fileStream = new FileStream(NoticeModel.LocalNoticeEntityFile, FileMode.Open);
-				object obj = binaryFormatter.Deserialize(fileStream);
-				fileStream.Close();
-				return obj as NoticeModel.LocalNoticeEntity;
+				// REVIVAL: the live APK (Unity 2018, the game types in Assembly-CSharp) wrote this file with the same
+				// BinaryFormatter; the port's types live in another assembly, so after the app update the old file cannot be
+				// read (SerializationException on every login, news red points not set). An unreadable file is dropped and
+				// started anew, as on a first start: the news show as unread once.
+				object obj = null;
+				try
+				{
+					obj = binaryFormatter.Deserialize(fileStream);
+				}
+				catch (Exception e)
+				{
+					Debug.LogWarning("LoadGameData: " + NoticeModel.LocalNoticeEntityFile + " unreadable, started anew: " + e.Message);
+				}
+				finally
+				{
+					fileStream.Close();
+				}
+				if (obj is NoticeModel.LocalNoticeEntity entity)
+				{
+					return entity;
+				}
+				File.Delete(NoticeModel.LocalNoticeEntityFile);
 			}
 			Debug.LogWarning("Save file not found in  " + NoticeModel.LocalNoticeEntityFile);
 			NoticeModel.LocalNoticeEntity localNoticeEntity = new NoticeModel.LocalNoticeEntity();

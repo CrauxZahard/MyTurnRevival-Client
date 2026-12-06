@@ -38,6 +38,10 @@ cd server && npm ci && npm start                            # local test server 
 | [docs/CLIENT_PATCHES.md](docs/CLIENT_PATCHES.md) | Every change made to the original client, with the reason for each |
 | [docs/TEST_SERVER.md](docs/TEST_SERVER.md) | The local test server: what it covers, how to run it and connect a client |
 | [docs/WINDOWS_PORT.md](docs/WINDOWS_PORT.md) | What a native Windows build involves and where to start |
+| [docs/PORT.md](docs/PORT.md) | The Unity port (Android + Windows): how it works, where things are, how to build, test and change it |
+| [docs/SERVER_API.md](docs/SERVER_API.md) | Every server call: usercenter HTTP, website API, game-socket framing and every message (request, reply, effects) |
+| [docs/LAUNCH.md](docs/LAUNCH.md) | Releasing the port: build, server deploy, content upload, apps, checks |
+| [docs/LUA_MODS.md](docs/LUA_MODS.md) | What Lua mods can use in the port: screen hooks, name badges, extra types, messages |
 | [docs/ASSET_RIP.md](docs/ASSET_RIP.md) | Turning the original build into a Unity project with AssetRipper (`tools/rip_assets.py`) and what comes out |
 
 ## Layout

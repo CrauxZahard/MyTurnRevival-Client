@@ -375,6 +375,11 @@ public static class CustomSettings
         _GT(typeof(UnityEngine.UI.Toggle.ToggleEvent)),
         _GT(typeof(UnityEngine.UI.VerticalLayoutGroup)),
         _GT(typeof(UnityEngine.WrapMode)),
+        _GT(typeof(Revival.Game.NameBadges)),   // revival
+        _GT(typeof(TMPro.TMP_Text)),   // revival
+        _GT(typeof(TMPro.TextMeshProUGUI)),   // revival
+        _GT(typeof(UnityEngine.UI.GridLayoutGroup)),   // revival
+        _GT(typeof(LanguageTextTools)),   // revival
     };
 
     public static List<Type> dynamicList = new List<Type>()

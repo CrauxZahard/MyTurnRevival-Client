@@ -231,10 +231,20 @@ end", "luaTrace");
 			}
 			if (lua != null)
 			{
+				Revival.Game.LuaHooks.Reset();   // REVIVAL: its cached Lua function belongs to this state
 				lua.Dispose();
 				lua = null;
 			}
 			loader = null;
+		}
+
+		// REVIVAL (Revival.Game.LuaHooks): whether the Lua state runs, without creating the manager as Instance does
+		public static bool HasLua => _instance != null && _instance.lua != null;
+
+		// REVIVAL: GetFunction without the error log when the function does not exist (optional Lua hooks)
+		public LuaFunction GetFunctionQuiet(string funcName)
+		{
+			return lua?.GetFunction(funcName, false);
 		}
 
 		public LuaFunction GetFunction(string funcName)

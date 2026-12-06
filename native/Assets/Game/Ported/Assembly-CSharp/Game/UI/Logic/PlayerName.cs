@@ -1,4 +1,6 @@
 // Ported from the 2.1 arm64 build (Game.UI.Logic.PlayerName). All methods ported (incl. ctor field initializer).
+// REVIVAL: name badges (Revival.Game.NameBadges): a name the server marked shows without the mark and with its badge on
+// OfficialFlag (the original gold Official icon; it shows for Official || badge).
 using Game.Manager;
 using Game.Model;
 using Tools;
@@ -35,6 +37,19 @@ namespace Game.UI.Logic
 
 		private bool _official;
 
+		private bool _badge;   // REVIVAL: the shown name carries a badge (NameBadges)
+
+		private bool _officialShown;   // REVIVAL: OfficialFlag as the original sets it (Official setter on, ResetUI off)
+
+		/// <summary>REVIVAL: whether OfficialFlag shows a name badge (Circle replies reserve its room like the Official icon's).</summary>
+		public bool HasBadge
+		{
+			get
+			{
+				return _badge;
+			}
+		}
+
 		public PlayerNameModel.PlayerNickName NickNameData
 		{
 			get
@@ -58,7 +73,8 @@ namespace Game.UI.Logic
 			set
 			{
 				_official = value;
-				SetTransformAcitve(OfficialFlag, value);
+				_officialShown = value;
+				SetTransformAcitve(OfficialFlag, value || _badge);   // REVIVAL: a badge keeps the icon (original: value)
 			}
 		}
 
@@ -105,7 +121,7 @@ namespace Game.UI.Logic
 			if (_nickNameData != null)
 			{
 				_nickNameData.name = name;
-				NickName.text = _nickNameData.name;
+				SetNickName();   // REVIVAL: (original: NickName.text = _nickNameData.name) the name without its mark, and its badge
 			}
 		}
 
@@ -114,6 +130,10 @@ namespace Game.UI.Logic
 			SetTransformAcitve(BattlePassFlag, false);
 			SetTransformAcitve(FriendAttentionFlag, false);
 			SetTransformAcitve(OfficialFlag, false);
+			// REVIVAL: no badge until the next name is set (InitUI -> SetNickName)
+			_badge = false;
+			_officialShown = false;
+			Revival.Game.NameBadges.Restore(OfficialFlag != null ? OfficialFlag.GetComponent<Image>() : null);
 		}
 
 		private void InitUI()
@@ -136,7 +156,22 @@ namespace Game.UI.Logic
 
 		private void SetNickName()
 		{
-			NickName.text = _nickNameData.name;
+			// REVIVAL: the server's badge mark comes off the shown name and becomes the badge on OfficialFlag (original:
+			// NickName.text = _nickNameData.name)
+			string name = _nickNameData.name;
+			NickName.text = Revival.Game.NameBadges.Strip(name);
+			Revival.Game.NameBadges.Badge badge = Revival.Game.NameBadges.Find(name);
+			_badge = badge != null;
+			Image icon = OfficialFlag != null ? OfficialFlag.GetComponent<Image>() : null;
+			if (badge != null)
+			{
+				Revival.Game.NameBadges.Apply(icon, badge);
+			}
+			else
+			{
+				Revival.Game.NameBadges.Restore(icon);
+			}
+			SetTransformAcitve(OfficialFlag, _officialShown || _badge);
 		}
 
 		private void SetFriendAttention(FriendModel.Friend friend)

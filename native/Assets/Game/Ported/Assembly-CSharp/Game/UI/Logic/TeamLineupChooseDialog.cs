@@ -1,5 +1,6 @@
 // Ported from the 2.1 arm64 build (Game.UI.Logic.TeamLineupChooseDialog incl. <>c__DisplayClass50_0). All methods
 // ported, incl. the .ctor field initializers.
+// REVIVAL: GetTitleName says "Ranked mode" for the Standard deck chooser while Ranked is picked (Revival.Game.RankedMode).
 using Tools;
 using System;
 using System.Collections.Generic;
@@ -194,6 +195,11 @@ namespace Game.UI.Logic
 			switch (_titleType)
 			{
 			case TeamLineupModel.TeamLineupChooseType.PreGroup:
+				// REVIVAL: "Ranked mode" while Ranked is picked (the Standard lobby's deck chooser)
+				if (Revival.Game.RankedMode.IsRanked)
+				{
+					return Revival.Game.RankedTexts.RankedModeTitle;
+				}
 				return LanguageMgr.LanguageUI("UI_TeamLineup_PreGroup");
 			case TeamLineupModel.TeamLineupChooseType.Peak:
 				return LanguageMgr.LanguageUI("UI_TeamLineup_Peak");

@@ -363,6 +363,10 @@ namespace Game.Manager
 			string abName;
 			_assetBundleModel.AssetPathMap.TryGetValue(assetName, out abName);
 			if (string.IsNullOrEmpty(abName)) abName = RevivalBundleOf(assetName);   // REVIVAL: see RevivalBundleOf
+			if (string.IsNullOrEmpty(abName) && RevivalNotInContent(assetName))
+			{
+				yield break;   // as a failed load below: no callback
+			}
 			if (string.IsNullOrEmpty(abName))
 			{
 				string heroCom = "Hero_Com".ToLower();
@@ -617,6 +621,10 @@ namespace Game.Manager
 			string abName;
 			_assetBundleModel.AssetPathMap.TryGetValue(newName, out abName);
 			if (string.IsNullOrEmpty(abName)) abName = RevivalBundleOf(newName);   // REVIVAL: see RevivalBundleOf
+			if (string.IsNullOrEmpty(abName) && RevivalNotInContent(newName))
+			{
+				return null;
+			}
 			AssetBundle assetBundle = null;
 			if (string.IsNullOrEmpty(abName))
 			{
@@ -803,6 +811,38 @@ namespace Game.Manager
 				}
 			}
 			return assetName != null && _revivalAssetIndex.TryGetValue(assetName, out string b) ? b : null;
+		}
+
+		// REVIVAL: when neither the loaded bundles nor the full index know an asset, the game guesses a bundle named after
+		// the file. If that bundle is not one of the content's bundles either, the guess can only fail (three errors per
+		// try, every time the asset is asked for): seen with the Circle's Official posts 69-73, which name pictures
+		// (sglpic_officialcircle_image69..73) that no copy of the game has; the post shows without its picture either way,
+		// as on the old APK. Noted once per asset. Without an index (old content) the game guesses as before.
+		private static System.Collections.Generic.HashSet<string> _revivalBundles;
+		private static readonly System.Collections.Generic.HashSet<string> _revivalMissing = new System.Collections.Generic.HashSet<string>();
+
+		private static bool RevivalNotInContent(string assetName)
+		{
+			if (string.IsNullOrEmpty(assetName) || RevivalBundleOf(assetName) != null || _revivalAssetIndex.Count == 0)
+			{
+				return false;
+			}
+			if (_revivalBundles == null)
+			{
+				_revivalBundles = new System.Collections.Generic.HashSet<string>(_revivalAssetIndex.Values);
+			}
+			// the guess LoadAsset / LoadAssetCo make
+			string heroCom = "Hero_Com".ToLower();
+			int length = assetName.Contains(heroCom) ? assetName.LastIndexOf('/') : assetName.LastIndexOf('.');
+			if (length <= 0 || _revivalBundles.Contains(assetName.Substring(0, length) + AssetBundleModel.AssetBundleSuffix))
+			{
+				return false;
+			}
+			if (_revivalMissing.Add(assetName))
+			{
+				Debug.Log("[AssetBundleManager] not in the content: " + assetName);
+			}
+			return true;
 		}
 
 		// REVIVAL: the rebuilt bundles keep the original asset paths, but AssetRipper exported some assets under another

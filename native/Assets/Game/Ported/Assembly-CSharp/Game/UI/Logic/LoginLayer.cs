@@ -3,6 +3,7 @@
 // Not ported: the 2.1 build also has UserAgeIcon, SetUserAgeIcon and OnClickShowUserAge (age rating icon); the ripped
 // assembly and login prefab this stub comes from do not have them, so OnEnter does not call SetUserAgeIcon.
 // Revival: CheckName -> true (docs/CLIENT_PATCHES.md); SdkEnterGame's SDK/analytics calls only run with the SDK on.
+// The account button (hidden in 2.1) is the Penumbra link before login (ShowAccountLoginIcon, OnClickAccounLinkLogin).
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -174,7 +175,40 @@ namespace Game.UI.Logic
 
 		private void ShowAccountLoginIcon()
 		{
-			ImageAccountBg.transform.parent.gameObject.SetActive(false);
+			// REVIVAL: the original hides this button (the global client's Google sign-in). It is the Penumbra link before
+			// login now (Revival.Game.PreLink): labelled by Lua (LinkAccount.LoginButtonText) and shown only when that
+			// exists, with the User center's icon instead of the Google one.
+			GameObject button = ImageAccountBg.transform.parent.gameObject;
+			LuaInterface.LuaFunction label = LuaManager.HasLua ? LuaManager.Instance.GetFunctionQuiet("LinkAccount.LoginButtonText") : null;
+			string text = null;
+			if (label != null)
+			{
+				try
+				{
+					text = label.Invoke<string>();
+				}
+				catch (Exception e)
+				{
+					Debug.LogWarning("LinkAccount.LoginButtonText: " + e.Message);
+				}
+			}
+			if (string.IsNullOrEmpty(text))
+			{
+				button.SetActive(false);
+				return;
+			}
+			button.SetActive(true);
+			foreach (LanguageTextTools languageText in TextAccountLogin.GetComponents<LanguageTextTools>())
+			{
+				UnityEngine.Object.Destroy(languageText);
+			}
+			TextAccountLogin.text = text;
+			Transform userCenterIcon = base.transform.Find("UICanvas/BtnUserCenter/Icon");
+			Image icon = (userCenterIcon != null) ? userCenterIcon.GetComponent<Image>() : null;
+			if (icon != null)
+			{
+				ImageAccountBg.sprite = icon.sprite;
+			}
 		}
 
 		private void ShowVersion()
@@ -278,6 +312,10 @@ namespace Game.UI.Logic
 
 		public void OnClickAccounLinkLogin()
 		{
+			// REVIVAL: link a Penumbra account before playing (Revival.Game.PreLink); the original's body is empty here.
+			// The device key is the one loginWeb will send: the name field (uuid; empty unless a developer typed one), else
+			// the device id.
+			Revival.Game.PreLink.Open(this, UserNameField.text, Singleton<LoginModel>.Ref().phoneUuid);
 		}
 
 		[EventMethod("SDK_Event_AccountLinkCallBack")]
