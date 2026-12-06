@@ -8,6 +8,38 @@ Rule of thumb: the port is faithful to 2.1. Ported code does what the 2.1 binary
 with the reason, and doubtful spots `PORT?:`. Check behaviour against the binary, not against memory (see "Checking against
 2.1").
 
+## Starting from scratch (new PC, lost files)
+
+The repository has every source file, but not the game's assets: those are rebuilt from the original APKs by the tools
+(`native/Assets/hotres/`, the Lua bindings, HybridCLR's data and TextMesh Pro's essentials are git-ignored and generated).
+Nothing is lost when this PC is, **except two things that exist nowhere else. Keep backups of them:**
+
+1. **`C:\Eclip5eDev\keys\`**: the Android release keystore (`myturn-release.jks`) with its `.password` file, plus
+   `updater.key` / `manifest_ed25519.key`. Without the release key no new APK installs as an update of the current one:
+   players would have to uninstall, which gives them a new device id and so a new save (unless they linked Penumbra). The
+   path is read from `MyTurnRevival/client/keys/release_keystore.txt` (or `MT_KEYSTORE`).
+2. **`fmodstudio20009.unitypackage`** (FMOD for Unity 2.00.09, the version 2.1 shipped). Its licence does not allow
+   republishing it, and fmod.com may stop offering that old version.
+
+The live server's player data lives on the server (its own backups), not here.
+
+Then, in this order:
+
+| Step | Command / action | Gives |
+|---|---|---|
+| 1. Tools | Unity 6000.3.29f1 with Android Build Support (incl. OpenJDK, SDK/NDK) and Windows Build Support (IL2CPP); Python 3.13 (`python -m venv .venv`, `pip install -r tools/requirements.txt`); Node 24 (`cd server && npm ci`); Visual Studio C++ build tools (IL2CPP on Windows) | |
+| 2. Both repositories, side by side | `git clone https://github.com/Eclip5eLP/MyTurnRevival-Client` and the private `https://github.com/Eclip5eLP/MyTurnRevival` into the same parent folder | several tools read `../MyTurnRevival` (older APKs, the 2.1 binary dump) |
+| 3. Original APKs | `python -I tools/fetch_apks.py` then `python -I tools/rebuild.py raw extracted` | `original/`, `raw/`, `extracted/2.1` (Lua, configs) |
+| 4. The rip | `python -I tools/rip_assets.py` (downloads the pinned AssetRipper) and `python -I tools/native_rip_extra.py` | `work/rip/cn21`, `work/rip/live_extra` |
+| 5. protoc | Google.Protobuf.Tools 3.21.12 (NuGet package) unpacked to `tools/bin/protoc/` (`tools/bin/protoc/windows_x64/protoc.exe`) | the protocol classes in the import |
+| 6. FMOD | `python -I tools/native_fmod.py <path to fmodstudio20009.unitypackage>` | `native/Assets/Plugins/FMOD/` |
+| 7. Unity setup | open `native/` in Unity once (HybridCLR comes from its git URL in `Packages/manifest.json`), then menu Revival -> Setup (`NativeBuild.Setup`: player settings, HybridCLR install, boot scene) | |
+| 8. Import + build | `python -I tools/native_build.py --version 3.1.0-<n> --import --shell --dev` | `native/Assets/hotres/`, the Lua bindings, content and apps |
+
+For release builds also see [LAUNCH.md](LAUNCH.md) (the keystore from point 1). Checking against the 2.1 binary needs
+Il2CppDumper's output in the other repository ([BUILDING.md](BUILDING.md) step 3). A complete run of these steps on a clean
+machine has not been done yet: expect to fix a path or two the first time, and update this list when you do.
+
 ## Architecture
 
 ```
