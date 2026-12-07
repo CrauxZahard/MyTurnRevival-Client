@@ -11,6 +11,10 @@ original/
 server/node_modules/
 server/data/
 
+# Markdown files are local-only and not pushed to GitHub.
+# (Files already tracked are unaffected by this rule.)
+*.md
+
 # the app's content snapshot, copied in only while NativeBuild.BuildShell runs
 native/Assets/StreamingAssets/
 native/Assets/StreamingAssets.meta
