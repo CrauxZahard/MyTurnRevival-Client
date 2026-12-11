@@ -603,7 +603,7 @@ export class Engine {
       }
       existing.nowDuration = Math.max(existing.nowDuration, num(cfg.duration));
       const shield = entries.find((e) => e.key === 'LE18');
-      if (shield) (this.ctx.atkCell?.stats ?? this.ctx.atkTeam.itemStats).obs += Math.max(0, shield.value);
+      if (shield) this.creditFor(owner).obs += Math.max(0, shield.value);
       this.emitState(3, existing);
       return existing;
     }
@@ -634,7 +634,7 @@ export class Engine {
     const st = new BState(this.uid('s'), cfgId, cfg, owner, installer, limit > 0 ? Math.min(limit, stacks) : stacks, num(cfg.duration));
     st.seq.push(...entries);
     const shield = entries.find((e) => e.key === 'LE18');
-    if (shield) (this.ctx.atkCell?.stats ?? this.ctx.atkTeam.itemStats).obs += Math.max(0, shield.value);
+    if (shield) this.creditFor(owner).obs += Math.max(0, shield.value);
     st.temps.set('trigLeft', num(cfg.trig_times));
     // Thunder Fist's talent "Attack cards ... are no longer affected by Charge" (state 225): its scripts switch Charge off after the
     // hero's own cards only, so Charge from an ally or an item still counted for the next attack.
@@ -864,6 +864,18 @@ export class Engine {
     this.dropDeadCards(c);
     this.checkEnd();
   }
+  /** Whose result-screen stats a heal or Shield given to `to` counts for: the acting hero (or the team's items), except when a
+   *  state's trigger runs on the OTHER side and helps its installer's team. Guiding Light (104431) sits on the enemy and heals
+   *  the Archbishop's most injured ally on every hit, so the hit enemy got the healing (live report 2026-12-11). */
+  private creditFor(to: Obj): { dam: number; heal: number; obs: number } {
+    const atk = this.ctx.atkCell;
+    const inst = this.ctx.nowState?.installer;
+    if (atk && inst && inst !== atk.cellid && atk.team !== this.teamOf(to)) {
+      const by = this.teams.flatMap((t) => t.cells).find((c) => c.cellid === inst);
+      if (by && by.team === this.teamOf(to)) return by.stats;
+    }
+    return atk?.stats ?? this.ctx.atkTeam.itemStats;
+  }
   heal(kind: number, target: BCell, value: number, flags = 'all'): number[] {
     if (!isCell(target)) return [0];
     if (!live(target) && kind !== 2) return [0];
@@ -881,7 +893,7 @@ export class Engine {
     const max = this.hpMax(target);
     const amount = Math.max(0, Math.min(max - target.hpNow, v));
     target.hpNow += amount;
-    (atk?.stats ?? this.ctx.atkTeam.itemStats).heal += amount;
+    this.creditFor(target).heal += amount;
     this.emitAttr(1, target, target.hpNow, amount);
     return [amount];
   }
