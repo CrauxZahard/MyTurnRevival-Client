@@ -368,8 +368,13 @@ const MASK_TYS = new Set([1, 3, 4, 5, 8]);
 const choiceFor = (ev: Ev, myTeam: string): Ev => (ev.type === 'ShowChooseCardEvent' && ev.body.teamid !== myTeam && ev.body.kind === 2
   ? { type: ev.type, body: { ...ev.body, ty: 2 } } : ev);
 const notMyChoice = (evs: Ev[], myTeam: string) => evs.map((ev) => choiceFor(ev, myTeam)).filter((ev) => !(ev.type === 'ShowChooseOneEvent' && ev.body.teamid === myTeam && !ev.body.toChooser));
+/** Spectators and Battle TV replays never make the choice, so every "Choose: A or B" (kind 2) is a played pick for them, the
+ *  watched player's too. With ty 1 the client put the picked offer card into that hand (DoShowChooseOneEvent -> ClearNoChooseCard)
+ *  next to the card the effect really creates: a Blank Scroll showed its scroll twice to spectators (live report 2026-12-11). */
+const watchedChoices = (evs: Ev[]): Ev[] => evs.map((ev) => (ev.type === 'ShowChooseCardEvent' && ev.body.kind === 2
+  ? { type: ev.type, body: { ...ev.body, ty: 2 } } : ev));
 export function maskFor(evs: Ev[], myTeam: string, watcher = false): Ev[] {
-  if (!watcher) evs = notMyChoice(evs, myTeam);
+  evs = watcher ? watchedChoices(evs) : notMyChoice(evs, myTeam);
   return evs.flatMap((ev): Ev | Ev[] => {
     const tid = ev.body.teamid;
     if (tid === undefined || tid === myTeam) return ev;
@@ -1400,7 +1405,7 @@ export function tvReplay(battleId: string) {
     { teamid: t.teamid, cellid: '', ...t.itemStats, lv: 0, equipLv: 0 },
   ]);
   const win = e.over && e.over !== NO_WINNER ? Number(e.over.teamid) || 0 : 0;
-  return { rsp1111, srvevents: packEvents(evs), showlogs, winTeamid: win, winStars: 0, failStars: 0 };
+  return { rsp1111, srvevents: packEvents(watchedChoices(evs)), showlogs, winTeamid: win, winStars: 0, failStars: 0 };
 }
 
 function restoreBattles() {
