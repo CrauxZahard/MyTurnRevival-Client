@@ -180,6 +180,10 @@ export function attachBagSkins(p: PlayerRecord): number {
 }
 
 /** keepGear: gear copies stay copies (card trades: swapped or refunded cards must not turn into Plumes). */
+/** The frame (flash card) on a bag item: a battle item's frame is kept by its bag item id (players.ts flashCards). A bag update
+ *  (realAward) replaces the client's item, frame included (CardModel.ParseItemCard), so one with frame 0 took it off on screen:
+ *  a second Merry's Clay turned into its overflow item and the gold frame on the first one vanished (live report 2026-12-12). */
+export const frameOf = (p: PlayerRecord, itemid: number) => p.flashCards?.[itemid] ?? 0;
 export function grant(p: PlayerRecord, items: ItemGrant[], depth = 0, keepGear = false): Record<string, unknown>[] {
   const msgs: Record<string, unknown>[] = [];
   for (const { itemId, num } of items) {
@@ -216,8 +220,9 @@ export function grant(p: PlayerRecord, items: ItemGrant[], depth = 0, keepGear =
         const total = addItem(p, to, gain);
         const have = p.items.find((i) => i.itemid === itemId)?.itemnum ?? (type === 8 ? 1 : 0);
         const bag = (itemid: number, itemnum: number) => ({ bagitem: { itemid, itemnum, flashCard: 0 } });
-        msgs.push({ originAward: bag(itemId, extra), realAward: bag(itemId, have),
-          convertMsg: { originAward: bag(itemId, extra), realAward: bag(itemId, have), toOriginAward: bag(to, gain), toRealAward: bag(to, total) } });
+        const kept = { bagitem: { itemid: itemId, itemnum: have, flashCard: frameOf(p, itemId) } };
+        msgs.push({ originAward: bag(itemId, extra), realAward: kept,
+          convertMsg: { originAward: bag(itemId, extra), realAward: kept, toOriginAward: bag(to, gain), toRealAward: bag(to, total) } });
         continue;
       }
     }
@@ -245,7 +250,7 @@ export function grant(p: PlayerRecord, items: ItemGrant[], depth = 0, keepGear =
     const equip = type === 5 ? equipsOf(p).find((e) => e.equipId === para) : undefined;
     msgs.push({
       originAward: { bagitem: { itemid: itemId, itemnum: num, flashCard: 0 } },
-      realAward: { bagitem: { itemid: itemId, itemnum: total, flashCard: 0 }, ...(role ? { role } : {}), ...(equip ? { equip } : {}) },
+      realAward: { bagitem: { itemid: itemId, itemnum: total, flashCard: frameOf(p, itemId) }, ...(role ? { role } : {}), ...(equip ? { equip } : {}) },
     });
   }
   return msgs;

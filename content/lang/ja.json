@@ -8600,7 +8600,7 @@
  "skillDesc_E060": "自分のターン終了時\r\n自身に {0} <color=#fbc535>フリーズ</color><color=#fbc535>反撃</color>を付与",
  "skillDesc_E061": "自分のターン開始時\r\n自身に<color=#fbc535>不思議なバフ</color>を付与\r\n毎ターン相手が最初に\r\n<color=#fbc535>アイテムカード</color>を使用した時\r\n<color=#fbc535>華麗なる景色</color>1枚を手札に加える",
  "skillDesc_E062": "自分のターン終了時\r\n自身に<color=#fbc535>弱体化</color>を付与\r\nダメージを受ける度に\r\n攻撃者が束縛状態でない場合\r\n<color=#fbc535>束縛</color>を付与",
- "skillDesc_E063": "自分が毎ターン最初に使う\r\nスキルカードのダメージ\r\n回復量、シールド +50%",
+ "skillDesc_E063": "自分が毎ターン最初に使う\r\nスキルカードのダメージ\r\n回復量、シールド +50%\r\n重複しない",
  "skillDesc_E064": "<color=#fbc535>攻撃カード</color>は\r\n最もHPが高い敵を攻撃し\r\n1.5倍の<color=#fbc535>遅延</color>ダメージを与える",
  "skillDesc_E065": "EX技発動前\r\n自身のデバフを解除し\r\n<color=#fbc535>力溜め</color>を5スタック付与",
  "skillDesc_E066": "ダメージを受ける度に\r\n自身に {0} <color=#fbc535>ファイア</color><color=#fbc535>反撃</color>を付与",

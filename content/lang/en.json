@@ -10182,7 +10182,7 @@
  "skillDesc_E060": "At the end of your turn,\r\ngain {0} <color=#fbc535>Frost</color> <color=#fbc535>Counter</color>",
  "skillDesc_E061": "At the start of your turn, gain\r\n<color=#fbc535>Wondrous Buff</color>.\r\nThe first time each turn\r\nyour opponent plays an <color=#fbc535>Item card</color>, put 1\r\n<color=#fbc535>Splendid Sight</color> into your hand",
  "skillDesc_E062": "At the end of your turn, apply <color=#fbc535>Vulnerable</color> to this hero.\r\nWhenever this hero is damaged,\r\nif the attacker has no Entangle,\r\napply <color=#fbc535>Entangle</color> to it",
- "skillDesc_E063": "The first Skill card your team\r\nplays each turn has its damage,\r\nhealing and Shield increased by 50%",
+ "skillDesc_E063": "The first Skill card your team\r\nplays each turn has its damage,\r\nhealing and Shield increased by 50%\r\nDoes not stack",
  "skillDesc_E064": "<color=#fbc535>Attack cards</color> attack\r\nthe enemy with the highest HP\r\nand deal 1.5x\r\n<color=#fbc535>Delay</color> damage",
  "skillDesc_E065": "Before using an EX skill,\r\ndispel this hero's debuffs\r\nand gain 5 <color=#fbc535>Charge</color>",
  "skillDesc_E066": "Whenever this hero is damaged,\r\ngain {0} <color=#fbc535>Burn</color> <color=#fbc535>Counter</color>",

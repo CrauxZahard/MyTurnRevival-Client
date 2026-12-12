@@ -25,7 +25,7 @@ import { root } from './proto.ts';
 import { table, globalStr, globalInts } from './cfg.ts';
 import { loadPlayer, savePlayer, addItem, type PlayerRecord } from './players.ts';
 import { arenaOf } from './arena.ts';
-import { grant } from './awards.ts';
+import { grant, frameOf } from './awards.ts';
 import { careerEvent } from './career.ts';
 import { pstatsOf } from './pstats.ts';
 import { taskProgress } from './tasks.ts';
@@ -373,8 +373,10 @@ export function duelsMsg(uid: number) {
 }
 /** Player.tweets: not needed by the 2.1 client (the feed is paged with 1933). */
 
-const bagMsg = (itemId: number, num: number, total: number) => ({
-  originAward: { bagitem: { itemid: itemId, itemnum: num, flashCard: 0 } }, realAward: { bagitem: { itemid: itemId, itemnum: total, flashCard: 0 } },
+/** A card trade's bag change; the item keeps its frame on the client (awards.ts frameOf). */
+const bagMsg = (p: PlayerRecord, itemId: number, num: number, total: number) => ({
+  originAward: { bagitem: { itemid: itemId, itemnum: num, flashCard: 0 } },
+  realAward: { bagitem: { itemid: itemId, itemnum: total, flashCard: frameOf(p, itemId) } },
 });
 
 // ------------------------------------------------------------------------------------------------ moderation (admin.ts)
@@ -632,7 +634,7 @@ export function registerCircle() {
     const tw = newTweet(s.userId, SWAP, '', { swap: { outItem: out, inItem: inn, num, inNum, rarity, status: 0, reviewerId: 0 } });
     save();
     event('trade-offer', s.userId, { tweetId: tw.id, out, in: inn, num, inNum });
-    s.send(1940, { items: [bagMsg(out, num, left)], info: swapMsg(tw) }, { uid: hdr.uid });
+    s.send(1940, { items: [bagMsg(p, out, num, left)], info: swapMsg(tw) }, { uid: hdr.uid });
     announce(tw);
     s.send(1944, { swapCool: coolsMsg(s.userId)[0] });
     for (const c of coolsMsg(s.userId).slice(1)) s.send(1944, { swapCool: c });
@@ -663,7 +665,7 @@ export function registerCircle() {
     db().swapCount[s.userId] = (db().swapCount[s.userId] ?? 0) + 1;
     save();
     event('trade', s.userId, { tweetId: tw.id, from: tw.uid, gave: sw.inItem, got: sw.outItem, num: sw.num, inNum: inNumOf(sw) });
-    s.send(1941, { items1: [bagMsg(sw.inItem, inNumOf(sw), left), ...got], items2: got, cardSwapCount: db().swapCount[s.userId], tweetId: tw.id }, { uid: hdr.uid });
+    s.send(1941, { items1: [bagMsg(p, sw.inItem, inNumOf(sw), left), ...got], items2: got, cardSwapCount: db().swapCount[s.userId], tweetId: tw.id }, { uid: hdr.uid });
     s.send(1944, { swapCool: acceptCool(s.userId) });
     // the publisher collects with 1942 (sent when the Circle opens); an open Circle also sees the finished trade now
     sessionOf(tw.uid)?.send(1935, { cricleType: MINE, tweet: tweetAny(tw) });

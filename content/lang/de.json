@@ -8843,7 +8843,7 @@
  "skillDesc_E060": "Am Ende deines Zuges:\r\nErhalte {0} <color=#fbc535>Frost</color><color=#fbc535>konter</color>",
  "skillDesc_E061": "Zu Beginn deines Zuges:\r\nErhalte einen <color=#fbc535>Wunderbuff</color>.\r\nSpielt dein Gegenspieler seine erste\r\n<color=#fbc535>Itemkarte</color> des Zuges aus, nimm\r\n1 <color=#fbc535>Prachtvoller Anblick</color> auf die Hand",
  "skillDesc_E062": "Am Ende deines Zuges wird dieser\r\nHeld <color=#fbc535>verwundbar</color>. Erleidet er\r\nSchaden und der Angreifer ist nicht umrankt, wirke <color=#fbc535>Ranken</color> auf ihn",
- "skillDesc_E063": "Die erste Skillkarte deines\r\nTeams in jedem Zug hat +50%\r\nSchaden, Heilung und Schild",
+ "skillDesc_E063": "Die erste Skillkarte deines\r\nTeams in jedem Zug hat +50%\r\nSchaden, Heilung und Schild\r\nNicht stapelbar",
  "skillDesc_E064": "<color=#fbc535>Angriffskarten</color> greifen den\r\nGegner mit den meisten HP an und verursachen 1,5-fachen\r\n<color=#fbc535>verzögerten</color> Schaden",
  "skillDesc_E065": "Vor jedem EX-Skill:\r\nBanne die Debuffs dieses\r\nHelden und erhalte 5 <color=#fbc535>Aufladung</color>",
  "skillDesc_E066": "Erleidet dieser Held Schaden:\r\nErhalte {0} <color=#fbc535>Brand</color><color=#fbc535>konter</color>",

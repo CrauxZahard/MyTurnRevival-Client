@@ -44,6 +44,11 @@ export class BCard {
   states: BState[] = [];
   temps = new Map<string, Value>();
   level = 1;
+  /** A "Choose" option (skill_type 7) played by the card that offered it (useCard in its afterChooseEffect): the option is part of
+   *  that card, so the card's bonus states count for it too (cardSum), in the option's own stages (_0, _7). Crusader Emblem's state 46
+   *  sits on the played Skill card and carries LE35_7 for its options (cfg patch 1065003): Healing Spray's heal, Ground Elixir's
+   *  Shield got no +50% (live report 2026-12-12). */
+  parent: BCard | null = null;
   constructor(public uid: string, public skillId: number, public team: BTeam, public ownerCell: BCell | null) {}
   get cfg(): Record<string, any> {
     return table('Cfg_SkillDefine_Json')[this.skillId] ?? {};
@@ -704,6 +709,10 @@ export class Engine {
     if (card) return [0, ...cardTypes(card.cfg).filter((t) => t > 0)];
     return this.stageSet(flags);
   }
+  /** A card's bonus states, with those of the card that played it (BCard.parent). */
+  private cardSum(card: BCard, key: string): number {
+    return this.stateSum(card, key) + (card.parent ? this.stateSum(card.parent, key) : 0);
+  }
   /**
    * A Shield as it is installed (addState(target, 19, 1, LE18, value) in the ~70 shield scripts). The scripts pass the base
    * value and expect the modifiers to be applied on install: they cap by "limit - current shield" and, over the cap, pass
@@ -718,7 +727,7 @@ export class Engine {
   healFactor(atk: BCell, n: number): number {
     const card = this.ctx.nowSkill && this.ctx.nowSkill.ownerCell === atk ? this.ctx.nowSkill : null;
     let f = 1;
-    for (const key of ['LE9', 'LE35']) f *= Math.max(0, 1 + this.stateSum(atk, `${key}_${n}`) + (card ? this.stateSum(card, `${key}_${n}`) : 0));
+    for (const key of ['LE9', 'LE35']) f *= Math.max(0, 1 + this.stateSum(atk, `${key}_${n}`) + (card ? this.cardSum(card, `${key}_${n}`) : 0));
     return f;
   }
   /** Rows that apply Deathmatch to their Shield themselves (see selfScaledShieldRows) get only the receiver's part
@@ -730,7 +739,7 @@ export class Engine {
     const stages = card ? [0, ...cardTypes(card.cfg).filter((t) => t > 0)] : [0];
     let m = 1;
     for (const n of stages) {
-      if (!receiverOnly) for (const key of ['LE31', 'LE35']) m *= Math.max(0, 1 + (atk ? this.stateSum(atk, `${key}_${n}`) : 0) + (card ? this.stateSum(card, `${key}_${n}`) : 0));
+      if (!receiverOnly) for (const key of ['LE31', 'LE35']) m *= Math.max(0, 1 + (atk ? this.stateSum(atk, `${key}_${n}`) : 0) + (card ? this.cardSum(card, `${key}_${n}`) : 0));
       m *= Math.max(0, 1 + this.stateSum(target, `LE32_${n}`));
     }
     const v = Math.round(value * m * 1e6) / 1e6; // over the cap the script passes delta / addSum: undo the float error first
@@ -764,11 +773,11 @@ export class Engine {
     const scale = (x: number, m: number) => (m >= 1 ? Math.ceil(x * m - 1e-9) : Math.floor(x * m + 1e-9));
     if (atk && atkFlags.includes('A')) {
       let m = 1;
-      for (const n of stages) m *= Math.max(0, 1 + this.stateSum(atk, `LE5_${n}`) + (card ? this.stateSum(card, `LE5_${n}`) : 0));
-      for (const n of stages) m *= Math.max(0, 1 + this.stateSum(atk, `LE34_${n}`) + (card ? this.stateSum(card, `LE34_${n}`) : 0));
+      for (const n of stages) m *= Math.max(0, 1 + this.stateSum(atk, `LE5_${n}`) + (card ? this.cardSum(card, `LE5_${n}`) : 0));
+      for (const n of stages) m *= Math.max(0, 1 + this.stateSum(atk, `LE34_${n}`) + (card ? this.cardSum(card, `LE34_${n}`) : 0));
       // LE35: damage, healing and Shield of the card (Crusader Emblem 109992 puts state 46, LE35_2 / LE35_4 +50%, on the team's
       // skill cards; the client counts it in GetDamage/Heal/ShieldBuffValue). It was not counted anywhere.
-      for (const n of stages) m *= Math.max(0, 1 + this.stateSum(atk, `LE35_${n}`) + (card ? this.stateSum(card, `LE35_${n}`) : 0));
+      for (const n of stages) m *= Math.max(0, 1 + this.stateSum(atk, `LE35_${n}`) + (card ? this.cardSum(card, `LE35_${n}`) : 0));
       v = scale(v, m);
     }
     let m2 = 1;
@@ -1641,6 +1650,8 @@ export class Engine {
       },
       useCard: ([t, c]) => {
         if (!isTeam(t) || !isCard(c)) return;
+        const by = E.ctx.nowSkill;
+        if (by && by !== c && by.ownerCell === c.ownerCell && num(c.cfg.skill_type) === 7) c.parent = by;
         E.withCtx({ atkTeam: t, atkCell: c.ownerCell, nowSkill: c }, () => E.runEffect(num(c.cfg.inst_effect)));
       },
       // selectCard(n, kind): offer the team's selectLib1; n picks go to selectLib2 and the skill's afterChooseEffect runs. Every
