@@ -71,7 +71,8 @@ assert.equal(G.joinGuild(b, g.id).err, '', 'no waiting time to come back');
 
 // tasks: same set for everyone, progress, claim fills both chests
 taskProgress(lead, 103, 1); // log in (only counts if rolled; give every kind some progress)
-for (const ct of [13, 7, 9, 1, 8, 12]) taskProgress(lead, ct, 99999, { battleType: 5, won: true });
+// every kind in GUILD_TASKS: any 3 can be rolled (the board post, 901, was missing: the test failed on days that rolled it)
+for (const ct of new Set(G.GUILD_TASKS.map((x) => x.conType))) taskProgress(lead, ct, 99999, { battleType: 5, won: true });
 taskProgress(b, 13, 5, { battleType: 5, won: true });
 const day1 = (G.pg(lead).tasks!.day!.list).map((x) => x.id);
 const day2 = (G.pg(b).tasks!.day!.list).map((x) => x.id);
