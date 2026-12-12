@@ -50,10 +50,16 @@ namespace Revival.Game
         // ---------------------------------------------------------------------------------------------- fonts
         private void AddFallbackFonts()
         {
+            HashSet<TMP_FontAsset> added = null;
             foreach (Object o in Resources.FindObjectsOfTypeAll(typeof(TMP_FontAsset)))
             {
                 TMP_FontAsset font = (TMP_FontAsset)o;
-                if (!_fonts.Add(font.GetInstanceID()) || font.sourceFontFile == null) continue;
+                if (!_fonts.Add(font.GetInstanceID())) continue;
+                if (font.sourceFontFile == null)
+                {
+                    Debug.Log($"[Game] font {font.name}: no source font (mode {font.atlasPopulationMode}, {font.characterTable.Count} letters)");
+                    continue;
+                }
                 TMP_FontAsset more = Instantiate(font);
                 more.name = font.name + " more";
                 _fonts.Add(more.GetInstanceID());
@@ -65,9 +71,59 @@ namespace Revival.Game
                 more.fallbackFontAssetTable = new List<TMP_FontAsset>();
                 more.ClearFontAssetData(false);
                 font.atlasPopulationMode = AtlasPopulationMode.Static;   // its own atlas is full and not writable
+                int dropped = DropEmptyLetters(font);
                 font.fallbackFontAssetTable = new List<TMP_FontAsset> { more };
-                Debug.Log($"[Game] font {font.name}: fallback added");
+                Debug.Log($"[Game] font {font.name}: fallback added ({dropped} empty letters dropped)");
+                (added ??= new HashSet<TMP_FontAsset>()).Add(font);
             }
+            if (added == null) return;
+            // Texts laid out before their font got the fallback keep the gaps (TextMeshPro looks the letters up only when it parses
+            // the text): the login screen's "點擊進入遊戲" set in LoginLayer.Awake lacked 進 (live report 2026-12-12). Parse them again.
+            foreach (Object o in Resources.FindObjectsOfTypeAll(typeof(TMP_Text)))
+            {
+                TMP_Text text = (TMP_Text)o;
+                if (text.font != null && added.Contains(text.font) && text.gameObject.scene.IsValid()) text.havePropertiesChanged = true;
+            }
+        }
+
+        /// <summary>
+        /// Letters TextMeshPro added to the font's own atlas in the moments before it got its fallback (it was still dynamic): they get a
+        /// place in the atlas but no pixels (the port's atlas is RGBA32, which TextMeshPro's glyph writer does not draw into), and as the
+        /// font now "has" them, the fallback is never asked. The login screen's 進 (點擊進入遊戲, traditional Chinese) was such a gap
+        /// (live report 2026-12-12). Dropping them sends those letters to the fallback. Baked letters always have pixels.
+        /// </summary>
+        private static int DropEmptyLetters(TMP_FontAsset font)
+        {
+            Texture2D tex = font.atlasTexture;
+            if (tex == null || !tex.isReadable || font.atlasTextures.Length != 1) return 0;
+            bool rgba = tex.format == TextureFormat.RGBA32;
+            if (!rgba && tex.format != TextureFormat.Alpha8) return 0;
+            Unity.Collections.NativeArray<Color32> px32 = rgba ? tex.GetPixelData<Color32>(0) : default;
+            Unity.Collections.NativeArray<byte> px8 = rgba ? default : tex.GetPixelData<byte>(0);
+            int w = tex.width, h = tex.height;
+            var drop = new List<TMP_Character>();
+            foreach (TMP_Character ch in font.characterTable)
+            {
+                if (ch?.glyph == null) continue;
+                UnityEngine.TextCore.GlyphRect r = ch.glyph.glyphRect;
+                if (r.width <= 0 || r.height <= 0 || r.x < 0 || r.y < 0 || r.x + r.width > w || r.y + r.height > h) continue;
+                bool ink = false;
+                for (int y = r.y; y < r.y + r.height && !ink; y++)
+                {
+                    for (int x = r.x; x < r.x + r.width; x++)
+                    {
+                        if ((rgba ? px32[y * w + x].a : px8[y * w + x]) != 0) { ink = true; break; }
+                    }
+                }
+                if (!ink) drop.Add(ch);
+            }
+            if (drop.Count > font.characterTable.Count / 10) return 0;   // not what this is about: leave the font alone
+            foreach (TMP_Character ch in drop)
+            {
+                font.characterTable.Remove(ch);
+                font.characterLookupTable.Remove(ch.unicode);
+            }
+            return drop.Count;
         }
 
         // ---------------------------------------------------------------------------------------------- size

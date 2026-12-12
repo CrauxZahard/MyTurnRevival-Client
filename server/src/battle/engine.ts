@@ -795,7 +795,10 @@ export class Engine {
     // Only the card's own hit: a Frost counter (1061007) doubles for Frost by itself and runs while the card is still the
     // current skill, which made it x4. Frostmage's talent Attack card (101611) has the keyword too, so it doubles the same way.
     // Only direct hits ('F'): Frostfire Shot's talent (100331) triggers the target's Burn after its hit, which is Burn damage.
-    const frost = card && v > 0 && atkFlags.includes('F') && seq(card.cfg.keyWords).map(num).includes(KEYWORD_FROST)
+    // Items (team-owned, no hero: atkCell is null while they run) count too: Frost-Fire Flask (109957, 8 Frost damage) did not
+    // double on a frozen enemy (live report 2026-12-12). A counter it triggers runs with its own hero as atkCell, so stays out.
+    const frostCard = card ?? (!atk && this.ctx.nowSkill && !this.ctx.nowSkill.ownerCell ? this.ctx.nowSkill : null);
+    const frost = frostCard && v > 0 && atkFlags.includes('F') && seq(frostCard.cfg.keyWords).map(num).includes(KEYWORD_FROST)
       && target.states.some((st) => !st.disable && st.seq.some((e) => e.key === 'LE113' && e.value > 0));
     if (frost) v *= 2;
     this.midDamage = v;

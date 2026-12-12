@@ -685,5 +685,39 @@
   "hitAudio": [],
   "hitAnim": "",
   "showInterval": 0.0
+ },
+ "5004001": {
+  "id": 5004001,
+  "effect_id": 5004,
+  "needShow": 0,
+  "para1": "target=stateOwner(getNowState());",
+  "para2": "",
+  "para3": "//回合开始时，结算德鲁伊+护士长EX HOT状态\n  states1=getCellAttr(target,states);\n  states2=stateFilter(states1,stateId,EQ,101031);\n  n=size(states2);\n  if(n>0){\n  state2=head(states2);\n    healValue=head(getStateAttr(state2,seqValue));\n    recv=1+getStateSum(target,LE11_0);//REVIVAL: healing received (Curse 104651: LE11_0 -50%) counts for delayed heals too; healCal(...,E) only uses stage E\n    if(recv<0){\n        recv=0;\n    }\n    if(recv<1){\n        healValue=toInt(healValue*recv);\n    }elseif(recv>1){\n        healValue=toCeil(healValue*recv);\n    }\n    healCal(1,target,healValue,E);\n}\n   //移除延迟治疗效果\n    stateIdArray=[101031];//延迟治疗状态ID集合\n    states1=getCellAttr(target,states);\n    states2=emptySeq();\n    for(stateId:stateIdArray){\n        states3=stateFilter(states1,stateId,EQ,stateId);\n        states2=link(states2,states3);\n    }\n    if(size(states2)>0){\n        states4=diff(states1,states2);\n        setCellAttr(target,states,states4);\n    }\n}",
+  "hitFx": [
+   "Assets/HotRes/Hero/Hero_Com_Hit_HealNature/Hero_Com_Hit_HealNature.prefab"
+  ],
+  "colorAnim": "green",
+  "hitAudio": [
+   "Assets/HotRes/Audio/Audio_BattleSound/Audio_BattleSound_Hit/Audio_BattleSound_Hit_HealNature_Wav.wav"
+  ],
+  "hitAnim": "",
+  "showInterval": 0.25
+ },
+ "2104103": {
+  "id": 2104103,
+  "effect_id": 101041,
+  "needShow": 0,
+  "para1": "target=liveAtkCells();",
+  "para2": "a=20;",
+  "para3": "showId=showPkgId();\nshowPkgStart(showId);\nfor(t:target){\n  value1=0;\n  states1=getCellAttr(t,states);\n  states2=stateFilter(states1,stateId,EQ,101051);\n  n=size(states2);\n  if(n>0){\n  state2=head(states2);\n    value1=head(getStateAttr(state2,seqValue));\n    addState(t,101031,1,LEX,value1);\n  }\n//结算德鲁伊+护士长EX HOT状态\n  states1=getCellAttr(t,states);\n  states2=stateFilter(states1,stateId,EQ,101031);\n  n=size(states2);\n  if(n>0){\n  state2=head(states2);\n    healValue=head(getStateAttr(state2,seqValue));\n    recv=1+getStateSum(t,LE11_0);//REVIVAL: healing received (Curse 104651: LE11_0 -50%) counts for delayed heals too; healCal(...,E) only uses stage E\n    if(recv<0){\n        recv=0;\n    }\n    if(recv<1){\n        healValue=toInt(healValue*recv);\n    }elseif(recv>1){\n        healValue=toCeil(healValue*recv);\n    }\n    healCal(1,t,healValue,E);\n}\n    //移除延迟治疗效果\n    stateIdArray=[101031,109941,101051];//延迟治疗状态ID集合\n    states1=getCellAttr(t,states);\n    states2=emptySeq();\n    for(stateId:stateIdArray){\n        states3=stateFilter(states1,stateId,EQ,stateId);\n        states2=link(states2,states3);\n    }\n    if(size(states2)>0){\n        states4=diff(states1,states2);\n        setCellAttr(t,states,states4);\n    }\n}\nshowPkgEnd(showId);",
+  "hitFx": [
+   "Assets/HotRes/Hero/Hero_Com_Hit_HealNature/Hero_Com_Hit_HealNature.prefab"
+  ],
+  "colorAnim": "",
+  "hitAudio": [
+   "Assets/HotRes/Audio/Audio_BattleSound/Audio_BattleSound_Hit/Audio_BattleSound_Hit_HealNature_Wav.wav"
+  ],
+  "hitAnim": "",
+  "showInterval": 0.25
  }
 }
