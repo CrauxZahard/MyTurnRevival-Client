@@ -28,6 +28,12 @@ export class BState {
   readonly kind = 4;
   temps = new Map<string, Value>();
   seq: StateEntry[] = [];
+  /** The card-kind stages of the card that installed it ([0, ...kinds], else [0]): a delayed hit or heal it carries is received at
+   *  those stages when it lands (delayDamage / delayHeal). */
+  originStages: number[] = [0];
+  /** Who installed it last (cell id, or team id for items): a delayed hit or heal it carries counts for them on the result screen.
+   *  Unlike `installer` (the first installer, which decides the side some triggers run from) it follows the latest stack. */
+  originBy = '';
   disable = 0;
   constructor(
     public uid: string,
@@ -607,6 +613,8 @@ export class Engine {
         else existing.seq.push(e);
       }
       existing.nowDuration = Math.max(existing.nowDuration, num(cfg.duration));
+      existing.originStages = this.castStages();
+      existing.originBy = installer;
       const shield = entries.find((e) => e.key === 'LE18');
       if (shield) this.creditFor(owner).obs += Math.max(0, shield.value);
       this.emitState(3, existing);
@@ -638,6 +646,8 @@ export class Engine {
     if (existing) owner.states = owner.states.filter((s) => s !== existing);
     const st = new BState(this.uid('s'), cfgId, cfg, owner, installer, limit > 0 ? Math.min(limit, stacks) : stacks, num(cfg.duration));
     st.seq.push(...entries);
+    st.originStages = this.castStages();
+    st.originBy = installer;
     const shield = entries.find((e) => e.key === 'LE18');
     if (shield) this.creditFor(owner).obs += Math.max(0, shield.value);
     st.temps.set('trigLeft', num(cfg.trig_times));
@@ -706,6 +716,7 @@ export class Engine {
   ownStages(flags: string): number[] {
     const atk = this.ctx.atkCell;
     const card = this.ctx.nowSkill && atk && this.ctx.nowSkill.ownerCell === atk ? this.ctx.nowSkill : null;
+    if (flags.trim() === 'NONE') return [];
     if (card) return [0, ...cardTypes(card.cfg).filter((t) => t > 0)];
     return this.stageSet(flags);
   }
@@ -723,6 +734,86 @@ export class Engine {
    * Stages: the playing card's own ([0, ...its types]), else the general one only. Caster: LE31 / LE35 (the hero and the card);
    * receiver: LE32 (Curse 104651: "Healing and Shield received -50%").
    */
+  /** The card-kind stages of what is being played: [0, ...the card's kinds] (items count as gear, 8), else [0]. */
+  castStages(): number[] {
+    const card = this.ctx.nowSkill;
+    if (!card || (card.ownerCell && card.ownerCell !== this.ctx.atkCell)) return [0];
+    const kinds = cardTypes(card.cfg).map((t) => (t === 9 ? 8 : t)).filter((t) => t > 0 && t <= 8);
+    return [0, ...new Set(kinds)];
+  }
+  /**
+   * One side of a hit, heal or Shield, worked out the way damage() / heal() do it, for scripts that need the number before it lands:
+   * a delayed hit stored when the card is played, a value the script builds on. Every script that used to multiply getStateSum(...,
+   * LE5_n) & co. itself calls this instead (judgeDamage / judgeTaken / judgeHealing / judgeReceived; docs/MODIFIER_AUDIT.md): those
+   * read the hero only, so a bonus on the card (Crusader Emblem's LE35, the "treated as attack" LE5 / LE34) never counted, e.g.
+   * Meteor Shower (live report 2026-12-13).
+   * keys: the families of that side; stages: the ones the script names. When `o` is the hero playing the current card, that card's
+   * own bonuses count at those stages too. Each factor is at least 0; the product rounds up when it raises the value and, when it
+   * lowers it, down ('' as toInt), up ('CEIL') or up to at least 1 ('MIN1'), as the script had it. derived: a value made from a hit
+   * just dealt (lifesteal: Life Siphon, ...) skips the "damage, healing and Shield" all-in-one bonuses (allInOne): the hit had them.
+   */
+  judge(o: BCell, value: number, keys: string[], stages: number[], round = '', derived = false): number {
+    const card = this.ctx.nowSkill && this.ctx.atkCell === o && this.ctx.nowSkill.ownerCell === o ? this.ctx.nowSkill : null;
+    let m = 1;
+    for (const n of stages) {
+      for (const key of keys) {
+        let s = this.stateSum(o, `${key}_${n}`) + (card ? this.cardSum(card, `${key}_${n}`) : 0);
+        if (derived) s -= this.allInOneSum(o, `${key}_${n}`);
+        m *= Math.max(0, 1 + s);
+      }
+    }
+    if (m >= 1) return Math.ceil(value * m - 1e-9);
+    if (round === 'CEIL') return Math.ceil(value * m - 1e-9);
+    if (round === 'MIN1') return Math.max(1, Math.ceil(value * m - 1e-9));
+    return Math.floor(value * m + 1e-9);
+  }
+  /** The part of `key` (e.g. LE9_3) on `o` that comes from all-in-one states: ones raising damage, healing and Shield of the same
+   *  card kind together (Orb of Destruction 109900 and its belt state 62 for EX, Rune Pupil 109915 for Skill cards). The 2.1 scripts
+   *  left those out by state id for values made from a hit; this finds them by what they carry, so new gear is covered. */
+  allInOneSum(o: Obj, key: string): number {
+    const k = key.split('_')[1];
+    if (!k || k === '0') return 0; // card-kind stages only, as the 2.1 lists were (EX, Skill)
+    let s = 0;
+    const lists: BState[][] = [this.statesOf(o)];
+    if (isCell(o)) lists.push(o.team.states);
+    for (const list of lists) {
+      for (const st of list) {
+        if (st.disable) continue;
+        const has = (f: string) => st.seq.some((e) => e.key === `${f}_${k}`);
+        if (!(has('LE5') && has('LE9') && has('LE31'))) continue;
+        for (const e of st.seq) if (e.key === key) s += e.perStack ? e.value * st.nowStack : e.value;
+      }
+    }
+    return s;
+  }
+  /** Damage a state stored when its card was played (Meteor Shower, Delay cards, ...), landing now: the caster's side was worked
+   *  out then (judgeDamage), so only the receiver's (LE7, at the stages of the card that installed it) applies. Not a direct hit
+   *  (no Block, no "when attacked"); a Shield takes it. It counts for the hero who installed it: run from the state's trigger, the
+   *  hit hero was the "attacker", its own EX bonuses applied (DEF stages) and nobody got the damage on the result screen. */
+  delayDamage(target: BCell, value: number, st: BState | null): number[] {
+    const stages = st?.originStages ?? [0];
+    return this.damage(0, target, value, 'C', stages.map((n) => String.fromCharCode(65 + n)).join('') || 'NONE', st?.originBy ?? null);
+  }
+  /** Healing a state stored when its card was played (judgeHeal: the caster's side), landing now: the receiver's LE11 at the stages
+   *  of the card that installed it (Curse halves it), counted for the healer. Was healCal(..., E): stage E only, and the healed hero
+   *  as the caster. */
+  delayHeal(target: BCell, value: number, st: BState | null): number[] {
+    if (!isCell(target) || !live(target)) return [0];
+    let r = 1;
+    for (const n of st?.originStages ?? [0]) r *= Math.max(0, 1 + this.stateSum(target, `LE11_${n}`));
+    const v = r < 1 ? Math.floor(value * r + 1e-9) : Math.ceil(value * r - 1e-9);
+    return [this.applyHeal(target, v, this.creditById(st?.originBy ?? null))];
+  }
+  /** Result-screen stats of a cell id or team id (items), or null. */
+  private creditById(id: string | null): { dam: number; heal: number; obs: number } | null {
+    if (!id) return null;
+    for (const t of this.teams) {
+      if (t.teamid === id) return t.itemStats;
+      const c = t.cells.find((x) => x.cellid === id);
+      if (c) return c.stats;
+    }
+    return null;
+  }
   /** Caster heal factor of one stage: (1 + LE9) x (1 + LE35), the hero's and the playing card's states. */
   healFactor(atk: BCell, n: number): number {
     const card = this.ctx.nowSkill && this.ctx.nowSkill.ownerCell === atk ? this.ctx.nowSkill : null;
@@ -745,9 +836,14 @@ export class Engine {
     const v = Math.round(value * m * 1e6) / 1e6; // over the cap the script passes delta / addSum: undo the float error first
     return m < 1 ? Math.floor(v) : Math.ceil(v);
   }
+  /** Stage letters (A..I) as numbers, for the judge* builtins. */
+  stageList(flags: string): number[] {
+    return this.stageSet(flags);
+  }
   private stageSet(flags: string): number[] {
     const f = flags.trim();
     if (!f || f === 'all') return [0, 1, 2, 3, 4, 5, 6, 7, 8];
+    if (f === 'NONE') return []; // the script worked the modifiers out itself (judge*): none here
     return [...f].map((ch) => ch.charCodeAt(0) - 65).filter((n) => n >= 0 && n <= 8);
   }
   /**
@@ -756,7 +852,7 @@ export class Engine {
    * Then the target's "shield" and "immune" triggers adjust the mid damage (scripts 1030/1031), HP drops, and
    * getDamage / dealDamage / getDeadlyHurt / die fire. Returns [damage dealt], Shield-absorbed part included (after Block).
    */
-  damage(kind: number, target: BCell, value: number, atkFlags: string, stageFlags: string): number[] {
+  damage(kind: number, target: BCell, value: number, atkFlags: string, stageFlags: string, creditTo: string | null = null): number[] {
     if (!isCell(target) || !live(target)) return [0];
     const atk = this.ctx.atkCell;
     let v = value;
@@ -815,7 +911,13 @@ export class Engine {
     if (atkFlags.includes('F')) this.fire('immune', [target]);
     if (this.midDamage > 0) this.fire('shield', [target]);
     const dmg = Math.max(0, Math.ceil(this.midDamage));
-    if (atk) {
+    const credited = this.creditById(creditTo);
+    if (credited) {
+      // a delayed hit (delayDamage): its installer's, if it hit the other team (items: the team's)
+      const by = this.teams.flatMap((t) => t.cells).find((c) => c.cellid === creditTo);
+      if (by ? by.team !== target.team : creditTo !== target.team.teamid) credited.dam += dmg;
+      if (by) by.lastDamage = dealt;
+    } else if (atk) {
       // lastDamage is what the attack scripts total as the hit (2001011 ... "sumDamage") and build on: Dragon Cleaver's 1.5x
       // Delay (109993), lifesteal, Pyromaniac Flint's Burn ... It is the hit before Block and Shield, like damageCal's return:
       // a shielded hit used to count as 0 and the follow-up effects vanished.
@@ -902,12 +1004,16 @@ export class Engine {
     let r = 1;
     for (const n of stages) r *= Math.max(0, 1 + this.stateSum(target, `LE11_${n}`));
     v = r < 1 ? Math.floor(v * r + 1e-9) : Math.ceil(v * r - 1e-9);
+    return [this.applyHeal(target, v, null)];
+  }
+  /** HP back (capped at max HP), counted for `credit` (else the acting hero, see creditFor), shown to the client. */
+  private applyHeal(target: BCell, v: number, credit: { heal: number } | null): number {
     const max = this.hpMax(target);
     const amount = Math.max(0, Math.min(max - target.hpNow, v));
     target.hpNow += amount;
-    this.creditFor(target).heal += amount;
+    (credit ?? this.creditFor(target)).heal += amount;
     this.emitAttr(1, target, target.hpNow, amount);
-    return [amount];
+    return amount;
   }
   /** A fallen hero's cards leave the library. The hand is the scripts' job (effect 1010002 turns them into Tears, skill 1000)
    *  and so is revive (1044004 shuffles a full set back in); no script empties the library, but revive refilling it and the
@@ -944,11 +1050,12 @@ export class Engine {
    * names it, so the energy a hit gives its target (hitEnergy, server-native) replayed the hit effect without a number: Bright
    * Light showed "hit+8, hit, hit+8, hit, hit+8, hit" (live report 2026-12-01; emulator recording before / after).
    */
-  addAnger(c: BCell, d: number, noFx = false) {
+  addAnger(c: BCell, d: number, noFx = false, rated = true) {
     if (!isCell(c) || !live(c)) return;
+    // rated false: delayed energy (delayAnger), whose script applied the rate when the energy was stored
     // LE15 is an energy-gain rate: Hollow (state 57, script 1067) and 1063 install -1, i.e. -100% (the scripts that pay
     // delayed energy compute value*(1+LE15) the same way). The old check looked for a positive sum and never fired.
-    if (d > 0) d = Math.round(d * Math.max(0, 1 + this.stateSum(c, 'LE15')));
+    if (d > 0 && rated) d = Math.round(d * Math.max(0, 1 + this.stateSum(c, 'LE15')));
     if (d === 0) return;
     const v = Math.max(0, Math.min(c.angerMax, c.anger + d));
     const delta = v - c.anger;
@@ -1541,6 +1648,13 @@ export class Engine {
         E.emitState(3, o);
       }
     };
+    const judgeSide = (args: Value[], keys: string[]): number => {
+      const [o, v, stg, ...opts] = args;
+      if (!isCell(o)) return num(v);
+      const marks = opts.map((x) => (isSym(x) ? symName(x) : ''));
+      const stages = E.stageList(isSym(stg) ? symName(stg) : String(stg ?? ''));
+      return E.judge(o, num(v), keys, stages, marks.find((m) => m === 'CEIL' || m === 'MIN1') ?? '', marks.includes('DERIVED'));
+    };
     const filter = (list: Value, attr: Value, op: Value, val: Value, not = false) =>
       seq(list).filter((x) => cmp(getAttr(x, symName(attr)), symName(op), isSym(val) ? val : val) !== not);
     const sortBy = (list: Value, attr: Value, dir: Value) => {
@@ -1705,6 +1819,18 @@ export class Engine {
         x = m < 1 ? Math.floor(x * m + 1e-9) : Math.ceil(x * m - 1e-9);
         return [Math.max(0, x)];
       },
+      // One side of a hit / heal for scripts that need the number first (Engine.judge; docs/MODIFIER_AUDIT.md). Arguments: the hero
+      // whose modifiers count, the value, the stage letters, then optional CEIL / MIN1 (rounding when it lowers the value) and
+      // DERIVED (a value made from a hit just dealt). The final damageCal / healCal of such a value passes NONE.
+      judgeDamage: (args) => judgeSide(args, ['LE5', 'LE34', 'LE35']),
+      judgeTaken: (args) => judgeSide(args, ['LE7']),
+      judgeHealing: (args) => judgeSide(args, ['LE9', 'LE35']),
+      judgeReceived: (args) => judgeSide(args, ['LE11']),
+      // A stored hit / heal landing (its state passed along: its card's stages, its installer's stats): Engine.delayDamage / delayHeal.
+      delayDamage: ([t, v, st]) => (isCell(t) ? E.delayDamage(t, num(v), isState(st) ? st : E.ctx.nowState) : [0]),
+      delayHeal: ([t, v, st]) => (isCell(t) ? E.delayHeal(t, num(v), isState(st) ? st : E.ctx.nowState) : [0]),
+      // Stored energy landing: the script applied the energy rate (LE15 / LE16) when it stored it; changeCurAnger applied LE15 again.
+      delayAnger: ([c, d]) => (isCell(c) ? E.addAnger(c, num(d), false, false) : undefined),
       revive: ([c]) => (isCell(c) ? E.revive(c) : undefined),
       addCellAnger: ([c, d]) => (isCell(c) ? E.addAnger(c, num(d)) : undefined),
       changeCurAnger: ([c, d]) => (isCell(c) ? E.addAnger(c, num(d)) : undefined),
