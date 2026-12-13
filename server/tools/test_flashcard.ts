@@ -6,7 +6,7 @@ const { useFlashCard } = await import('../src/collects.ts');
 const mk = () => ({
   roles: [{ roleuid: 'r1', rolecfgid: 110007, rolelv: 1, skin: 0, skins: [] }],
   equips: [{ equipId: 109970, equipLv: 1 }],
-  items: [{ itemid: 122007, itemnum: 1 }, { itemid: 122092, itemnum: 1 }, { itemid: 122148, itemnum: 1 }, { itemid: 120471, itemnum: 22 }],
+  items: [{ itemid: 122007, itemnum: 1 }, { itemid: 122092, itemnum: 1 }, { itemid: 122148, itemnum: 1 }, { itemid: 120471, itemnum: 22 }, { itemid: 120505, itemnum: 1 }, { itemid: 122128, itemnum: 1 }],
 }) as any;
 const checks: [string, boolean][] = [];
 let p = mk();
@@ -16,6 +16,10 @@ checks.push(['item frame by card id (109801, 122148) -> stored under 120471', us
 p = mk();
 checks.push(['item frame by bag item id (120471, 122148)', useFlashCard(p, 120471, 122148, 3) && p.flashCards?.[120471] === 122148]);
 checks.push(['item frame off again (120471, 0)', useFlashCard(p, 120471, 0, 3) && p.flashCards?.[120471] === 0]);
+checks.push(['frame naming the bag item (Anger Spirit 120505, 122128)', useFlashCard(p, 120505, 122128, 3) && p.flashCards?.[120505] === 122128]);
+p = mk();
+checks.push(['frame naming the bag item, target the card (109945, 122128)', useFlashCard(p, 109945, 122128, 3) && p.flashCards?.[120505] === 122128]);
+checks.push(['Anger Spirit frame refused on Merry\'s Clay', !useFlashCard(mk(), 120471, 122128, 3)]);
 p = mk(); p.items = p.items.filter((i: any) => i.itemid !== 120471);
 checks.push(['item frame refused without the item', !useFlashCard(p, 109801, 122148, 3)]);
 checks.push(['frame for another card refused (gear frame on a hero)', !useFlashCard(mk(), 110007, 122092, 1)]);
