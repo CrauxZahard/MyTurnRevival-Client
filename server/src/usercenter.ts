@@ -5,7 +5,7 @@ import { devLua, devLuaOn } from './devlua.ts';
 import { accountApi } from './account.ts';
 
 const WEB_API = new Set(['webConfig', 'globalStats', 'account', 'linkCode', 'linkConfirm', 'linkResolve', 'downloadState']);
-import { noticesOverride, banOf, blockedByMaintenance, maintenance, handleAdmin } from './admin.ts';
+import { noticesOverride, banOf, blockedByMaintenance, maintenance, handleAdmin, oldAppMustUpdate } from './admin.ts';
 import { handleDownload } from './download.ts';
 import { payWithCrystals } from './pay.ts';
 import { deviceAccount, newSession } from './accounts.ts';
@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { config } from './config.ts';
 import { log } from './log.ts';
+import { scheduleText } from './schedule.ts';
 
 type Json = Record<string, unknown>;
 
@@ -97,6 +98,9 @@ const handlers: Record<string, (req: Json, http: { ip: string }) => unknown> = {
         : maintenance().message || 'The server is under maintenance. Please try again later.';
       return { code: 20, desct: ban ? 'Account suspended' : 'Maintenance', descc: text, maintainUrl: config.maintainUrl, maintainImgUrl: '' };
     }
+    // the old APK while "Require the new app" is on (admin.ts): the client's forced-update dialog, Confirm opens the download page
+    const update = oldAppMustUpdate(String(req.resVersion ?? ''));
+    if (update) return { code: 30, desct: 'Update required', descc: update, maintainUrl: `${config.appUrl.replace(/\/?$/, '/')}download.html`, maintainImgUrl: '' };
     return {
       code: config.serverStatus,
       desct: '',
@@ -115,6 +119,8 @@ const handlers: Record<string, (req: Json, http: { ip: string }) => unknown> = {
       localIp: config.publicGameHost,
       maintainUrl: config.maintainUrl,
       maintainImgUrl: '',
+      // event / Season Pass dates for the port's config (its content is static; live.ts only re-dates the old APK's CDN)
+      schedule: scheduleText(Math.floor(Date.now() / 1000) + Number(process.env.MT_LIVE_OFFSET ?? 0)),
     };
   },
   // The login screen's Link Account button (linkwindow.ts): link a device before it has played (no guest save is made).
@@ -145,9 +151,7 @@ export function startUsercenter() {
     req.setEncoding('utf8');
     req.on('data', (c) => {
       raw += c;
-      // devLua: whole Lua files (development only); loginWeb: its debugInfo is the client's whole updateFiles (every
-      // downloaded file with its md5, ~0.6 MB form-encoded once all content is downloaded)
-      if (raw.length > (name === 'devLua' || name === 'loginWeb' ? 4 << 20 : 64 * 1024)) req.destroy();
+      if (raw.length > 4 * 1024 * 1024) req.destroy(); // 4 MB (was 64 KB; the Unity port's client may send larger bodies)
     });
     req.on('end', async () => {
       if (name === 'devLua' && req.method === 'POST' && devLuaOn() && ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress ?? '')) {
@@ -195,7 +199,7 @@ export function startUsercenter() {
       }
       const shown = Object.keys(body).length ? JSON.stringify(body) : `RAW(${req.headers['content-type']}): ${raw.slice(0, 300)}`;
       const shownSafe = shown.replace(/"token":"[^"]*"/, '"token":"***"');
-      log.http(`${req.method} ${url.pathname} ${shownSafe} -> ${JSON.stringify(out).replace(/"loginToken":"[^"]*"/, '"loginToken":"***"').replace(/"token":"[^"]*"/, '"token":"***"').replace(/#link=[^"]*/, '#link=***')}`);
+      log.http(`${req.method} ${url.pathname} ${shownSafe} -> ${JSON.stringify(out).replace(/"loginToken":"[^"]*"/, '"loginToken":"***"').replace(/"token":"[^"]*"/, '"token":"***"').replace(/#link=[^"]*/, '#link=***').replace(/"schedule":"[^"]*"/, '"schedule":"..."')}`);
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' }).end(JSON.stringify(out));
     });
   });

@@ -114,6 +114,7 @@ python -I tools/native_build.py ... --platforms android                   one pl
 
 - `--server <url>` / `--cdn <url>`: the server baked into the content / the CDN baked into the apps. Without them they point
   at the local test server and dev CDN. Release builds: see [LAUNCH.md](LAUNCH.md) (`--package com.eclip5e.myturn --sign`).
+- Lua / config only: `tools/native_fast_update.py` (seconds, no Unity; LAUNCH.md "Later updates").
 - A content build takes ~6 minutes per platform, a shell build ~25 (it rebuilds the content and HybridCLR's AOT data).
   Batch changes and build once.
 - Bump `Entry.GameCodeVersion` whenever game code changes: the log shows it (`[Game] content ..., code p1-NN`), so you can
@@ -164,7 +165,8 @@ login screen, UI in Lua).
   unused original script it replaces (`cdn/build.py LUA_SLOTS`), and its `require` name in `Module.lua`.
 - The import copies them into `native/Assets/hotres/lua/` (`native_import.py` step 2a). For a quick change without a full
   import, copy the file over its slot (`hotres/lua/socket/http.lua.bytes` for `LinkAccount.lua`, `ftp` RevivalUI, `tp`
-  Guild, `Timeline` HomeHero) and content build.
+  Guild, `Timeline` HomeHero) and content build. Simplest for Lua and config: `tools/native_fast_update.py` does both
+  (the slot in the project and the live bundles) without Unity.
 - Screen hooks, name badges, extra types: [LUA_MODS.md](LUA_MODS.md).
 - A C# type Lua needs: add it to `REVIVAL` in `tools/native_tolua_settings.py` (and `CustomSettings.cs`), run
   `NativeBuild.GenLua` (or `--import`). tolua cannot export `const char` (use a string property).
@@ -175,6 +177,23 @@ login screen, UI in Lua).
 - App icon: `native/Assets/Shell/Icon/` (`app_icon.png` 1024, adaptive `app_icon_foreground/background.png` 432).
 - Splash logos: `native/Assets/Shell/Splash/splash_1.png`, `splash_2.png`. Both are shell assets: new app.
 - Fonts: the game fonts get zero-width glyphs for the name-badge characters (`tools/native_fonts.py`, import step 6d).
+
+### Voice languages
+Settings offers Japanese (default, complete) and English: the recordings of the 2019 English version (0.7.0), 340 lines of 45
+heroes. Which lines: [VOICE_EN.md](VOICE_EN.md).
+
+- **Offered languages**: `supportVLangPort` in `content/cfg_patches/Cfg_GlobalConfig_Json.json` (`name,short|name,short`, first =
+  default and fallback). Not 2.1's `supportVLang`: the old APK and port code before p1-91 read that one and would offer
+  English without the clips or the fallback (e.g. after a fast update from this repository).
+- **Clips**: `tools/native_voice_en.py` (import step 6e) copies them from `../MyTurnRevival/extracted/350015/vocal/vocal_en` into
+  `native/Assets/hotres/vocal/vocal_en` under their 2.1 names (`content/native/voice_en.json`), one bundle each, like `vocal_ja`.
+  They are `.wav` files, so they need no `AssetNames.json` entry.
+- **Fallback**: `LanguageMgr.GetLanguageVoice` plays the Japanese clip when the content has no English one
+  (`AssetBundleManager.RevivalInContent`, i.e. `assetmap.tsv`).
+- **Subtitles**: voice subtitles are ordinary `Cfg_Language` texts (same key as the voice id). The recordings say other words than
+  our translation of the Japanese lines, so `content/lang/vlang_en.json` has the official 0.7 wording; `cdn/build.py` adds it as
+  rows `<key>_vlang_en`, and `LanguageMgr.GetLanguage` uses it while game and voices are both English. Edit the texts there
+  (a fast update ships them); `--data` regenerates the file from the 0.7 tables.
 
 ### Login, accounts, linking
 - Device key = `uuid || phoneUuid` (`SystemInfo.deviceUniqueIdentifier`, a hash of Android's ANDROID_ID, which depends on

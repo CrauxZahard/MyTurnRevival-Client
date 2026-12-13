@@ -71,7 +71,8 @@ assert.equal(G.joinGuild(b, g.id).err, '', 'no waiting time to come back');
 
 // tasks: same set for everyone, progress, claim fills both chests
 taskProgress(lead, 103, 1); // log in (only counts if rolled; give every kind some progress)
-for (const ct of [13, 7, 9, 1, 8, 12]) taskProgress(lead, ct, 99999, { battleType: 5, won: true });
+// every kind in GUILD_TASKS: any 3 can be rolled (the board post, 901, was missing: the test failed on days that rolled it)
+for (const ct of new Set(G.GUILD_TASKS.map((x) => x.conType))) taskProgress(lead, ct, 99999, { battleType: 5, won: true });
 taskProgress(b, 13, 5, { battleType: 5, won: true });
 const day1 = (G.pg(lead).tasks!.day!.list).map((x) => x.id);
 const day2 = (G.pg(b).tasks!.day!.list).map((x) => x.id);
@@ -87,6 +88,14 @@ assert.equal(G.claimTask(lead, day1[0]).err, 'claimed');
 const week = () => g.chests.week.at(-1)!;
 assert.equal(week().cheese, got);
 assert.equal(g.chests.month.at(-1)!.cheese, got, 'both chests fill');
+
+// "log in" guild task for someone who joined after logging in (live report 2026-12-06: stuck at 0/1)
+const late = player();
+assert.equal(G.joinGuild(late, g.id).err, '', 'a late member joins');
+taskProgress(late, 999, 1); // any progress event: builds the day's task set
+G.pg(late).tasks!.day!.list[0] = { id: 7, step: 0, claimed: false }; // make sure the set has the login task
+const lateClaim = G.claimTask(late, 7);
+assert.equal(lateClaim.err, '', 'the login task is done for a member who is in the game');
 
 // chest target grows with the guild (min 10 members), fills, claim rules
 assert.equal(week().target, 60 * 10);
@@ -153,8 +162,8 @@ savePlayer(a); // the Circle looks guild membership up from disk
 const C = await import('../src/circle.ts');
 assert.equal(G.shareToGuild(a, 1).err, 'no_battle', 'no finished battle to share yet');
 const fight = { pub: { uid: a.userId, lineup: [], items: [] }, winner: a.userId, tvid: 'tv1', status: 0, battleType: 5 };
-assert.equal(C.shareBattleToGuild(a.userId, g.id, '', fight as never), '', 'a replay shared to the guild');
-assert.equal(C.shareBattleToGuild(a.userId, g.id, '', fight as never), 'already_shared', 'the same battle only once per guild board');
+assert.equal(C.shareBattleToGuild(a, g.id, '', fight as never), '', 'a replay shared to the guild');
+assert.equal(C.shareBattleToGuild(a, g.id, '', fight as never), 'already_shared', 'the same battle only once per guild board');
 C.setGuildView(a.userId, true);
 assert.ok(C.feed(a.userId, C.WORLD).some((t) => t.guild === g.id), 'in the guild view: the guild post');
 C.setGuildView(a.userId, false);
@@ -164,6 +173,16 @@ savePlayer(outsider);
 C.setGuildView(outsider.userId, true);
 assert.ok(!C.feed(outsider.userId, C.WORLD).some((t) => t.guild), 'no guild, no guild view');
 assert.equal(G.GUILD_TASKS.some((x) => x.conType === G.GUILD_POST), true);
+// the post task counts on the poster's own record (a hook that saved a copy of its own was overwritten); Draft (battle type 7) counts
+G.registerGuilds();
+{
+  const ga = (a as any).guild;
+  ga.tasks = { day: { key: G.dayKey(), guild: g.id, list: [{ id: 8, step: 0, claimed: false }, { id: 2, step: 0, claimed: false }] }, week: { key: G.weekKey(), guild: g.id, list: [] } };
+  assert.equal(C.shareBattleToGuild(a, g.id, '', { ...fight, tvid: 'tv2' } as never), '');
+  assert.equal(ga.tasks.day.list[0].step, 1, 'a guild board post counts');
+  for (const battleType of [4, 5, 7]) G.guildTaskProgress(a, 13, 1, { battleType, won: battleType !== 5 });
+  assert.equal(ga.tasks.day.list[1].step, 1, 'a Draft win counts, a tutorial win or a lost battle does not');
+}
 
 // the last one out disbands
 const solo = player();

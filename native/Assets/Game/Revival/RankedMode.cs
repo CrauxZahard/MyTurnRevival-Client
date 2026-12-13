@@ -172,6 +172,16 @@ namespace Revival.Game
             "<size=28><color=#5b2c18>[ランクマッチ]</color></size>\n    · 保存したデッキで対戦：勝敗によってランクが変動します\n    · 対戦相手はランクマッチを選んだプレイヤーのみ（相手がいない時はAI）\n",
         };
 
+        static readonly string[] De =
+        {
+            "Standard", "Rangliste", "Ranglistenmodus", "Kristall",
+            "Spiele dein gespeichertes Deck\nNur zum Spaß:\nDein Rang bleibt gleich",
+            "Spiele dein gespeichertes Deck\nSiege und Niederlagen\nändern deinen Rang",
+            "Über Rangliste",
+            "<size=21><size=28><color=#5b2c18>[Standard]</color></size>\n    · Spiele dein gespeichertes Deck gegen andere Spieler (oder die KI, wenn niemand frei ist)\n    · Nur zum Spaß: Siege und Niederlagen ändern deinen Rang nicht\n    · Kartensterne, Sterne des Sternenpfads und Gold gibt es wie gewohnt\n<size=28><color=#5b2c18>[Rangliste]</color></size>\n    · Deine Spiele sollen zählen? Wähle die Ranglistenkarte: gleiche Regeln, aber dein Rang ändert sich</size>",
+            "<size=28><color=#5b2c18>[Rangliste]</color></size>\n    · Spiele dein gespeichertes Deck: Siege und Niederlagen ändern deinen Rang\n    · Du triffst nur auf andere Ranglistenspieler (oder die KI, wenn niemand frei ist)\n",
+        };
+
         static string[] Table()
         {
             LanguageMgr mgr = Singleton<LanguageMgr>.Ref();
@@ -180,6 +190,7 @@ namespace Revival.Game
             case "zh": return Zh;
             case "zht": return Zht;
             case "ja": return Ja;
+            case "de": return De;
             default: return En;
             }
         }
@@ -234,6 +245,12 @@ namespace Revival.Game
             Match m = Regex.Match(rules, "^<size=(\\d+)>(?:<size=(\\d+)>)?");
             outer = m.Success ? m.Groups[1].Value : "21";
             head = m.Success && m.Groups[2].Success ? m.Groups[2].Value : "28";
+        }
+
+        public static string Sized(string s)
+        {
+            Sizes(out string outer, out string head);
+            return Sized(s, outer, head);
         }
 
         static string Sized(string s, string outer, string head) =>

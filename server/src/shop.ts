@@ -3,6 +3,9 @@
 //
 // Requests (ShopController): 1711 Shop (pools), 1713 {shopId, type 1 single / 2 ten} draw, 1716 draw records, 1740 {index} gold
 // for crystals (Cfg_GlobalConfig buyGoldNums / goldPrices), 1741 general shops, 1742 {shopId, itemId} buy a general shop slot.
+import fs from 'node:fs';
+import path from 'node:path';
+import { config } from './config.ts';
 import { on } from './game.ts';
 import { event } from './admin.ts';
 import { glowsparActive } from './glowspar.ts';
@@ -13,24 +16,11 @@ import { resolveAward, grant, selectOption, isReleased } from './awards.ts';
 import { sendMail } from './mail.ts';
 import { taskProgress } from './tasks.ts';
 import { careerEvent } from './career.ts';
+import { n, nowSec, nextMidnight, nextMonday } from './util.ts';
 
 export const ITEM_CRYSTAL = 120601;
-const n = (v: unknown) => Number(v) || 0;
 const ints = (key: string) => String(globalStr(key) ?? '').split(';').map(Number).filter((x) => !Number.isNaN(x));
 const DAY = 86400;
-const nowSec = () => Math.floor(Date.now() / 1000);
-const nextMidnight = () => {
-  const d = new Date();
-  d.setUTCHours(24, 0, 0, 0);
-  return Math.floor(d.getTime() / 1000);
-};
-/** Monday 00:00 UTC of next week. */
-const nextMonday = () => {
-  const d = new Date();
-  d.setUTCHours(0, 0, 0, 0);
-  d.setUTCDate(d.getUTCDate() + ((8 - d.getUTCDay()) % 7 || 7));
-  return Math.floor(d.getTime() / 1000);
-};
 
 interface Slot {
   shopId: number;
@@ -223,6 +213,16 @@ export function draw(p: PlayerRecord, shopId: number, type: number) {
   // only finishes when every entry was opened, but has one orb per pull, so a ten-pull with the gift as an 11th award could never
   // be finished (stuck on the last orb).
   const gift = grant(p, resolveAward(n(type === 2 ? pool.drawsGiftAward : pool.singDrawGiftAward)));
+  // The closing popup (UILobbyDrawCardsLayer.OnDrawCardCompleted -> ResourceAnimController) shows the gift's originAward as "+N":
+  // it said +1000 after every ten-summon though duplicate gear had brought more Plumes (player report 2026-12-09). It now shows
+  // the summon's whole Plume gain; realAward (the new total) was already right.
+  const giftItem = (gift[0] as { originAward?: { bagitem?: { itemid: number; itemnum: number } } } | undefined)?.originAward?.bagitem;
+  if (giftItem) {
+    for (const a of awards) {
+      const to = (a.award as { convertMsg?: { toOriginAward?: { bagitem?: { itemid: number; itemnum: number } } } }).convertMsg?.toOriginAward?.bagitem;
+      if (to?.itemid === giftItem.itemid) giftItem.itemnum += to.itemnum;
+    }
+  }
   return { err: 0, shopData: { shopId, buyCount: done + count, endTime: activePools(p).find((x) => n(x.row.id) === shopId)?.endTime ?? 0 },
     awards, cost: costs, gift };
 }
@@ -253,7 +253,7 @@ function rollShop(p: PlayerRecord, shopType: number): Slot[] {
     let pick = 0;
     let item = { itemId: 0, num: 0 };
     // entries naming an unreleased item (Cfg_Item.beginDate in the future, e.g. Shinobi 120266, dated 2031, no card art) are out
-    const open = ids.map((id, i) => ({ i, w: weights[i] ?? 1 })).filter((x) => {
+    const open = ids.map((_, i) => ({ i, w: weights[i] ?? 1 })).filter((x) => {
       const fixed = resolveFixed(ids[x.i]);
       return fixed.length === 0 || fixed.every(isReleased);
     });
@@ -398,11 +398,79 @@ export function buyGeneral(p: PlayerRecord, shopId: number, pickId = 0) {
  * Gift packs offered: the free Mystery Gift (id 1, refreshes daily) and the next step of the two evergreen key-pack chains
  * (Silver 411-415, Gold 421-425: each step needs the previous one bought, needBoughtDiscountId). The paid steps were real money
  * (buyType 1 = Cfg_Recharge id); the revival sells them for crystals through the patched SDK (pay.ts). buyType 2/3 rows are
- * crystals / gold (price buyParam) and go through request1712. Offers renew weekly.
+ * crystals / gold (price buyParam) and go through request1712.
+ * The key-pack chains start over on the 1st of every month (00:00 UTC): each step can be bought once a month (user decision
+ * 2026-12-10; they were once ever, as in the original, but the shop showed a weekly "Refreshes in" timer that never came true).
+ * Their timer counts down to that reset.
  */
 const CHAINS = [[411, 412, 413, 414, 415], [421, 422, 423, 424, 425]];
 type Bought = Record<string, number>;
-export const discountsBought = (p: PlayerRecord): Bought => ((p as PlayerRecord & { discountsBought?: Bought }).discountsBought ??= {});
+const thisMonth = () => new Date().toISOString().slice(0, 7);
+/** 1st of next month, 00:00 UTC: when the key-pack chains start over. */
+const nextMonthStart = () => {
+  const d = new Date();
+  return Math.floor(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) / 1000);
+};
+// TODO(2027-01-01): remove this one-time fix (preResetPacks, the keyPacksUndo block below, tools/test_key_packs_dec.ts) and
+// data/keypacks-2026-12.json on the server: docs/NEXT_STEPS.md "Dated cleanups".
+/** Each player's key-pack steps as they were before the first monthly reset (2026-12-10 10:40 UTC), which cleared every chain at
+ *  once instead of from January: the 2026-12-09 backup (players/<id>.json, discountsBought) plus every chain purchase logged in
+ *  December (data/events, crystals "gift pack <id>"; nobody bought after the reset). Built once and kept in
+ *  data/keypacks-2026-12.json, because backups are deleted after 7 days. */
+let restoreMap: Record<string, Bought> | null = null;
+function preResetPacks(userId: number): Bought {
+  if (!restoreMap) {
+    const file = path.join(config.dataDir, 'keypacks-2026-12.json');
+    try {
+      restoreMap = JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, Bought>;
+    } catch {
+      const map: Record<string, Bought> = {};
+      const chain = new Set(CHAINS.flat());
+      const add = (u: number, id: number) => { (map[u] ??= {})[id] = 1; };
+      try {
+        const dir = path.join(config.dataDir, 'backups', '2026-12-09', 'players');
+        for (const f of fs.readdirSync(dir).filter((x) => /^\d+\.json$/.test(x))) {
+          const old = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')) as { userId?: number; discountsBought?: Bought };
+          for (const [id, cnt] of Object.entries(old.discountsBought ?? {})) if (chain.has(Number(id)) && cnt > 0) add(Number(f.slice(0, -5)), Number(id));
+        }
+        const ev = path.join(config.dataDir, 'events');
+        for (const f of fs.readdirSync(ev).filter((x) => x.startsWith('2026-12-') && x.endsWith('.jsonl'))) {
+          for (const line of fs.readFileSync(path.join(ev, f), 'utf8').split('\n')) {
+            if (!line.includes('gift pack')) continue;
+            const e = JSON.parse(line) as { type?: string; u?: number; reason?: string };
+            const id = Number(/^gift pack (\d+)$/.exec(e.reason ?? '')?.[1]);
+            if (e.type === 'crystals' && e.u && chain.has(id)) add(e.u, id);
+          }
+        }
+        fs.writeFileSync(file, JSON.stringify(map));
+        log.info(`key packs: pre-reset state of ${Object.keys(map).length} players kept in ${file}`);
+      } catch (err) {
+        log.warn(`key packs: pre-reset state not built (${err})`);
+      }
+      restoreMap = map;
+    }
+  }
+  return restoreMap[userId] ?? {};
+}
+export const discountsBought = (p: PlayerRecord): Bought => {
+  const r = p as PlayerRecord & { discountsBought?: Bought; keyPacksMonth?: string; keyPacksUndo?: number };
+  const bought = (r.discountsBought ??= {});
+  // The first version (deployed 2026-12-10 10:40 UTC) cleared every player's chains at once instead of from January. Undone
+  // (user decision): in December 2026 each player's chain steps are set once back to what they had before (preResetPacks).
+  if (!r.keyPacksUndo) {
+    if (thisMonth() === '2026-12') {
+      for (const id of CHAINS.flat()) delete bought[id];
+      Object.assign(bought, preResetPacks(p.userId));
+      r.keyPacksMonth = '2026-12';
+    }
+    r.keyPacksUndo = 1; // keyPacksDec: the first try (December purchases only), replaced
+  }
+  if (r.keyPacksMonth !== thisMonth()) {
+    for (const id of CHAINS.flat()) delete bought[id];
+    r.keyPacksMonth = thisMonth();
+  }
+  return bought;
+};
 function discountOffers(p: PlayerRecord): Record<string, unknown>[] {
   const bought = discountsBought(p);
   const rows = table('Cfg_Discount_Json');
@@ -416,7 +484,7 @@ function discountOffers(p: PlayerRecord): Record<string, unknown>[] {
   return out;
 }
 function discountMsgs(p: PlayerRecord) {
-  return discountOffers(p).map((r) => ({ shopId: n(r.id), buyCount: discountsBought(p)[String(r.id)] ?? 0, endTime: n(r.id) === 1 ? nextMidnight() : nextMonday() }));
+  return discountOffers(p).map((r) => ({ shopId: n(r.id), buyCount: discountsBought(p)[String(r.id)] ?? 0, endTime: n(r.id) === 1 ? nextMidnight() : nextMonthStart() }));
 }
 /** May this gift pack be bought now (offered, not sold out)? Used by pay.ts for the crystal-priced former money packs. */
 export function discountOffered(p: PlayerRecord, id: number): boolean {

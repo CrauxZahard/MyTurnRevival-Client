@@ -8,7 +8,9 @@
 //   1940 {swapOutItemId, swapInItemId} offer N copies of my card for N of another card of the same rarity
 //        (N = Cfg_GlobalConfig friendCardChangeNum by rarity: 6 bronze / 3 silver / 1 gold). The offered copies are held.
 //   1941 accept an offer (the accepter pays N of the wanted card at once and gets the offered ones)
-//   1942 collect: completed offers pay the publisher, offers older than friendCardChangeTimeLimit hours are refunded
+//   1942 collect: completed offers pay the publisher, offers older than friendCardChangeTimeLimit hours are refunded. The 2.1
+//        client never sends it (UICircleLayer.CheckUncollectedCard has no caller), so the server settles by itself and pushes
+//        response1942 (settleSwaps: on accept, when the Circle opens, silently at login)
 //   1943 {tweetId} withdraw my offer (refund)      1944 push: CoolDown counters (Player.cools at login)
 //   1950 {status 1 post / 2 cancel, batteType, content} friendly-match challenge post (QeiCuo); 1951 accept one (starts the
 //        friendly-match flow of friendbattle.ts); 1955 delete my waiting challenge
@@ -18,29 +20,32 @@
 // Official tab: one OfficeTweet per Cfg_OfficialCircle group (publisherId = 100000000 + row id; text, speaker and the official
 // comments come from the config). Stored in <dataDir>/social/circle.json. Moderators remove posts/comments (admin.ts).
 import { on, sessions, sessionOf } from './game.ts';
+import { log } from './log.ts';
 import { root } from './proto.ts';
 import { table, globalStr, globalInts } from './cfg.ts';
 import { loadPlayer, savePlayer, addItem, type PlayerRecord } from './players.ts';
 import { arenaOf } from './arena.ts';
-import { grant } from './awards.ts';
+import { grant, frameOf } from './awards.ts';
 import { careerEvent } from './career.ts';
 import { pstatsOf } from './pstats.ts';
 import { taskProgress } from './tasks.ts';
 import { event } from './admin.ts';
-import { battleEndHooks, FRIENDLY_TYPES, type BattleEndInfo } from './battle.ts';
+import { battleEndHooks, FRIENDLY_TYPES, activeBattle, type BattleEndInfo } from './battle.ts';
 import { followingOf, fansOf } from './social.ts';
 import { matchFromDuel } from './friendbattle.ts';
 import { jsonStore, nowSec, cleanText, tooSoon } from './social_store.ts';
 import { shownName } from './names.ts';
+import { n, nextMidnight } from './util.ts';
 
 /** "Share to guild" (Guild.lua): a battle post on the guild board, from a finished battle id or a fight already shared.
- * '' = posted; 'no_battle'; 'already_shared' (this player already put that battle on this guild's board). */
-export function shareBattleToGuild(uid: number, gid: number, battleId: string, fight?: FightRec, text = ''): string {
+ * '' = posted; 'no_battle'; 'already_shared' (this player already put that battle on this guild's board). The caller saves p. */
+export function shareBattleToGuild(p: PlayerRecord, gid: number, battleId: string, fight?: FightRec, text = ''): string {
+  const uid = p.userId;
   const f = fight ? structuredClone(fight) : battleFight(battleId, uid);
   if (!f || !gid) return 'no_battle';
   if (db().tweets.some((t) => !t.removed && t.guild === gid && t.uid === uid && t.fight?.tvid === f.tvid)) return 'already_shared';
   const tw = newTweet(uid, BATTLE, text, { fight: f, guild: gid });
-  for (const h of guildPostHooks) h(uid);
+  for (const h of guildPostHooks) h(p);
   save();
   announce(tw);
   return '';
@@ -95,7 +100,6 @@ const store = jsonStore<CircleDb>('circle', () => ({ nextId: 1, tweets: [], offi
 const db = () => store.get();
 const save = () => store.save();
 
-const n = (v: unknown) => Number(v) || 0;
 const PAGE = 30;
 const BATTLE_DAYS = 7;
 const MAX_TEXT = () => n(globalStr('maxCharFriendGroupMoment')) || 240;
@@ -204,8 +208,9 @@ let guildIdOf: (uid: number) => number = () => 0;
 export function setCircleGuildLookup(f: (uid: number) => number) { guildIdOf = f; }
 export function setGuildView(uid: number, on: boolean) { if (on) guildView.set(uid, true); else guildView.delete(uid); }
 const inGuildView = (uid: number) => guildView.get(uid) === true && guildIdOf(uid) > 0;
-/** Guild board posts made by a player (guild task "post on the guild board"). */
-export const guildPostHooks: ((uid: number) => void)[] = [];
+/** Guild board posts made by a player (guild task "post on the guild board"). They get the caller's record, which the caller saves: one
+ *  that loaded and saved its own copy was overwritten by the caller's older one (live report 2026-12-07). */
+export const guildPostHooks: ((p: PlayerRecord) => void)[] = [];
 
 export function feed(uid: number, circle: number): TweetRec[] {
   expire();
@@ -341,20 +346,20 @@ function rarityOf(itemId: number): number {
 }
 const swapNum = (rarity: number) => globalInts('friendCardChangeNum')[rarity - 1] || [6, 3, 1][rarity - 1] || 1;
 const have = (p: PlayerRecord, itemId: number) => p.items.find((i) => i.itemid === itemId)?.itemnum ?? 0;
-const nextMidnight = () => {
-  const d = new Date();
-  d.setUTCHours(24, 0, 0, 0);
-  return Math.floor(d.getTime() / 1000);
-};
 const openOffers = (uid: number) => db().tweets.filter((t) => t.type === SWAP && t.uid === uid && !t.removed && t.swap!.status === 0 && !t.swap!.expired
   && t.t + SWAP_HOURS() * 3600 >= nowSec());
 
 /** Player.cools / response1944: Card_Swap_Limit = my open offer (limit 1), per-rarity offers today (cfg limits). */
+const acceptLimit = () => n(globalStr('friendCardChangeReceiveLimit')) || 2;
+const acceptCool = (uid: number) => ({ hour: 0, what: 'Card_Accept_Limit', count: today(uid).accepts >= acceptLimit() ? 1 : 0, nextTime: nextMidnight() });
+/** Cfg_Language text of the error dialog (content/cfg_patches): today's trades are used up. */
+const ERR_TRADE_LIMIT = 160498;
 export function coolsMsg(uid: number) {
   const d = today(uid);
   return [
     { hour: 0, what: 'Card_Swap_Limit', count: openOffers(uid).length, nextTime: nextMidnight() },
     ...SWAP_KEYS.map((what, i) => ({ hour: 0, what, count: d.offers[i + 1] ?? 0, nextTime: nextMidnight() })),
+    acceptCool(uid), // the port's own: no more trades to accept today (2.1 knows one limit for offering and accepting)
   ];
 }
 /** Player.swaps: my offers (status 0 open, 1 done but not collected, 2 collected) for the trade panel. */
@@ -368,8 +373,10 @@ export function duelsMsg(uid: number) {
 }
 /** Player.tweets: not needed by the 2.1 client (the feed is paged with 1933). */
 
-const bagMsg = (itemId: number, num: number, total: number) => ({
-  originAward: { bagitem: { itemid: itemId, itemnum: num, flashCard: 0 } }, realAward: { bagitem: { itemid: itemId, itemnum: total, flashCard: 0 } },
+/** A card trade's bag change; the item keeps its frame on the client (awards.ts frameOf). */
+const bagMsg = (p: PlayerRecord, itemId: number, num: number, total: number) => ({
+  originAward: { bagitem: { itemid: itemId, itemnum: num, flashCard: 0 } },
+  realAward: { bagitem: { itemid: itemId, itemnum: total, flashCard: frameOf(p, itemId) } },
 });
 
 // ------------------------------------------------------------------------------------------------ moderation (admin.ts)
@@ -404,17 +411,84 @@ function refundOffer(tw: TweetRec) {
   s.status = 2;
   s.expired = true;
   if (!p) return [];
-  const msgs = grant(p, [{ itemId: s.outItem, num: s.num }]);
+  const msgs = grant(p, [{ itemId: s.outItem, num: s.num }], 0, true);
   savePlayer(p);
   return msgs;
 }
 
+/** Pays the publisher for completed offers and refunds expired ones (what 1942 "collect" did). Returns the response1942 body;
+ *  saves the player and the Circle. Live report 2026-12-05: the 2.1 client never sends 1942, so posters were never paid. */
+function settleSwaps(p: PlayerRecord) {
+  const ids: string[] = [];
+  const items: Record<string, unknown>[] = [];
+  const refunds: Record<string, unknown>[] = [];
+  for (const tw of db().tweets.filter((t) => t.type === SWAP && t.uid === p.userId && !t.removed)) {
+    const sw = tw.swap!;
+    if (sw.status === 1) {
+      items.push(...grant(p, [{ itemId: sw.inItem, num: inNumOf(sw) }], 0, true));
+      sw.status = 2;
+      db().swapCount[p.userId] = (db().swapCount[p.userId] ?? 0) + 1;
+      ids.push(tw.id);
+    } else if (sw.status === 0 && !sw.expired && tw.t + SWAP_HOURS() * 3600 < nowSec()) {
+      refunds.push(...grant(p, [{ itemId: sw.outItem, num: sw.num }], 0, true));
+      sw.status = 2;
+      sw.expired = true;
+      ids.push(tw.id);
+    }
+  }
+  if (ids.length) {
+    savePlayer(p);
+    save();
+    event('trade-settled', p.userId, { tweetIds: ids });
+  }
+  return { items, tweetId: ids.join(';'), cardSwapCount: db().swapCount[p.userId] ?? 0, notChangedItems: refunds };
+}
+/** Settles an online player's trades and pushes the result (award popups) unless they are in a battle: then it waits for the
+ *  Circle or the next login. */
+function settleAndPush(uid: number) {
+  const s = sessionOf(uid);
+  if (!s || activeBattle(uid)) return;
+  const p = loadPlayer(uid);
+  if (!p) return;
+  const body = settleSwaps(p);
+  if (body.tweetId) s.send(1942, body);
+}
+/** Login: settled into the save before the Player message is built (bag and Player.swaps already show the result). */
+export function settleSwapsAtLogin(p: PlayerRecord) {
+  settleSwaps(p);
+}
+
 // ------------------------------------------------------------------------------------------------ handlers
+/** Today's offer counts from the posts themselves: an offer posted today counts unless it was cancelled (removed with
+ *  status 2; expiry only comes after friendCardChangeTimeLimit hours, so a same-day removal is a cancel or a moderator).
+ *  Cancels before the 1943 fix (2026-12-06) never gave the day's slot back, so those players got errcode 2 until midnight. */
+export function recountTodayOffers(): number {
+  const day = new Date().toISOString().slice(0, 10);
+  let fixed = 0;
+  for (const [uid, d] of Object.entries(db().daily)) {
+    if (d.day !== day) continue;
+    const counts: Record<string, number> = {};
+    for (const tw of db().tweets) {
+      if (tw.type !== SWAP || String(tw.uid) !== uid || new Date(tw.t * 1000).toISOString().slice(0, 10) !== day) continue;
+      if (tw.removed && tw.swap!.status === 2) continue;
+      counts[tw.swap!.rarity] = (counts[tw.swap!.rarity] ?? 0) + 1;
+    }
+    for (const r of Object.keys(d.offers)) {
+      if ((d.offers[r] ?? 0) > (counts[r] ?? 0)) { d.offers[r] = counts[r] ?? 0; fixed++; }
+    }
+  }
+  if (fixed) save();
+  return fixed;
+}
+
 export function registerCircle() {
   battleEndHooks.push(onBattleEnd);
+  const fixed = recountTodayOffers();
+  if (fixed) log.info(`circle: ${fixed} daily trade-offer count(s) given back (offers cancelled before the 1943 fix)`);
 
   on(1933, (s, req, hdr) => {
     const r = req as { page?: number; cricleType?: number };
+    if (!n(r.page)) settleAndPush(s.userId); // the Circle opens: finished or expired offers of mine (what 1942 was for)
     const page = Math.max(0, n(r.page));
     const circle = n(r.cricleType);
     if (circle === OFFICIAL) {
@@ -436,10 +510,11 @@ export function registerCircle() {
     if (rd) {
       redirects.delete(s.userId);
       if (type === BATTLE && rd.until >= Date.now()) { // to the guild board (no Circle post, no daily post count)
-        const err = shareBattleToGuild(s.userId, rd.gid, String(r.battleId ?? ''), undefined, text);
+        const err = shareBattleToGuild(p, rd.gid, String(r.battleId ?? ''), undefined, text);
         // no 1931 reply on failure: an errcode makes the game show "Error code N" (2.1 has no error code texts); Guild.lua's toast
         // says why and the share window stays open to close
         if (err) { s.send(9137, { err }); return; }
+        savePlayer(p);
         return s.send(1931, {}, { uid: hdr.uid });
       }
     }
@@ -452,7 +527,7 @@ export function registerCircle() {
     today(s.userId).posts++;
     const gid = inGuildView(s.userId) ? guildIdOf(s.userId) : 0;
     const tw = newTweet(s.userId, type, text, { ...(fight ? { fight } : {}), ...(gid ? { guild: gid } : {}) });
-    if (gid) for (const h of guildPostHooks) h(s.userId);
+    if (gid) for (const h of guildPostHooks) h(p);
     countPost(p);
     if (type === BATTLE) taskProgress(p, 25, 1); // share N battle replays
     savePlayer(p);
@@ -551,7 +626,7 @@ export function registerCircle() {
     const inNum = swapNum(rarityOf(inn));
     const d = today(s.userId);
     const limit = n(globalStr(SWAP_KEYS[rarity - 1])) || 1;
-    if (openOffers(s.userId).length >= (n(globalStr('friendCardChangeSendLimit')) || 1) || (d.offers[rarity] ?? 0) >= limit) return fail(2);
+    if (openOffers(s.userId).length >= (n(globalStr('friendCardChangeSendLimit')) || 1) || (d.offers[rarity] ?? 0) >= limit) return fail(ERR_TRADE_LIMIT);
     if (have(p, out) < num) return fail(3);
     const left = addItem(p, out, -num);
     savePlayer(p);
@@ -559,7 +634,7 @@ export function registerCircle() {
     const tw = newTweet(s.userId, SWAP, '', { swap: { outItem: out, inItem: inn, num, inNum, rarity, status: 0, reviewerId: 0 } });
     save();
     event('trade-offer', s.userId, { tweetId: tw.id, out, in: inn, num, inNum });
-    s.send(1940, { items: [bagMsg(out, num, left)], info: swapMsg(tw) }, { uid: hdr.uid });
+    s.send(1940, { items: [bagMsg(p, out, num, left)], info: swapMsg(tw) }, { uid: hdr.uid });
     announce(tw);
     s.send(1944, { swapCool: coolsMsg(s.userId)[0] });
     for (const c of coolsMsg(s.userId).slice(1)) s.send(1944, { swapCool: c });
@@ -573,13 +648,13 @@ export function registerCircle() {
     if (!p || !tw || tw.type !== SWAP || !visible(tw) || tw.uid === s.userId) return fail();
     const sw = tw.swap!;
     const d = today(s.userId);
-    if (d.accepts >= (n(globalStr('friendCardChangeReceiveLimit')) || 2)) return fail(2);
+    if (d.accepts >= acceptLimit()) return fail(ERR_TRADE_LIMIT);
     if (have(p, sw.inItem) < inNumOf(sw)) return fail(3);
     // the client only enables "Trade" when the offered card is already in the accepter's bag (UIFriendGroupCardExchangeItem
     // .UIUpdateOnce: ItemModel.GetItem(publisherItem) != null): only cards the player has unlocked can be received
     if (!p.items.some((i) => i.itemid === sw.outItem)) return fail(4);
     const left = addItem(p, sw.inItem, -inNumOf(sw));
-    const got = grant(p, [{ itemId: sw.outItem, num: sw.num }]);
+    const got = grant(p, [{ itemId: sw.outItem, num: sw.num }], 0, true);
     taskProgress(p, 16, 1); // trade cards in the Circle N times: the accepter ...
     const poster = loadPlayer(tw.uid); // ... and the player whose offer it was
     if (poster) { taskProgress(poster, 16, 1); savePlayer(poster); }
@@ -590,35 +665,18 @@ export function registerCircle() {
     db().swapCount[s.userId] = (db().swapCount[s.userId] ?? 0) + 1;
     save();
     event('trade', s.userId, { tweetId: tw.id, from: tw.uid, gave: sw.inItem, got: sw.outItem, num: sw.num, inNum: inNumOf(sw) });
-    s.send(1941, { items1: [bagMsg(sw.inItem, inNumOf(sw), left), ...got], items2: got, cardSwapCount: db().swapCount[s.userId], tweetId: tw.id }, { uid: hdr.uid });
+    s.send(1941, { items1: [bagMsg(p, sw.inItem, inNumOf(sw), left), ...got], items2: got, cardSwapCount: db().swapCount[s.userId], tweetId: tw.id }, { uid: hdr.uid });
+    s.send(1944, { swapCool: acceptCool(s.userId) });
     // the publisher collects with 1942 (sent when the Circle opens); an open Circle also sees the finished trade now
     sessionOf(tw.uid)?.send(1935, { cricleType: MINE, tweet: tweetAny(tw) });
     for (const x of sessions) if (x.userId && x.userId !== tw.uid) x.send(1936, { cricleType: WORLD, tweetId: tw.id });
+    settleAndPush(tw.uid); // the publisher is paid now (the client never collects by itself)
   });
 
   on(1942, (s, _req, hdr) => {
     const p = loadPlayer(s.userId);
     if (!p) return s.send(1942, {}, { uid: hdr.uid, errcode: 1 });
-    const ids: string[] = [];
-    const items: Record<string, unknown>[] = [];
-    const refunds: Record<string, unknown>[] = [];
-    for (const tw of db().tweets.filter((t) => t.type === SWAP && t.uid === s.userId && !t.removed)) {
-      const sw = tw.swap!;
-      if (sw.status === 1) {
-        items.push(...grant(p, [{ itemId: sw.inItem, num: inNumOf(sw) }]));
-        sw.status = 2;
-        db().swapCount[s.userId] = (db().swapCount[s.userId] ?? 0) + 1;
-        ids.push(tw.id);
-      } else if (sw.status === 0 && !sw.expired && tw.t + SWAP_HOURS() * 3600 < nowSec()) {
-        refunds.push(...grant(p, [{ itemId: sw.outItem, num: sw.num }]));
-        sw.status = 2;
-        sw.expired = true;
-        ids.push(tw.id);
-      }
-    }
-    savePlayer(p);
-    save();
-    s.send(1942, { items, tweetId: ids.join(';'), cardSwapCount: db().swapCount[s.userId] ?? 0, notChangedItems: refunds }, { uid: hdr.uid });
+    s.send(1942, settleSwaps(p), { uid: hdr.uid });
   });
 
   on(1943, (s, req, hdr) => {
@@ -627,9 +685,14 @@ export function registerCircle() {
     if (!tw || tw.type !== SWAP || tw.uid !== s.userId || tw.swap!.status !== 0) return s.send(1943, { tweetId: id, items: [] }, { uid: hdr.uid, errcode: 1 });
     const items = refundOffer(tw);
     tw.removed = true;
+    // A cancelled offer gives back today's slot for its rarity (1 per day each): without this, cancelling and posting again failed
+    // with errcode 2 until midnight (live report 2026-12-06).
+    const d = today(s.userId);
+    const rarity = tw.swap!.rarity;
+    if (new Date(tw.t * 1000).toISOString().slice(0, 10) === d.day && (d.offers[rarity] ?? 0) > 0) d.offers[rarity]--;
     save();
     s.send(1943, { tweetId: id, items }, { uid: hdr.uid });
-    s.send(1944, { swapCool: coolsMsg(s.userId)[0] });
+    for (const c of coolsMsg(s.userId)) s.send(1944, { swapCool: c });
   });
 
   // ---------------------------------------------------------------- Circle challenges (friendly-match posts)

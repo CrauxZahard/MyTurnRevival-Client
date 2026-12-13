@@ -1,5 +1,5 @@
 // M4 daily sign-in (Cfg_SignInReward; Base.signData at login, request2505 to claim; behind signInAwardSwitch).
-//   Section 1 is the first week (7 days), section 2 then repeats. One claim per calendar day (UTC); the next claim is the next
+//   Sections 1 and 2 are the first two weeks (7 days each, once); section 3 "Daily Check-in" (content/cfg_patches) then repeats. One claim per calendar day (UTC); the next claim is the next
 //   day of the section, without needing consecutive days. SignStats = {signId (today's / next row), isSign (claimed today), section}.
 import { on } from './game.ts';
 import { battleEndHooks } from './battle.ts';
@@ -10,9 +10,10 @@ import { resolveAward, selectOption, grant, choiceSelectId } from './awards.ts';
 import { commonActivities, claimEventTask, isCommonEvent } from './events.ts';
 import { magicLimbecMsg, claimGlowspar, GLOWSPAR_EVENT, GLOWSPAR_TASK } from './glowspar.ts';
 import { log } from './log.ts';
+import { n, today } from './util.ts';
 
-const n = (v: unknown) => Number(v) || 0;
-const today = () => new Date().toISOString().slice(0, 10);
+
+const LAST_SECTION = 3;
 
 interface SignState {
   section: number;
@@ -36,7 +37,7 @@ function current(p: PlayerRecord) {
   let section = st.section;
   let day = signed ? st.day : st.day + 1;
   if (!signed && day > rows(section).length) {
-    section = 2; // after the first week (and after every week of section 2) the repeating section 2 starts over
+    section = Math.min(section + 1, LAST_SECTION); // the next week; the last one starts over
     day = 1;
   }
   return { row: rows(section)[day - 1], section, day, signed };
@@ -129,6 +130,7 @@ export function registerSignIn() {
       return s.send(2506, activitiesMsg(p));
     }
     if (!p || n(r.activityId) !== 1) return s.send(2507, { activityId: n(r.activityId), taskId: n(r.taskId) }, { uid: hdr.uid, errcode: 1 });
+    if (current(p).signed) return s.send(2506, activitiesMsg(p)); // a second tap on a slow connection: no error
     const awards = claim(p, 0, n(r.selectId));
     s.send(2505, { signData: signDataMsg(p), awards: awards ?? [], magicItemId: 0, showAwards: [] }, { errcode: awards ? 0 : 1 });
     s.send(2506, activitiesMsg(p));

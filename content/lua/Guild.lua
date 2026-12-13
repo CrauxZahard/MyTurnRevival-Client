@@ -152,6 +152,53 @@ local TEXTS = {
 		guildRanking = 'Guild ranking',
 		seasonEnds = 'Season ends in',
 	},
+	de = {
+		firstFree = 'Deine erste Gilde ist gratis',
+		rankPoints = 'Rangpunkte',
+		guilds = 'Gilden', find = 'Gilde finden', search = 'Name oder ID', shuffle = 'Mischen', searchBtn = 'Suchen',
+		startOwn = 'Eigene Gilde gründen', startInfo = 'Bis zu 50 Mitglieder, eine Gildenwand am Stammtisch, wöchentliche und monatliche Gildentruhen.',
+		create = 'Gilde gründen', free = 'Gratis', join = 'Beitreten', apply = 'Bewerben', full = 'Voll', applied = 'Beworben',
+		members = 'Mitglieder', lv = 'Lv', anyone = 'Alle können beitreten', byApp = 'Mit Bewerbung', minLevel = 'Mindestlevel',
+		name = 'Name (3-16 Zeichen)', desc = 'Beschreibung (bis 120)', icon = 'Wappen', joining = 'Beitritt', cancel = 'Abbrechen',
+		none = 'Noch keine Gilden. Gründe die erste!', noResult = 'Keine Gilde gefunden.',
+		overview = 'Übersicht', tasks = 'Aufgaben', memberTab = 'Mitglieder', board = 'Pinnwand', ranking = 'Ranking', requests = 'Anfragen',
+		settings = 'Optionen', leave = 'Verlassen', leader = 'Leitung', officer = 'Offizier', member = 'Mitglied',
+		weekly = 'Wochentruhe', monthly = 'Monatstruhe', resetsWeek = 'Reset: Montag 00:00 UTC', resetsMonth = 'Reset: am 1. des Monats',
+		cheese = 'Punkte', claim = 'Abholen', claimed = 'Abgeholt', left = 'übrig', yourWeek = 'Deine Punkte diese Woche',
+		about = 'Info', save = 'Speichern', confirmLeave = 'Tippe erneut, um die Gilde zu verlassen',
+		err_name_length = 'Der Name braucht 3 bis 16 Zeichen.', err_name_taken = 'Der Name ist schon vergeben.',
+		err_no_crystals = 'Nicht genug Kristalle.', err_in_guild = 'Du bist schon in einer Gilde.', err_full = 'Diese Gilde ist voll.',
+		err_level = 'Dein Level ist zu niedrig für diese Gilde.', err_not_member = 'Du bist nicht in dieser Gilde.',
+		err_not_allowed = 'Das darfst du nicht.', err_not_found = 'Nicht gefunden.', err_too_many_apps = 'Du hast schon 5 offene Bewerbungen.',
+		err_claimed = 'Schon abgeholt.', err_claimed_elsewhere = 'Du hast diese Truhe schon in einer anderen Gilde abgeholt.',
+		err_no_cheese = 'Sammle mindestens 1 Punkt, um diese Truhe abzuholen.', err_not_full = 'Die Truhe ist noch nicht voll.',
+		err_expired = 'Diese Truhe ist abgelaufen.', err_not_done = 'Noch nicht fertig.',
+		created = 'Gilde gegründet!', joined = 'Willkommen in der Gilde!', appliedToast = 'Bewerbung gesendet.', leftToast = 'Du hast die Gilde verlassen.',
+		mkOfficer = 'Offizier', mkMember = 'Mitglied', remove = 'Entfernen', mkLeader = 'Leitung', sure = 'Sicher?',
+		daily = 'Tagesaufgaben', weeklyTasks = 'Wochenaufgaben', tasksInfo = 'Punkte aus Gildenaufgaben füllen die Gildentruhen. Sie zählen nicht für dein eigenes Set.',
+		season = 'Diese Saison', allTime = 'Gesamt', points = 'Punkte', wins = 'Siege', yourGuild = 'Deine Gilde',
+		accept = 'Annehmen', decline = 'Ablehnen', noRequests = 'Gerade keine Bewerbungen.', claimedToast = 'Truhe abgeholt!',
+		taskClaimed = 'Punkte erhalten!', post = 'Posten', writePost = 'Schreib deiner Gilde ...', noPosts = 'Noch keine Beiträge.',
+		delete = 'Löschen', won = 'gewonnen', lost = 'verloren', shared = 'Mit deiner Gilde geteilt!', joinFirst = 'Tritt zuerst einer Gilde bei.',
+		err_empty = 'Schreib zuerst etwas.', err_too_fast = 'Nicht so schnell.', err_no_battle = 'Es gibt keinen Kampf zum Teilen.', err_already_shared = 'Schon geteilt.', err_no_guild = 'Tritt zuerst einer Gilde bei.', shareToGuild = 'Mit Gilde teilen',
+		guildTab = 'Gilde', yours = 'deine:',
+		online = 'online', t_win = 'Gewinne %d Kämpfe', t_play = 'Spiele %d Kämpfe', t_damage = 'Verursache %d Schaden', t_heal = 'Heile %d HP',
+		t_defeat = 'Besiege %d Helden', t_shield = 'Erhalte %d Schild', t_summon = 'Beschwöre %d-mal', t_login = 'Logge dich ein', t_post = 'Poste auf der Gildenwand',
+		createTab = 'Gründen',
+		d = 'T',
+		h = 'Std.',
+		m = 'Min.',
+		noDesc = 'Noch keine Beschreibung.',
+		chests = 'Gildentruhen',
+		guildCrest = 'Gildenwappen',
+		claimWithin = 'Abholen in',
+		resetsIn = 'Reset in',
+		anyoneShort = 'Alle', founded = 'Gegründet', guildInfo = 'Gildeninfo', yourRank = 'Wochenrang', notEligible = 'Keine Punkte', claimedElsewhere = 'In anderer Gilde abgeholt',
+		applyShort = 'Bewerbung',
+		applies = 'Bewirbt sich',
+		guildRanking = 'Gilden-Bestenliste',
+		seasonEnds = 'Saison endet in',
+	},
 	zh = {
 		firstFree = '第一个公会免费',
 		rankPoints = '段位积分',
@@ -547,6 +594,8 @@ function M:Open(tab)
 	show(UI.Path(back, 'ChangeNameObj/Sign'), false)
 	UI.OnClick(back, function() M:Close() end)
 	self.tabGroup = UI.Path(panel, 'Panel/LeftPanel/LeftTapGroup/UITabGroup')
+	-- the profile's own tabs came with the clone: hidden until the guild tabs are built (9120's answer), so they never show
+	if self.tabGroup ~= nil then for k = 0, self.tabGroup.childCount - 1 do show(self.tabGroup:GetChild(k), false) end end
 	self.right = UI.Path(panel, 'Panel/RightPanel')
 	destroyChildren(self.right)
 	self:SetTitle(T('guilds'))
@@ -1218,14 +1267,22 @@ end
 
 -- ----------------------------------------------------------------------------------------------------------- board
 -- the guild board is the Circle's Guild tab (real Circle posts: likes, comments, replays); from here: open the Circle there
+-- The guild view goes on first (9139), then the Circle opens once, already on the guild board: opening it on World and then
+-- again on Guild made it jump. Closing that Circle brings the guild screen back on the tab it was opened from.
 function M:OpenBoard()
+	local lob = UI.Find(LOBBY_NAMES)
+	if lob == nil or lob.transform:Find(CIRCLE_BTN) == nil then return end
+	self.boardOpening = true
+	self:EnterGuildView()
+end
+function M:OpenCircle(guildOn)
 	local lob = UI.Find(LOBBY_NAMES)
 	local b = lob and lob.transform:Find(CIRCLE_BTN)
 	if b == nil then return end
+	self.boardReturn = self.tab or 'overview'
 	self:Close()
-	self.pendingGuildView = true
-	local bt = b:GetComponent(typeof(UnityEngine.UI.Button))
-	if bt ~= nil then bt.onClick:Invoke() end
+	self.reopening = { guild = guildOn }
+	b:GetComponent(typeof(UnityEngine.UI.Button)).onClick:Invoke()
 end
 
 -- -------------------------------------------------------------------------------------------- the Circle's Guild tab
@@ -1252,6 +1309,12 @@ function M:PatchCircle()
 	local layer = UI.Find(CIRCLE_NAMES)
 	if layer == nil then
 		if self.circleGuild and self.reopening == nil then self.circleGuild = false; UI.Send(9139, 'Protocol.request9139', { on = 0 }) end
+		-- the Circle opened from the guild screen was closed: back to the guild screen
+		if self.circleTab ~= nil and self.reopening == nil and self.boardReturn ~= nil then
+			local tab = self.boardReturn
+			self.boardReturn = nil
+			self:Open(tab)
+		end
 		self.circleTab = nil
 		return
 	end
@@ -1292,7 +1355,6 @@ function M:PatchCircle()
 		self.circleGuild = r ~= nil and r.guild or false
 		self.activeTitle = nil
 		if r ~= nil and r.tab ~= nil and r.tab ~= 'WorldChannel' and self.circleOrig[r.tab] ~= nil then self.circleOrig[r.tab]:Invoke() end
-		if self.pendingGuildView then self.pendingGuildView = false; self:EnterGuildView() end
 	end
 	-- while the guild view is on: the highlight and the title colours on the Guild entry, not World
 	if self.circleGuild then
@@ -1326,9 +1388,10 @@ function M.OnGuildView(retCode, tb)
 	if retCode ~= 0 or tb == nil then return end
 	if (tb.on or 0) == 1 and M.enteringGuild then
 		M.enteringGuild = false
-		M:ReopenCircle(true, nil)
+		if M.boardOpening then M.boardOpening = false; M:OpenCircle(true) else M:ReopenCircle(true, nil) end
 	elseif (tb.on or 0) == 0 and M.enteringGuild then
 		M.enteringGuild = false
+		M.boardOpening = false
 		UI.Toast(T('joinFirst'))
 	elseif (tb.on or 0) == 0 and M.pendingCircleTab ~= nil then
 		local name = M.pendingCircleTab

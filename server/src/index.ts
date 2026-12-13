@@ -14,11 +14,12 @@ import { registerRanking } from './ranking.ts';
 import { registerShop, refundChoiceBoxes, refundPassChoiceBoxes } from './shop.ts';
 import { registerActive } from './active.ts';
 import { registerTasks, taskProgress } from './tasks.ts';
-import { registerMail } from './mail.ts';
+import { registerMail, sendMail } from './mail.ts';
+import { convertSpareGear, attachBagSkins } from './awards.ts';
 import { registerComments } from './comments.ts';
 import { registerCollects } from './collects.ts';
 import { registerSocial } from './social.ts';
-import { registerCircle } from './circle.ts';
+import { registerCircle, settleSwapsAtLogin } from './circle.ts';
 import { registerFriendBattle } from './friendbattle.ts';
 import { registerSignIn, activitiesMsg, repairSignInBoxes } from './signin.ts';
 import { checkSession, revokeReplaced, wasReplaced } from './accounts.ts';
@@ -35,8 +36,9 @@ import { registerTutorial } from './tutorial.ts';
 import { registerProfile } from './profile.ts';
 import { registerComeback } from './comeback.ts';
 import { registerEvents } from './events.ts';
+import { registerBossMode } from './bossmode.ts';
 import { savePlayer } from './players.ts';
-import { functionSwitches } from './economy.ts';
+import { pushSwitches } from './switches.ts';
 import { cleanName } from './names.ts';
 import { repairDustClaims } from './active.ts';
 
@@ -70,13 +72,18 @@ on(1002, (s, req, hdr) => {
     return;
   }
   // One live connection per account: an older one (other device, half-dead socket) is closed so two sessions never write
-  // the same player file.
+  // the same player file. It gets push 1006 first (LoginController.OnRsp1006: "Your account has been logged in from another
+  // device!", OK -> login screen; IsAccountError also stops the heartbeat, which is what reconnects). Closing it alone made
+  // the client reconnect through loginWeb with a fresh token and replace the other device in turn: both kept playing
+  // (live report 2026-12-06, PC + phone on one account).
   for (const other of sessions) {
     if (other !== s && other.userId === userId) {
       log.game(`#${other.id} replaced by #${s.id}`);
       if (other.token && other.token !== token) revokeReplaced(other.token);
       other.userId = 0;
-      other.socket.destroy();
+      if (other.token !== token) other.send(1006, { pid: 1006 }); // the same device reconnecting gets no dialog
+      const sock = other.socket;
+      setTimeout(() => sock.destroy(), 1000); // after the push has gone out (WebSocket relay)
     }
   }
   const ban = banOf(userId);
@@ -97,6 +104,11 @@ on(1002, (s, req, hdr) => {
   refundPassChoiceBoxes(p); // one-time repair: choice boxes the Season Pass gave instead of the picked hero
   repairDustClaims(p); // one-time repair: pass levels that gave Madust instead of the picked hero's copies
   repairSignInBoxes(p); // one-time repair: sign-in days that gave the unopenable Star Pick box
+  const plumes = convertSpareGear(p); // one-time: spare gear copies from before duplicates were converted
+  if (plumes) sendMail(p, 'Duplicate gear', 'Gear you already own now turns into Fantasy Plumes. Here are the Plumes for the spare copies you had collected.',
+    [{ itemId: 120607, num: plumes }]);
+  attachBagSkins(p); // skins given before their hero (awards.ts)
+  settleSwapsAtLogin(p); // card trades: pay finished offers, refund expired ones (circle.ts)
   savePlayer(p);
   s.send(
     1002,
@@ -117,7 +129,7 @@ on(1002, (s, req, hdr) => {
   );
   savePlayer(p); // building the Player message can create data (welcome mail, season rollover, task rolls)
   // Function switches (PlayerModel.GetFunctionState: task panel, sign-in, redeem codes, modes): a push, the client never asks.
-  s.send(1616, { unlocks: functionSwitches(p) });
+  pushSwitches(p, s, true);
   s.send(2506, activitiesMsg(p)); // lobby activity banner (sign-in, Glowspar); the client only asks when the dialog opens
   savePlayer(p); // activitiesMsg can grant Glowspar days
   if (activeBattle(userId)) resumeBattle(s);
@@ -148,6 +160,7 @@ registerTutorial();
 registerProfile();
 registerComeback();
 registerEvents();
+registerBossMode();
 startUsercenter();
 startGame();
 startWs();

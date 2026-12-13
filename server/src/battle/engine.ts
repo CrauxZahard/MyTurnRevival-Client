@@ -15,16 +15,20 @@ export interface StateEntry {
   value: number;
   perStack: boolean;
 }
-/** Cfg_KeyWord 150007 Frost: cards with it deal Frost damage (doubled once by the Frost state's LE113). */
+/** Cfg_KeyWord 150007 Frost: cards with it deal Frost damage (doubled while the target has the Frost state's LE113). */
 const KEYWORD_FROST = 150007;
+const STATE_CHARGE = 56;
+const STATE_CHARGE_OFF = 225;
+/** States put on an enemy whose trigger scripts are written from the installer's side: 5 forced Taunt (1078 looks for the Warlord's
+ *  talent among liveAtkCells, where 1079, for an own Taunt, uses liveDefCells), 104152 / 104153 Death's Triumph (passes the Curse of
+ *  Decay on among liveDefCells, the bearer included). Run from the bearer's side, the curse jumped to the Soul Reaper's own team. */
+const INSTALLER_SIDE = new Set([5, 104152, 104153]);
 
 export class BState {
   readonly kind = 4;
   temps = new Map<string, Value>();
   seq: StateEntry[] = [];
   disable = 0;
-  /** One-shot lasting effects already used up that stay in seq for the client (Frost's LE113: see Engine.damage). */
-  spent = new Set<string>();
   constructor(
     public uid: string,
     public cfgId: number,
@@ -40,6 +44,11 @@ export class BCard {
   states: BState[] = [];
   temps = new Map<string, Value>();
   level = 1;
+  /** A "Choose" option (skill_type 7) played by the card that offered it (useCard in its afterChooseEffect): the option is part of
+   *  that card, so the card's bonus states count for it too (cardSum), in the option's own stages (_0, _7). Crusader Emblem's state 46
+   *  sits on the played Skill card and carries LE35_7 for its options (cfg patch 1065003): Healing Spray's heal, Ground Elixir's
+   *  Shield got no +50% (live report 2026-12-12). */
+  parent: BCard | null = null;
   constructor(public uid: string, public skillId: number, public team: BTeam, public ownerCell: BCell | null) {}
   get cfg(): Record<string, any> {
     return table('Cfg_SkillDefine_Json')[this.skillId] ?? {};
@@ -52,6 +61,8 @@ export class BCell {
   usedItems: number[] = [];
   lastDamage = 0;
   hurt = 0;
+  /** All damage taken except from its own cards (boss battles' score). */
+  taken = 0;
   /** Battle statistics for the result screen (BattleShowLog dam/heal/obs). */
   stats = { dam: 0, heal: 0, obs: 0 };
   /** Level of the hero's gear (Cfg_EquipLvUp id = equipId * 100 + level). */
@@ -161,6 +172,36 @@ function selfScaledShieldRows(): Set<number> {
   return selfScaled;
 }
 
+/**
+ * The client plays what happens outside a card (a Choose pick, turn-start effects) per show package, and loses track when another
+ * package starts inside it (FightModel.BeginDamage / EndDamage share one IsSingleDamagePerform flag): the outer one is never
+ * finished and every later event waits for it, i.e. the battle freezes (live report 2026-12-07: Healing Spray's damage set off a gear). So
+ * inside such a package no other is announced; its events simply belong to the outer one.
+ */
+export function flatPackages(evs: Ev[]): Ev[] {
+  const cards = new Set<unknown>(); // cards being played (SkillStart..SkillEnd): packages of these may nest
+  const inner = new Set<unknown>();
+  let single: unknown = null;
+  return evs.filter((ev) => {
+    if (ev.type === 'SkillStartFragment') cards.add(ev.body.skuid);
+    else if (ev.type === 'SkillEndFragment') cards.delete(ev.body.skuid);
+    else if (ev.type === 'ShowPkgStartFragment') {
+      if (single !== null) {
+        inner.add(ev.body.uid);
+        return false;
+      }
+      if (!cards.has(ev.body.skillid)) single = ev.body.uid;
+    } else if (ev.type === 'ShowPkgEndFragment') {
+      if (inner.delete(ev.body.uid)) return false;
+      if (ev.body.uid === single) single = null;
+    }
+    return true;
+  });
+}
+
+/** Entangle: "stacks up to 3" (skillState_desc_7). */
+const STACKED_TURNS_MAX = 3;
+
 export class Engine {
   teams: BTeam[];
   roundIdx = 0;
@@ -185,7 +226,9 @@ export class Engine {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   }
 
-  constructor(public battleId: string, teams: BTeam[], public opts: { levelId?: number; btlModel?: string; isGuide?: boolean; seed?: number; roundTime?: number; protect?: string; aiEase?: number } = {}) {
+  constructor(public battleId: string, teams: BTeam[], public opts: { levelId?: number; btlModel?: string; isGuide?: boolean; seed?: number; roundTime?: number; protect?: string; aiEase?: number;
+    /** Boss battle (boss.ts): the boss's team, the player's turns, states it can't get, its growing Attack. */
+    boss?: { team: string; turns: number; immune: number[]; rageTurn: number; rageStep: number } } = {}) {
     this.rngState = opts.seed ?? Math.floor(Math.random() * 0x7fffffff);
     this.teams = teams;
     this.turnTeam = teams[0];
@@ -209,7 +252,7 @@ export class Engine {
     this.events.push({ type, body });
   }
   takeEvents(): Ev[] {
-    const e = this.events;
+    const e = flatPackages(this.events);
     this.events = [];
     return e;
   }
@@ -322,7 +365,27 @@ export class Engine {
     if (isCard(o)) return o.uid;
     return o.uid;
   }
+  /** Current HP never above Max HP: a lowered Max HP (Thunder Fist's talent "All In", Max HP -30, a Max HP buff running out)
+   *  takes current HP down with it. The hero showed 106/76 (live report 2026-12-06). During start() no event: the team data
+   *  sent with the battle carries the value. */
+  private starting = false;
+  clampHp(o: Obj) {
+    const cells = isCell(o) ? [o] : isTeam(o) ? o.cells : [];
+    for (const c of cells) {
+      if (c.hpNow <= 0) continue;
+      const max = this.hpMax(c);
+      if (c.hpNow <= max) continue;
+      const d = max - c.hpNow;
+      c.hpNow = max;
+      if (!this.starting) this.emitAttr(1, c, max, d, { skeffcfgid: 0 });
+    }
+  }
   emitState(ty: 1 | 2 | 3, s: BState) {
+    this.emitStateEvent(ty, s);
+    // every add / stack change / removal of a Max HP modifier comes through here, after the owner's list is final
+    if (s.seq.some((e) => e.key === 'LE3' || e.key === 'LE4')) this.clampHp(s.owner);
+  }
+  private emitStateEvent(ty: 1 | 2 | 3, s: BState) {
     const c = this.ctx;
     this.emit('StateEvent', {
       ty,
@@ -504,7 +567,7 @@ export class Engine {
   evalFor(src: string, card: BCard): Value {
     // The 2.1 AI eases off against a weakened opponent ("难度降低", difficulty lowered; not in the 2020 build): a card's weight
     // drops to 0 once the opposing team's average HP is below a threshold (attack cards 25%, skill cards / EX 50%, a few 35% /
-    // 75%, battle items 75%). opts.aiEase scales every threshold (1 = as shipped; Ranked uses 0.5: 12 / 25 / 37%).
+    // 75%, battle items 75%). opts.aiEase scales every threshold (1 = as shipped; 0 = never eases off: every battle but the tutorial, battle.ts).
     const ease = this.opts.aiEase;
     if (ease !== undefined && ease !== 1) src = src.replace(/totalHpRate(\s*)<(\s*)(\d+)/g, (_m, a, b, v) => `totalHpRate${a}<${b}${Math.floor(Number(v) * ease)}`);
     const scope = new Scope(this.builtins);
@@ -522,9 +585,12 @@ export class Engine {
   addState(owner: Obj, cfgId: number, stacks: number, entries: StateEntry[] = []): BState | null {
     const cfg = table('Cfg_SkillState_Json')[cfgId];
     if (!cfg || isState(owner)) return null;
-    if (isCell(owner) && !live(owner) && cfgId !== 9 && cfgId !== 4) {
-      // dead heroes only keep system states
-    }
+    // A dead hero takes no state that death clears (dead_clear: Fire, Frost, Stun, the "take damage at turn end" curses, ...).
+    // Killing skills apply their debuff after the hit to the same targets (damageCal, then addState), so it landed on the corpse
+    // after onDeadly had cleared it and came back with a revive: delayed damage hit the revived hero, Frozen / Stun stayed on
+    // (live report 2026-12-05). Heroes still in their getDeadlyHurt saves (dying) can take states as before.
+    if (isCell(owner) && !live(owner) && !this.dying.has(owner) && num(cfg.dead_clear)) return null;
+    if (this.opts.boss?.immune.includes(cfgId) && isCell(owner) && owner.team.teamid === this.opts.boss.team) return null;
     const limit = num(cfg.stack_limit);
     const existing = owner.states.find((s) => s.cfgId === cfgId);
     const installer = this.ctx.atkCell?.cellid ?? this.ctx.atkTeam.teamid;
@@ -542,7 +608,14 @@ export class Engine {
       }
       existing.nowDuration = Math.max(existing.nowDuration, num(cfg.duration));
       const shield = entries.find((e) => e.key === 'LE18');
-      if (shield) (this.ctx.atkCell?.stats ?? this.ctx.atkTeam.itemStats).obs += Math.max(0, shield.value);
+      if (shield) this.creditFor(owner).obs += Math.max(0, shield.value);
+      this.emitState(3, existing);
+      return existing;
+    }
+    // stack_effet 1 (Entangle 7, the only one): its stacks are the turns left. The scripts read nowDuration as the stacks and stop
+    // at 3, the client shows it as the number. (It used to stay at 1 turn however often it was applied.)
+    if (existing && num(cfg.stack_effet) === 1) {
+      existing.nowDuration = Math.min(STACKED_TURNS_MAX, existing.nowDuration + stacks * num(cfg.duration));
       this.emitState(3, existing);
       return existing;
     }
@@ -566,8 +639,11 @@ export class Engine {
     const st = new BState(this.uid('s'), cfgId, cfg, owner, installer, limit > 0 ? Math.min(limit, stacks) : stacks, num(cfg.duration));
     st.seq.push(...entries);
     const shield = entries.find((e) => e.key === 'LE18');
-    if (shield) (this.ctx.atkCell?.stats ?? this.ctx.atkTeam.itemStats).obs += Math.max(0, shield.value);
+    if (shield) this.creditFor(owner).obs += Math.max(0, shield.value);
     st.temps.set('trigLeft', num(cfg.trig_times));
+    // Thunder Fist's talent "Attack cards ... are no longer affected by Charge" (state 225): its scripts switch Charge off after the
+    // hero's own cards only, so Charge from an ally or an item still counted for the next attack.
+    if (cfgId === STATE_CHARGE && isCell(owner) && owner.states.some((x) => x.cfgId === STATE_CHARGE_OFF)) st.disable = 1;
     owner.states = [...owner.states, st].sort((a, b) => num(a.cfg.priority) - num(b.cfg.priority));
     // dur_effect registers the state's lasting modifiers (lastingEffect(...)) when it is installed.
     if (num(cfg.dur_effect)) this.runEffect(num(cfg.dur_effect), { nowState: st, atkTeam: this.teamOf(owner), atkCell: isCell(owner) ? owner : this.ctx.atkCell });
@@ -613,7 +689,7 @@ export class Engine {
       if (!match) continue;
       const eff = num(st.cfg.trig_effect);
       if (!eff) continue;
-      const team = this.teamOf(st);
+      const team = INSTALLER_SIDE.has(st.cfgId) ? this.other(this.teamOf(st)) : this.teamOf(st);
       this.emit('TriggerStartFragment', { trigger });
       this.runEffect(eff, { nowState: st, atkTeam: team, atkCell: isCell(owner) ? owner : this.ctx.atkCell });
       this.emit('TriggerEndFragment', { trigger });
@@ -633,6 +709,10 @@ export class Engine {
     if (card) return [0, ...cardTypes(card.cfg).filter((t) => t > 0)];
     return this.stageSet(flags);
   }
+  /** A card's bonus states, with those of the card that played it (BCard.parent). */
+  private cardSum(card: BCard, key: string): number {
+    return this.stateSum(card, key) + (card.parent ? this.stateSum(card.parent, key) : 0);
+  }
   /**
    * A Shield as it is installed (addState(target, 19, 1, LE18, value) in the ~70 shield scripts). The scripts pass the base
    * value and expect the modifiers to be applied on install: they cap by "limit - current shield" and, over the cap, pass
@@ -647,17 +727,19 @@ export class Engine {
   healFactor(atk: BCell, n: number): number {
     const card = this.ctx.nowSkill && this.ctx.nowSkill.ownerCell === atk ? this.ctx.nowSkill : null;
     let f = 1;
-    for (const key of ['LE9', 'LE35']) f *= Math.max(0, 1 + this.stateSum(atk, `${key}_${n}`) + (card ? this.stateSum(card, `${key}_${n}`) : 0));
+    for (const key of ['LE9', 'LE35']) f *= Math.max(0, 1 + this.stateSum(atk, `${key}_${n}`) + (card ? this.cardSum(card, `${key}_${n}`) : 0));
     return f;
   }
-  /** (Rows that apply Deathmatch to their Shield themselves are left alone: see selfScaledShieldRows.) */
-  shieldGiven(target: BCell, value: number): number {
-    const atk = this.ctx.atkCell;
+  /** Rows that apply Deathmatch to their Shield themselves (see selfScaledShieldRows) get only the receiver's part
+   *  (receiverOnly): the shield items (Shield Device 109944, ...) halved nothing for a Cursed hero, 20 instead of 10 (live
+   *  report 2026-12-06), because their rows were left alone entirely. */
+  shieldGiven(target: BCell, value: number, receiverOnly = false): number {
+    const atk = receiverOnly ? null : this.ctx.atkCell;
     const card = this.ctx.nowSkill && atk && this.ctx.nowSkill.ownerCell === atk ? this.ctx.nowSkill : null;
     const stages = card ? [0, ...cardTypes(card.cfg).filter((t) => t > 0)] : [0];
     let m = 1;
     for (const n of stages) {
-      for (const key of ['LE31', 'LE35']) m *= Math.max(0, 1 + (atk ? this.stateSum(atk, `${key}_${n}`) : 0) + (card ? this.stateSum(card, `${key}_${n}`) : 0));
+      if (!receiverOnly) for (const key of ['LE31', 'LE35']) m *= Math.max(0, 1 + (atk ? this.stateSum(atk, `${key}_${n}`) : 0) + (card ? this.cardSum(card, `${key}_${n}`) : 0));
       m *= Math.max(0, 1 + this.stateSum(target, `LE32_${n}`));
     }
     const v = Math.round(value * m * 1e6) / 1e6; // over the cap the script passes delta / addSum: undo the float error first
@@ -691,11 +773,11 @@ export class Engine {
     const scale = (x: number, m: number) => (m >= 1 ? Math.ceil(x * m - 1e-9) : Math.floor(x * m + 1e-9));
     if (atk && atkFlags.includes('A')) {
       let m = 1;
-      for (const n of stages) m *= Math.max(0, 1 + this.stateSum(atk, `LE5_${n}`) + (card ? this.stateSum(card, `LE5_${n}`) : 0));
-      for (const n of stages) m *= Math.max(0, 1 + this.stateSum(atk, `LE34_${n}`) + (card ? this.stateSum(card, `LE34_${n}`) : 0));
+      for (const n of stages) m *= Math.max(0, 1 + this.stateSum(atk, `LE5_${n}`) + (card ? this.cardSum(card, `LE5_${n}`) : 0));
+      for (const n of stages) m *= Math.max(0, 1 + this.stateSum(atk, `LE34_${n}`) + (card ? this.cardSum(card, `LE34_${n}`) : 0));
       // LE35: damage, healing and Shield of the card (Crusader Emblem 109992 puts state 46, LE35_2 / LE35_4 +50%, on the team's
       // skill cards; the client counts it in GetDamage/Heal/ShieldBuffValue). It was not counted anywhere.
-      for (const n of stages) m *= Math.max(0, 1 + this.stateSum(atk, `LE35_${n}`) + (card ? this.stateSum(card, `LE35_${n}`) : 0));
+      for (const n of stages) m *= Math.max(0, 1 + this.stateSum(atk, `LE35_${n}`) + (card ? this.cardSum(card, `LE35_${n}`) : 0));
       v = scale(v, m);
     }
     let m2 = 1;
@@ -706,19 +788,19 @@ export class Engine {
     // that still has LE103 is that first card. No script doubles a direct hit (only the delayed-damage ones do it themselves,
     // 2174101 / 2205101 ...): the original server did it natively.
     if (card && v > 0 && atkFlags.includes('F')) v *= 1 + Math.max(0, this.stateSum(card, 'LE103'));
-    // Frost (state 11, LE113): "the next Frost damage taken is doubled". A Frost hit is one from a card with the Frost keyword
-    // (150007); the doubling is used up once, the attack-card lock (LE23) stays. LE113 itself stays in the state: the client
-    // draws the ice on the hero's attack cards from it (PvpBaseCardView.FxLE113) and takes it off only when a state carrying
-    // LE113 is removed (PvpCardView.UpdateRoleBuffEvent, ty 2). Taking LE113 out with an update (ty 3) left the client's copy
-    // without it, so the ice stayed after Frost ended (live: ice on a hero with only Frostbite left).
+    // Frost (state 11, LE113): while the target has Frost, every Frost hit on it is doubled (zh 再次受到冰霜伤害时伤害翻倍, keyword
+    // 150007: 若目标已处于冰霜状态…使造成的伤害翻倍). A Frost hit is one from a card with the Frost keyword (150007). It used to be
+    // used up after one hit (live report 2026-12-09: only the next card was doubled). LE113 stays in the state: the client draws the
+    // ice on the hero's attack cards from it (PvpBaseCardView.FxLE113) and takes it off only when a state carrying LE113 is removed.
     // Only the card's own hit: a Frost counter (1061007) doubles for Frost by itself and runs while the card is still the
-    // current skill, which made it x4.
-    const frost = card && v > 0 && seq(card.cfg.keyWords).map(num).includes(KEYWORD_FROST)
-      ? target.states.filter((st) => !st.disable && !st.spent.has('LE113') && st.seq.some((e) => e.key === 'LE113' && e.value > 0)) : [];
-    if (frost.length) {
-      v *= 2;
-      for (const st of frost) st.spent.add('LE113');
-    }
+    // current skill, which made it x4. Frostmage's talent Attack card (101611) has the keyword too, so it doubles the same way.
+    // Only direct hits ('F'): Frostfire Shot's talent (100331) triggers the target's Burn after its hit, which is Burn damage.
+    // Items (team-owned, no hero: atkCell is null while they run) count too: Frost-Fire Flask (109957, 8 Frost damage) did not
+    // double on a frozen enemy (live report 2026-12-12). A counter it triggers runs with its own hero as atkCell, so stays out.
+    const frostCard = card ?? (!atk && this.ctx.nowSkill && !this.ctx.nowSkill.ownerCell ? this.ctx.nowSkill : null);
+    const frost = frostCard && v > 0 && atkFlags.includes('F') && seq(frostCard.cfg.keyWords).map(num).includes(KEYWORD_FROST)
+      && target.states.some((st) => !st.disable && st.seq.some((e) => e.key === 'LE113' && e.value > 0));
+    if (frost) v *= 2;
     this.midDamage = v;
     // Block ("blocks the next initiative damage", script 1031 on the "immune" trigger) only stops direct hits: the scripts tag
     // them 'AF' (cards, EX, area cards of either kind). Delayed damage (Burn 5045, Rot Curse, the 50xx "delay damage" scripts,
@@ -743,6 +825,7 @@ export class Engine {
     const before = target.hpNow;
     target.hpNow = Math.max(this.floorHp(target), target.hpNow - dmg);
     target.hurt += dmg;
+    if (card?.ownerCell !== target) target.taken += dmg;
     this.emitAttr(1, target, target.hpNow, -dmg);
     this.hitEnergy(target, dealt);
     // "When damaged" / "when dealing damage" (getDamage / dealDamage) are about active hits: every such state's text says being
@@ -793,6 +876,18 @@ export class Engine {
     this.dropDeadCards(c);
     this.checkEnd();
   }
+  /** Whose result-screen stats a heal or Shield given to `to` counts for: the acting hero (or the team's items), except when a
+   *  state's trigger runs on the OTHER side and helps its installer's team. Guiding Light (104431) sits on the enemy and heals
+   *  the Archbishop's most injured ally on every hit, so the hit enemy got the healing (live report 2026-12-11). */
+  private creditFor(to: Obj): { dam: number; heal: number; obs: number } {
+    const atk = this.ctx.atkCell;
+    const inst = this.ctx.nowState?.installer;
+    if (atk && inst && inst !== atk.cellid && atk.team !== this.teamOf(to)) {
+      const by = this.teams.flatMap((t) => t.cells).find((c) => c.cellid === inst);
+      if (by && by.team === this.teamOf(to)) return by.stats;
+    }
+    return atk?.stats ?? this.ctx.atkTeam.itemStats;
+  }
   heal(kind: number, target: BCell, value: number, flags = 'all'): number[] {
     if (!isCell(target)) return [0];
     if (!live(target) && kind !== 2) return [0];
@@ -810,7 +905,7 @@ export class Engine {
     const max = this.hpMax(target);
     const amount = Math.max(0, Math.min(max - target.hpNow, v));
     target.hpNow += amount;
-    (atk?.stats ?? this.ctx.atkTeam.itemStats).heal += amount;
+    this.creditFor(target).heal += amount;
     this.emitAttr(1, target, target.hpNow, amount);
     return [amount];
   }
@@ -887,8 +982,7 @@ export class Engine {
         if (got.length) {
           this.setHand(t, [...t.cardsNow, ...got.splice(0)]);
         }
-        this.fire('createCardsLib', [t]); // library resets when empty
-        this.emitLib(t);
+        this.refillLib(t);
         if (!t.cardsLib.length) break;
       }
       got.push(t.cardsLib.shift()!);
@@ -896,6 +990,15 @@ export class Engine {
     this.emitLib(t);
     if (got.length) this.setHand(t, [...t.cardsNow, ...got]);
     this.fire('afterDrawing', [t]);
+  }
+
+  /** An empty library resets (as for a draw). Also the script builtin refillCardsLib: two cards that take from the library
+   *  themselves (Craftsmanship 2115001, Tactical Research 2073001/2073101) did nothing on an empty one (player report 2026-12-09);
+   *  their patched scripts call it first (content/cfg_patches/Cfg_SkillEffect_Json.json). */
+  refillLib(t: BTeam) {
+    if (t.cardsLib.length) return;
+    this.fire('createCardsLib', [t]);
+    this.emitLib(t);
   }
 
   // ---------------------------------------------------------------------------------------------- flow
@@ -906,8 +1009,11 @@ export class Engine {
     // (109913 +30) did not: 136/166 (live report 2026-12-02). Heroes a mode starts damaged keep their HP. No event: the team data
     // sent with the battle carries the new value.
     const full = new Set(this.teams.flatMap((t) => t.cells).filter((c) => c.hpNow >= this.hpMax(c)));
+    this.starting = true;
     for (const t of this.teams) this.runEffect(1029, { atkTeam: t, atkCell: null });
     for (const c of full) if (c.hpNow > 0 && this.hpMax(c) > c.hpNow) c.hpNow = this.hpMax(c);
+    for (const t of this.teams) this.clampHp(t); // and lowered Max HP lowers it (Thunder Fist's "All In" -30)
+    this.starting = false;
     for (const t of this.teams) {
       t.manaNow = this.manaMax(t);
       this.withCtx({ atkTeam: t, atkCell: null }, () => this.fire('createCardsLib', [t]));
@@ -920,7 +1026,7 @@ export class Engine {
   /** A pending "choose a card" (selectCard) for a human team. */
   pendingChoice: { team: BTeam; num: number; ctx: Ctx; after: number; show?: Record<string, unknown> } | null = null;
 
-  requestChoice(ty: number, n: number) {
+  requestChoice(ty: number, n: number, kind = 1) {
     const t = this.ctx.atkTeam;
     const after = num(this.ctx.nowSkill?.cfg.afterChooseEffect);
     const offer = t.selectLib1.filter((c) => table('Cfg_SkillDefine_Json')[c.skillId]);
@@ -931,7 +1037,7 @@ export class Engine {
       this.choose(t, []); // AI: random pick
       return;
     }
-    const show = { teamid: t.teamid, ty, num: pending.num, cards: offer.map((c) => this.bCard(c, 0)) };
+    const show = { teamid: t.teamid, ty, kind, num: pending.num, cards: offer.map((c) => this.bCard(c, 0)) };
     this.pendingChoice = { ...pending, show }; // `show`: sent again to the chooser after a reconnect (battle.ts sendReconnect)
     this.emit('ShowChooseCardEvent', show);
   }
@@ -1013,8 +1119,26 @@ export class Engine {
     this.withCtx({ atkTeam: t, atkCell: null, nowSkill: null }, () => this.fire('sequenceLast', [t]));
   }
 
+  /** Boss battle: the cards of the boss's turn, dealt to its hand (its energy decides whether its EX is among them). */
+  bossCards: BCard[] = [];
+  bossHand(t: BTeam, skills: number[]) {
+    const cell = t.cells[0];
+    this.bossCards = skills.map((id) => t.bigskills.find((c) => c.skillId === id) ?? this.createCard(cell, id));
+    this.setHand(t, []); // what is left of its last turn
+    this.setHand(t, this.bossCards.filter((c) => !t.bigskills.includes(c)));
+  }
+
   startTurn(t: BTeam) {
     this.turnTeam = t;
+    const boss = this.opts.boss;
+    if (boss && t.teamid === boss.team) {
+      const rage = Math.max(0, this.roundIdx + 2 - boss.rageTurn) * boss.rageStep;
+      for (const c of t.cells) {
+        const base = (c.temps.get('bossAtk') as number) ?? c.atkBase;
+        c.temps.set('bossAtk', base);
+        c.atkBase = Math.round(base * (1 + rage));
+      }
+    }
     t.usedCards.push([]);
     this.withCtx({ atkTeam: t, atkCell: null, nowSkill: null }, () => {
       this.emit('NormalStartFragment', {});
@@ -1049,6 +1173,10 @@ export class Engine {
     });
     this.emit('EndRoundEvent', { teamid: t.teamid });
     if (this.over) return;
+    if (this.opts.boss && t.teamid !== this.opts.boss.team && this.roundIdx + 1 >= this.opts.boss.turns) {
+      this.over = t; // the boss's fight is over: its score counts
+      return;
+    }
     const next = this.other(t);
     if (next === this.teams[0]) this.roundIdx++;
     if (this.roundIdx >= ROUND_CAP) {
@@ -1076,6 +1204,15 @@ export class Engine {
     return 0;
   }
 
+  /**
+   * A stunned hero's (LE24) hand cards other than plain Attacks are locked, Gear included: the client's own rule
+   * (PvpCardControlLayer.CheckCanDrag). Asked before a card is played (AI and players), not in useCard, so that replays of
+   * battles from before 2026-12-08, where the AI equipped Gear while stunned, still run as they were played.
+   */
+  stunLocked(card: BCard): boolean {
+    return !!card.ownerCell && num(card.cfg.skill_type) !== SKILLTYPE_ATTACK && this.stateSum(card.ownerCell, 'LE24') > 0;
+  }
+
   /** Validate and play a card. Returns a rejection reason (logged; the client always gets ErrEvent ty 6, see battle.ts) or 0. */
   useCard(t: BTeam, cardUid: string, targetCellId: string): number {
     if (this.over) return 1;
@@ -1094,7 +1231,6 @@ export class Engine {
     const blocked = this.canUse(card, isEx);
     if (blocked) return blocked;
     const target = this.teams.flatMap((x) => x.cells).find((c) => c.cellid === targetCellId) ?? null;
-    const st = num(card.cfg.skill_type);
     this.withCtx({ atkTeam: t, atkCell: card.ownerCell, nowSkill: card, skillTarget: target, nowState: null, effRow: 0 }, () => {
       if (cost) {
         t.manaNow -= cost;
@@ -1140,6 +1276,13 @@ export class Engine {
   }
 
   // ---------------------------------------------------------------------------------------------- AI
+  /** Where the boss aims a card: as the card's AI script has it (respects Taunt). */
+  bossTarget(card: BCard): BCell | null {
+    let v = this.evalFor(String(card.cfg.AITarget ?? ''), card);
+    if (!isCell(v) && !(Array.isArray(v) && isCell(v[0])) && num(card.cfg.skillTarget) === 1) v = this.evalFor('result=head(taunt(shuffle(liveDefCells())));', card);
+    return isCell(v) ? v : Array.isArray(v) && isCell(v[0]) ? v[0] : null;
+  }
+
   /** One AI decision: the playable card with the highest AIWeight (>0) and its AITarget, or null = end turn. */
   aiPick(t: BTeam): { card: BCard; target: BCell | null } | null {
     let best: { card: BCard; target: BCell | null; w: number } | null = null;
@@ -1148,7 +1291,7 @@ export class Engine {
       if (card.ownerCell && !live(card.ownerCell)) continue;
       const isEx = t.bigskills.includes(card);
       if (!isEx && this.cardMp(card) > t.manaNow) continue;
-      if (this.canUse(card, isEx)) continue;
+      if (this.canUse(card, isEx) || (!isEx && this.stunLocked(card))) continue;
       const w = num(this.evalFor(String(card.cfg.AIWeight ?? ''), card) ?? 0);
       if (w <= 0) continue;
       if (!best || w > best.w) {
@@ -1469,10 +1612,14 @@ export class Engine {
         const [o, id, n] = args;
         if (!o || isSym(o) || isState(o)) return undefined;
         const entries = entriesFrom(args, 3);
-        if (isCell(o) && !selfScaledShieldRows().has(E.ctx.effRow)) {
-          for (const e of entries) if (e.key === 'LE18' && e.value > 0) e.value = E.shieldGiven(o, e.value);
+        if (isCell(o)) {
+          const self = selfScaledShieldRows().has(E.ctx.effRow); // Deathmatch already applied by the row: receiver (Curse) only
+          for (const e of entries) if (e.key === 'LE18' && e.value > 0) e.value = E.shieldGiven(o, e.value, self);
         }
-        return E.addState(o as Obj, num(id), Math.max(1, num(n) || 1), entries);
+        // 0 stacks add nothing (Charge at its limit; "used 0 times", state 44, after a card got its uses back), negative ones take
+        // stacks away (908, Navigator's talent "-2 Attack when attacked"). Both used to count as +1.
+        if (n === 0) return (o as BCell).states.find((s) => s.cfgId === num(id));
+        return E.addState(o as Obj, num(id), num(n) || 1, entries);
       },
       lastingEffect: ([s, key, v]) => {
         if (!isState(s)) return;
@@ -1495,6 +1642,7 @@ export class Engine {
       cardFilterNot: ([l, a, op, v]) => filter(l, a, op, v, true),
       cardSort: ([l, a, d]) => sortBy(l, a, d),
       drawCard: ([t, n]) => (isTeam(t) ? E.draw(t, num(n)) : undefined),
+      refillCardsLib: ([t]) => (isTeam(t) ? E.refillLib(t) : undefined),
       replaceCard: ([t, oldC, newC]) => {
         if (!isTeam(t) || !isCard(oldC) || !isCard(newC) || oldC === newC) return;
         const i = t.cardsNow.indexOf(oldC);
@@ -1505,13 +1653,16 @@ export class Engine {
       },
       useCard: ([t, c]) => {
         if (!isTeam(t) || !isCard(c)) return;
+        const by = E.ctx.nowSkill;
+        if (by && by !== c && by.ownerCell === c.ownerCell && num(c.cfg.skill_type) === 7) c.parent = by;
         E.withCtx({ atkTeam: t, atkCell: c.ownerCell, nowSkill: c }, () => E.runEffect(num(c.cfg.inst_effect)));
       },
       // selectCard(n, kind): offer the team's selectLib1; n picks go to selectLib2 and the skill's afterChooseEffect runs. Every
       // script calls (1,1) "look at 3, take 1" or (1,2) "Choose: A or B" -- all pick ONE (the arguments were read the other way
-      // round, so Choose cards did both and Cosmic Summon gave 6 cards). The dialog keeps ty 1, the type the client is known to
-      // show; what kind 2 changes in the client is not confirmed.
-      selectCard: ([n]) => E.requestChoice(1, Math.max(1, num(n) || 1)),
+      // round, so Choose cards did both and Cosmic Summon gave 6 cards). The chooser's dialog has ty 1 for both (with 2 the client asks
+      // for the picked card's target, and these cards have none); kind 2 tells the OTHER client that the pick is played at once
+      // (battle.ts choiceFor): with ty 1 it put the pick into the opponent's hand, as a card that is never played.
+      selectCard: ([n, kind]) => E.requestChoice(1, Math.max(1, num(n) || 1), num(kind)),
       showCardsInLib: ([ty, t, cards]) => {
         if (isTeam(t)) E.emit('ShowCardInLibEvent', { ty: num(ty), teamid: t.teamid, cards: seq(cards).filter(isCard).map((c) => E.bCard(c, 8)) });
       },

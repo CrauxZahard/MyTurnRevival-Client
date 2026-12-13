@@ -281,6 +281,29 @@ namespace Game.Controller
 			Actor.SetAction(GameActor.ActorAction.Idle);
 		}
 
+		// REVIVAL: the boss of a boss battle (an event battle against a single hero) is drawn larger
+		private float BossSize(Role role)
+		{
+			PvpSceneModel model = Singleton<PvpSceneModel>.Ref();
+			if (!IsEnemy || model.battleType != BattleType.Activity_Battle || model.teamList == null)
+			{
+				return 1f;
+			}
+			Team team = System.Array.Find(model.teamList, t => t != null && t.TeamId == role.TeamId);
+			if (team == null || team.Roles.Length != 1)
+			{
+				return 1f;
+			}
+			switch (role.Cfg.hero_id)   // the tall ones: their heads stay on the screen
+			{
+			case 110038: return 1.22f;   // Warlord
+			case 110033: return 1.28f;   // Iron Lion
+			case 110041: return 1.42f;   // Soul Reaper
+			case 110048: return 1.22f;   // Fallen Wings
+			default: return 1.5f;
+			}
+		}
+
 		public bool LoadRole(Role role, bool isEnemy)
 		{
 			if (role == null)
@@ -314,7 +337,8 @@ namespace Game.Controller
 			Actor.transform.localPosition = Vector3.zero;
 			Actor.transform.localRotation = Quaternion.identity;
 			Vector3 one = Vector3.one;
-			Actor.transform.localScale = new Vector3(IsEnemy ? (-1f) : one.x, one.y, one.z);
+			one *= BossSize(role);   // REVIVAL: boss battles
+			Actor.transform.localScale = new Vector3(IsEnemy ? (-one.x) : one.x, one.y, one.z);
 			MarkPointTarget = Actor.transform;
 			HeadBip = Actor.HeadBipObj.transform;
 			MiddleBip = Actor.MiddleBipObj.transform;

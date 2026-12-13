@@ -314,12 +314,12 @@ namespace Game.UI.Logic
 			for (int i = 0; i < fight.PublisherLineup.Count; i++)
 			{
 				ShowLineupMember member = fight.PublisherLineup[i];
-				CreateCardItem(member.Rolecfgid, member.TalentId, Heros[i]);
+				CreateCardItem(member.Rolecfgid, member.TalentId, Heros[i], null, member.Skin);
 			}
 			for (int j = 0; j < fight.ReviewerLineup.Count; j++)
 			{
 				ShowLineupMember member2 = fight.ReviewerLineup[j];
-				CreateCardItem(member2.Rolecfgid, member2.TalentId, FriendLineUpHeros[j]);
+				CreateCardItem(member2.Rolecfgid, member2.TalentId, FriendLineUpHeros[j], null, member2.Skin);
 			}
 		}
 
@@ -349,7 +349,7 @@ namespace Game.UI.Logic
 			return (TimeTools.ConvertToDateTime((int)serverTime) - postTime).Days > FightRecordValidDays;
 		}
 
-		public static CommonCardSimple CreateCardItem(int id, int talentID, Transform parent, Action<CommonCardItem> onClick = null)
+		public static CommonCardSimple CreateCardItem(int id, int talentID, Transform parent, Action<CommonCardItem> onClick = null, int skin = 0)
 		{
 			if (id < 1)
 			{
@@ -358,7 +358,7 @@ namespace Game.UI.Logic
 			CommonCardSimple card = UxShareManager.CreateShareUI<CommonCardSimple>("CommonCardSimple", parent);
 			if (card != null)
 			{
-				card.Init(id, -1, -1, 0, talentID);
+				card.Init(id, -1, Revival.Game.BattleLog.SkinOr(skin, id), 0, talentID);   // REVIVAL: skin (the original: the viewer's own)
 				card.HideRarity(true);
 			}
 			return card;
@@ -483,7 +483,14 @@ namespace Game.UI.Logic
 			MomentModel.FightingADuelModel fight = fightingADuelModel;
 			if (fight != null)
 			{
-				PlayerNameFactory.OnCreatePlayerName(ref _playerNameBase, PlayerNameRoot, fight.NickName, fight.PublisherId, 18, "#421B0A");
+				// REVIVAL: into the battle panel's own spot. 2.1 uses PlayerNameRoot, the post's header, whose label the base class already
+				// owns: one label with two owners went back to the pool twice and was then handed to two posts, one of which lost
+				// its name (every few openings of the Circle; in 2.1's Unity pooled labels died with the screen). It also left the
+				// panel without its left name.
+				if (FightPlayerNameRoot != null)
+				{
+					PlayerNameFactory.OnCreatePlayerName(ref _playerNameBase, FightPlayerNameRoot, fight.NickName, fight.PublisherId, 18, "#421B0A");
+				}
 				PlayerNameFactory.OnCreatePlayerName(ref _otherPlayerNameBase, FightOhterPlayerNameRoot, fight.ReviewerNickName, fight.ReviewerId, 18, "#421B0A");
 			}
 		}

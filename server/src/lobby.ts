@@ -4,21 +4,29 @@ import { withDefaults } from './proto.ts';
 import { loadPlayer, savePlayer, rolesOf, equipsOf, addItem, talentsOf, favouriteCardOf, type PlayerRecord } from './players.ts';
 import { table, globalInts } from './cfg.ts';
 import { arenaOf, profileArenaRecords, STANDARD, RANKED } from './arena.ts';
-import { cardsMsg, cardsOf, profileCardsMsg } from './cards.ts';
+import { cardsOf, profileCardsMsg } from './cards.ts';
 import { achievementMsg } from './career.ts';
 import { follows, profileSocial, recordVisit } from './social.ts';
 import { shownName } from './names.ts';
-import { pstatsOf } from './pstats.ts';
+import { pstatsOf, type LogEntry } from './pstats.ts';
+import { tvLooks } from './battle.ts';
 import { circleStatsOf } from './circle.ts';
 import { commentStatsOf } from './comments.ts';
 
-const PEAK = 6; // BattleType.Peak
+/** Battle log entries from before 2026-12-08 have no talents and card frames: from the replay, once (kept on the entry). */
+function withTalents(r: LogEntry): LogEntry {
+  if (r.lineups.some((l) => !l.heroTalents)) {
+    const found = tvLooks(r.tvid);
+    for (const l of r.lineups) {
+      if (l.heroTalents) continue;
+      l.heroTalents = found.get(l.userId)?.talents ?? [];
+      l.skins = [...l.skins.slice(0, l.roleIds.length), ...(found.get(l.userId)?.frames ?? [])];
+    }
+  }
+  return r;
+}
 
-const nextMidnight = () => {
-  const d = new Date();
-  d.setUTCHours(24, 0, 0, 0);
-  return Math.floor(d.getTime() / 1000);
-};
+const PEAK = 6; // BattleType.Peak
 
 /** Called after a profile answer (1608): viewer, profile owner. */
 export const profileHooks: ((viewer: number, owner: number) => void)[] = [];
@@ -201,7 +209,7 @@ function careerData(p: PlayerRecord) {
         favouriteCardId: favouriteCardOf(p),
         ...profileSocial(s.userId, p.userId), // vistors, fans, friendState, attention, respect
         careerData: careerData(p),
-        records: [...pstatsOf(p).log].reverse().map((r) => ({ ...r, lineups: r.lineups.map((l) => ({ ...l,
+        records: [...pstatsOf(p).log].reverse().map(withTalents).map((r) => ({ ...r, lineups: r.lineups.map((l) => ({ ...l,
           nickName: /^npcName_/.test(l.nickName) ? String(table('Cfg_Language_Json')[l.nickName]?.en ?? l.nickName) : l.nickName })) })), // Battle log: newest first; tvid = battle id (replay while data/battles/tv keeps it)
         likes: (p as { likes?: number }).likes ?? 0,
         isLike: (p as { likedBy?: Record<string, string> }).likedBy?.[s.userId] === new Date().toISOString().slice(0, 10),

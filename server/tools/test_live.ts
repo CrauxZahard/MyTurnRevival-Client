@@ -16,6 +16,11 @@ const data = readUnityFS(fs.readFileSync(file)).data.toString('utf8');
 const list = fs.readFileSync(path.join(liveRoot(), 'Assetbundles', 'Android', 'updateFiles'), 'utf8').split('\n');
 const ok = v0 !== v1 && config.resVersion === v1 && data.includes(`"value":"${v1}"`) && list[0] === v1 && list.some((l) => l.startsWith('assets/hotres/cfg.bundle|'));
 console.log(`built ${v0} -> a month later ${v1}; overlay ${fs.statSync(file).size} B; version inside: ${data.includes(`"value":"${v1}"`)}; ${ok ? 'OK' : 'FAIL'}`);
+// Back to today: today's version again. Today's dates only equal the build's on the day the CDN was built (then the overlay goes);
+// any later day has its own overlay, which must carry today's version (this used to expect "removed" always and failed after
+// the build day).
 const back = refreshLive(now);
-console.log(`back to now: ${back}, overlay removed: ${!fs.existsSync(file)}`);
-process.exit(ok && back === v0 && !fs.existsSync(file) ? 0 : 1);
+const inside = fs.existsSync(file) && readUnityFS(fs.readFileSync(file)).data.toString('utf8').includes(`"value":"${back}"`);
+const backOk = back === v0 && (fs.existsSync(file) ? inside : true);
+console.log(`back to now: ${back}, overlay ${fs.existsSync(file) ? `kept, version inside: ${inside}` : 'removed'}; ${backOk ? 'OK' : 'FAIL'}`);
+process.exit(ok && backOk ? 0 : 1);
