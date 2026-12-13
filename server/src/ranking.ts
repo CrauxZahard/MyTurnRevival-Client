@@ -26,7 +26,7 @@ export function registerRanking() {
     const list = seasonBoard(mode, askedSeason((req as { month?: string }).month, mode));
     const ranks = list.slice(0, 200).map((r, i) => ({ ...r, order: i + 1 }));
     const mine = ranks.find((r) => r.userId === s.userId);
-    s.send(1442, { ranks, selfRank: mine ?? { order: 0, userId: s.userId, nickname: '', signature: '', avatar: '', rank: 0, score: 0, ty: mode === RANKED ? 5 : 7, star: 0 },
+    s.send(1442, { ranks, selfRank: mine ?? { order: 0, userId: s.userId, nickname: '', signature: '', avatar: '', rank: tierPoints(0), score: 0, ty: mode === RANKED ? 5 : 7, star: 0 },
       months: seasonList(mode).map(monthLabel), battleType: mode }, { uid: hdr.uid });
   });
 
@@ -61,7 +61,7 @@ export function registerRanking() {
     s.send(3000, {
       rankType, ranks,
       selfRank: mine ?? { order: 0, userId: s.userId, nickname: p ? shownName(p.userId, p.nickname, p) : '', signature: p?.signature ?? '', avatar: p?.avatar ?? '',
-        rank: past ? 0 : rec?.score ?? 0, score: past ? 0 : rec?.score ?? 0, ty: rankType, star: p ? arenaOf(p).stars : 0 },
+        rank: tierPoints(past ? 0 : rec?.score ?? 0), score: past ? 0 : rec?.score ?? 0, ty: rankType, star: p ? arenaOf(p).stars : 0 },
       months: mode ? seasonList(mode).map(monthLabel) : [],
       nextRefreshTime: p ? rankingMsg(p, mode || STANDARD).nextSeasonEndTime : 0, // shown as "Season ends after"
     }, { uid: hdr.uid });
@@ -103,6 +103,14 @@ export function registerRanking() {
   });
 }
 
+/**
+ * NewArenaRank.rank: the points the client picks the tier icon from. UILobbyArenaNormalRankItem only sets the icon when rank >= 1,
+ * and the list reuses its rows, so a player at 0 points (not played since the season reset) showed the icon of whoever that row
+ * showed before: ZyRule at 0 points with Blazing Sun, below an Oak player (live report 2026-12-13); the profile showed Oak. 0 and 1
+ * are the same lowest tier, and the score column shows `score`, so 1 is sent instead of 0.
+ */
+const tierPoints = (score: number) => Math.max(1, score);
+
 /** All players by score (desc) for a mode, as Protocol.NewArenaRank without order. */
 export function leaderboard(mode: number) {
   return allPlayers()
@@ -110,7 +118,7 @@ export function leaderboard(mode: number) {
       const rec = rankOf(p, mode);
       // The client reads NewArenaRank.rank as POINTS (MatchLevelModel.GetRankDataFromPoint picks the tier icon) and ty as
       // EnumRankType (7 = StandardRank -> Cfg_Rank mods 5, 5 = RankingRank -> mods 7). UILobbyArenaNormalRankItem.ShowPersonalInfo.
-      return { userId: p.userId, nickname: shownName(p.userId, p.nickname, p), signature: p.signature, avatar: p.avatar, rank: rec.score, score: rec.score,
+      return { userId: p.userId, nickname: shownName(p.userId, p.nickname, p), signature: p.signature, avatar: p.avatar, rank: tierPoints(rec.score), score: rec.score,
         ty: mode === RANKED ? 5 : 7, star: arenaOf(p).stars };
     })
     .filter((r) => r.score > 0 || r.star > 0)
@@ -142,7 +150,7 @@ function archiveSeasons(mode: number) {
     if (!rec) continue;
     const score = rec.season === prev ? rec.score : rec.season === now && (rec.lastSeason ?? prevSeason(rec.season)) === prev ? rec.lastMonthScore : 0;
     if (score <= 0) continue;
-    rows.push({ userId: p.userId, nickname: shownName(p.userId, p.nickname, p), signature: p.signature, avatar: p.avatar, rank: score, score,
+    rows.push({ userId: p.userId, nickname: shownName(p.userId, p.nickname, p), signature: p.signature, avatar: p.avatar, rank: tierPoints(score), score,
       ty: mode === RANKED ? 5 : 7, star: arenaOf(p).stars });
   }
   done[prev] = rows.sort((a, b) => b.score - a.score || b.star - a.star).slice(0, 200);
