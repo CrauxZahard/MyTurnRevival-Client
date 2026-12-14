@@ -193,3 +193,46 @@ test('skill rows reference only existing keys', () => {
   assert.equal(table('Cfg_SkillDefine_Json')[SK3].mp, 1);
   assert.equal(table('Cfg_SkillDefine_Json')[EX].skill_type, 3);
 });
+
+// ---- art ---------------------------------------------------------------------------------------------------------------------
+import fs from 'node:fs';
+import path from 'node:path';
+
+test('every asset the rows name exists (own art in content/native/heroes/h052, shared art in the project)', () => {
+  const repo = path.resolve(import.meta.dirname, '..', '..');
+  const own = path.join(repo, 'content', 'native', 'heroes', 'h052', 'Assets', 'hotres');
+  const shared = path.join(repo, 'native', 'Assets', 'hotres');
+  const rows: Record<string, unknown>[] = [
+    table('Cfg_Hero_Json')[HERO],
+    table('Cfg_Item_Json')['120252'],
+    table('Cfg_Item_Json')['127252'],
+    table('Cfg_Item_Json')['126552'],
+    table('Cfg_Portrait_Json')['552'],
+    table('Cfg_HeroSkin_Json')['1100520'],
+    ...[105210, 105220, 105230, 105240, 105250].map((id) => table('Cfg_SkillDefine_Json')[id]),
+  ];
+  const paths = new Set<string>();
+  const walk = (v: unknown) => {
+    if (typeof v === 'string' && v.startsWith('Assets/HotRes/')) paths.add(v.split('|')[0]);
+    else if (Array.isArray(v)) v.forEach(walk);
+  };
+  for (const r of rows) Object.values(r).forEach(walk);
+  assert.ok(paths.size > 10, 'collected paths');
+  // the rip turns some pictures into Sprite .asset files: a shared file counts when its name matches without the extension
+  const find = (root: string, p: string, anyExt = false) => {
+    let dir = root;
+    for (const part of p.slice('Assets/HotRes/'.length).split('/')) {
+      const stem = part.replace(/\.[^.]+$/, '').toLowerCase();
+      const hit = fs.existsSync(dir) && fs.readdirSync(dir).find((f) => f.toLowerCase() === part.toLowerCase() || (anyExt && f.toLowerCase().replace(/(_0)?\.[^.]+$/, '') === stem));
+      if (!hit) return false;
+      dir = path.join(dir, hit);
+    }
+    return true;
+  };
+  const missing = [...paths].filter((p) => {
+    if (/H052/i.test(p) && !/Char_H052_S0_X0_(Cast|C1_Cast|C2_Hit)VFX/.test(p)) return !find(own, p);
+    if (/H052/i.test(p)) return false; // VFX of H052 are not shipped (the rows use Char_H001's, see Task 4 ruling)
+    return fs.existsSync(shared) ? !find(shared, p, true) : false;
+  });
+  assert.deepEqual(missing, []);
+});
