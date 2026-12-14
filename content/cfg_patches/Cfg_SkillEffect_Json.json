@@ -719,5 +719,125 @@
   ],
   "hitAnim": "",
   "showInterval": 0.25
+ },
+ "2523001": {
+  "id": 2523001,
+  "effect_id": 105230,
+  "needShow": 0,
+  "para1": "target=skillTarget();",
+  "para2": "",
+  "para3": "self=theAtkCell();\nstates1=getCellAttr(self,states);\nd1=stateFilter(states1,stateId,EQ,105201);\nd2=stateFilter(states1,stateId,EQ,105202);\nn1=0;\nn2=0;\nif(size(d1)>0){\n  n1=getStateAttr(head(d1),nowStack);\n}\nif(size(d2)>0){\n  n2=getStateAttr(head(d2),nowStack);\n}\ntotal=n1+2*n2;\ndmg=5;\nif(total>=2){\n  dmg=10;\n}\ndamageCal(0,target,dmg,AF,all);",
+  "hitFx": [
+   "Assets/HotRes/Hero/Hero_Com_Hit_DmgSword/Hero_Com_Hit_DmgSword.prefab"
+  ],
+  "colorAnim": "red",
+  "hitAudio": [
+   "Assets/HotRes/Audio/Audio_BattleSound/Audio_BattleSound_Hit/Audio_BattleSound_Hit_DmgSword_Wav.wav"
+  ],
+  "hitAnim": "Hit",
+  "showInterval": 0.25
+ },
+ "2523002": {
+  "hitFx": [],
+  "colorAnim": "",
+  "hitAudio": [],
+  "hitAnim": "",
+  "showInterval": 0.25,
+  "needShow": 0,
+  "para2": "",
+  "id": 2523002,
+  "effect_id": 105230,
+  "para1": "target=skillTarget();",
+  "para3": "if(total>=2){\n  states1=getCellAttr(self,states);\n  states2=diff(states1,stateFilter(states1,stateId,EQ,105201));\n  states2=diff(states2,stateFilter(states2,stateId,EQ,105202));\n  setCellAttr(self,states,states2);\n  restore=1;\n  if(n2>0){\n    restore=2;\n  }\n  healCal(0,self,restore,E);\n  showHitFx(self);\n}"
+ },
+ "2524001": {
+  "id": 2524001,
+  "effect_id": 105240,
+  "needShow": 0,
+  "para1": "target=skillTarget();",
+  "para2": "",
+  "para3": "damageCal(0,target,20,AF,all);",
+  "hitFx": [
+   "Assets/HotRes/Hero/Hero_Com_Hit_DmgSword/Hero_Com_Hit_DmgSword.prefab"
+  ],
+  "colorAnim": "red",
+  "hitAudio": [
+   "Assets/HotRes/Audio/Audio_BattleSound/Audio_BattleSound_Hit/Audio_BattleSound_Hit_DmgSword_Wav.wav"
+  ],
+  "hitAnim": "Hit",
+  "showInterval": 0.25
+ },
+ "2524002": {
+  "hitFx": [],
+  "colorAnim": "",
+  "hitAudio": [],
+  "hitAnim": "",
+  "showInterval": 0.25,
+  "needShow": 0,
+  "para2": "",
+  "id": 2524002,
+  "effect_id": 105240,
+  "para1": "target=skillTarget();",
+  "para3": "self=theAtkCell();\ngain=2;\nif(getCellAttr(target,hpNow)<=0){\n  gain=3;\n}\naddState(self,105201,gain);\nshowHitFx(self);"
+ },
+ "2525001": {
+  "hitFx": [],
+  "colorAnim": "",
+  "hitAudio": [],
+  "hitAnim": "",
+  "showInterval": 0.25,
+  "needShow": 0,
+  "para2": "",
+  "id": 2525001,
+  "effect_id": 105250,
+  "para1": "target=theAtkCell();",
+  "para3": "hpMax=getCellAttr(target,hpMax);\nhpNow=getCellAttr(target,hpNow);\nk=toInt(5*(hpMax-hpNow)/hpMax);\nif(k>0){\n  healCal(0,target,toCeil(hpMax*k/10),E);\n}\naddState(target,105202,1+k);\nshowHitFx(target);"
+ },
+ "2522001": {
+  "id": 2522001,
+  "effect_id": 105220,
+  "needShow": 0,
+  "para1": "target=skillTarget();",
+  "para2": "",
+  "para3": "for(t:liveDefCells()){\n  damageCal(0,t,40,AF,all);\n}",
+  "hitFx": [
+   "Assets/HotRes/Hero/Hero_Com_Hit_DmgSword/Hero_Com_Hit_DmgSword.prefab"
+  ],
+  "colorAnim": "red",
+  "hitAudio": [
+   "Assets/HotRes/Audio/Audio_BattleSound/Audio_BattleSound_Hit/Audio_BattleSound_Hit_DmgSword_Wav.wav"
+  ],
+  "hitAnim": "Hit",
+  "showInterval": 0.25
+ },
+ "2522002": {
+  "id": 2522002,
+  "effect_id": 105220,
+  "needShow": 0,
+  "para1": "target=skillTarget();",
+  "para2": "",
+  "para3": "left=cellSort(liveDefCells(),hpNow,DESC);\nif(size(left)>0){\n  damageCal(0,head(left),10,AF,all);\n}",
+  "hitFx": [
+   "Assets/HotRes/Hero/Hero_Com_Hit_DmgSword/Hero_Com_Hit_DmgSword.prefab"
+  ],
+  "colorAnim": "red",
+  "hitAudio": [
+   "Assets/HotRes/Audio/Audio_BattleSound/Audio_BattleSound_Hit/Audio_BattleSound_Hit_DmgSword_Wav.wav"
+  ],
+  "hitAnim": "Hit",
+  "showInterval": 0.25
+ },
+ "2522003": {
+  "hitFx": [],
+  "colorAnim": "",
+  "hitAudio": [],
+  "hitAnim": "",
+  "showInterval": 0.25,
+  "needShow": 0,
+  "para2": "",
+  "id": 2522003,
+  "effect_id": 105220,
+  "para1": "target=theAtkCell();",
+  "para3": "addState(target,105202,2);\naddState(target,22,1);\nshowHitFx(target);"
  }
 }
