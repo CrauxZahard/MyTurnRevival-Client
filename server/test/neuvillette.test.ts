@@ -37,3 +37,15 @@ test('economy rows exist', () => {
   assert.equal(table('Cfg_HeroStory_Json')['1100520']?.heroId, 110052);
   assert.ok(table('Cfg_Portrait_Json')['552']);
 });
+
+test('droplet states', () => {
+  for (const id of ['105201', '105202']) {
+    const s = table('Cfg_SkillState_Json')[id];
+    assert.ok(s, `state ${id} missing`);
+    assert.ok(Number(s.stack_limit) >= 99, 'stack cap');
+    assert.equal(s.duration, -1);
+    assert.equal(s.dead_clear, 1);
+    assert.ok(table('Cfg_Language_Json')[String(s.name_language)]?.en, 'state name text');
+    assert.ok(table('Cfg_Language_Json')[String(s.desc_language)]?.en, 'state desc text');
+  }
+});
