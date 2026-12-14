@@ -51,6 +51,13 @@ if ($Step -in @('fmod', 'import') -and (Test-Path $asmdef)) {
 }
 try {
     $p = Start-Process -FilePath $Unity -ArgumentList $quoted -PassThru -Wait -WindowStyle Hidden
+    if ($Step -eq 'fmod' -and $p.ExitCode -eq 0) {
+        # second run: FMODUnity is compiled now; let the Editor migrate and save the FMOD settings (FmodSetup.Finish)
+        $log2 = Join-Path $logs 'unity_fmod_finish.log'
+        $q2 = '-batchmode -nographics -quit -projectPath "' + (Join-Path $root 'native') + '" -executeMethod Revival.Pipeline.FmodSetup.Finish -logFile "' + $log2 + '"'
+        $p = Start-Process -FilePath $Unity -ArgumentList $q2 -PassThru -Wait -WindowStyle Hidden
+        if (Test-Path $log2) { Get-Content $log2 | Where-Object { $_ -match '\[Pipeline|error CS|Exception' } | Select-Object -Last 10 }
+    }
 } finally {
     if ($null -ne $asmdefText) { [IO.File]::WriteAllText($asmdef, $asmdefText) }
 }

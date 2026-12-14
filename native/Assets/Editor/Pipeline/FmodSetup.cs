@@ -7,8 +7,8 @@
 //    %APPDATA%\Unity\Asset Store-5.x\FMOD\Editor ExtensionsAudio\FMOD for Unity 202.unitypackage. fmod.com offers the same)
 //
 // What goes in: the whole package (runtime, editor integration, Timeline, Resonance addon) with its own FMODUnity.asmdef (Game
-// references it), but only the Windows and Android native libraries (the other platforms' libs and the integration's generated
-// staging/ folder are left out; the editor integration stages libraries itself). The FMOD runtime is in the player/shell, not in the
+// references it), but only the Windows and Android native libraries (the other platforms' libs and staging/ are left out, except the
+// logging fmodstudioL.dll the Editor itself needs). The FMOD runtime is in the player/shell, not in the
 // hot-update assembly: HybridCLR does not run P/Invoke from hot-update code.
 // Added: Resources/FMODStudioSettings.asset = the original's settings (decoded from the 2.1 player data: project "MytrunFmod",
 // BankLoadType None: the game loads its banks itself from the bundles). They are written in the legacy lists of FMOD 2.00; FMOD for
@@ -33,7 +33,8 @@ namespace Revival.Pipeline
         static string Dest => Path.Combine(Pipe.Native, "Assets", "Plugins", "FMOD");
 
         const string Prefix = "Assets/Plugins/FMOD/";
-        // not installed: native libraries of other platforms (the Windows and Android ones stay), generated staging/, old libs
+        // not installed: native libraries of other platforms (the Windows and Android ones stay), the integration's staging/ folder
+        // (except the one file below), old libs
         static readonly string[] Skip =
         {
             "platforms/mac/lib/", "platforms/ios/lib/", "platforms/html5/lib/", "platforms/tvos/lib/", "platforms/visionos/lib/",
@@ -47,10 +48,12 @@ namespace Revival.Pipeline
         // Values: int, string, (platform, value)[] or string[].
         static (int Platform, object Value)[] Pv(params (int, object)[] a) => a.Select(x => (x.Item1, x.Item2)).ToArray();
 
+        // HasSourceProject 0 and no project/bank paths here (the original: project "MytrunFmod"): the port has no FMOD Studio project,
+        // and with the paths set the Editor watches the missing build folder and logs errors.
         static readonly (string Key, object Value)[] OriginalSettings =
         {
-            ("HasSourceProject", 1), ("HasPlatforms", 1), ("sourceProjectPath", "MytrunFmod/Mytrun Fmod.fspro"),
-            ("sourceBankPath", "MytrunFmod\\Build"), ("SourceBankPathUnformatted", ""), ("AutomaticEventLoading", 0),
+            ("HasSourceProject", 0), ("HasPlatforms", 1), ("sourceProjectPath", ""),
+            ("sourceBankPath", ""), ("SourceBankPathUnformatted", ""), ("AutomaticEventLoading", 0),
             ("BankLoadType", 2), ("AutomaticSampleLoading", 0), ("EncryptionKey", ""), ("ImportType", 0), ("TargetAssetPath", "FmodAudio"),
             ("LoggingLevel", 2),
             ("SpeakerModeSettings", Pv((2, 3), (20, 3))),
@@ -71,6 +74,23 @@ namespace Revival.Pipeline
             }),
             ("BanksToLoad", new string[0]), ("LiveUpdatePort", 9264),
         };
+
+        /// <summary>Second step of "pipeline.ps1 fmod", in its own Unity run (FMODUnity is only compiled after Install): loading
+        /// the settings asset in the Editor migrates the legacy lists into FMOD 2.02's platform objects (and their properties,
+        /// e.g. the output type); this saves that. Unsaved, Play Mode reads the asset again without them and FMOD fails to
+        /// initialise (ArgumentNullException in Platform.GetOutputType).</summary>
+        [MenuItem("Revival/Pipeline/FMOD: save migrated settings")]
+        public static void Finish()
+        {
+            Type t = Type.GetType("FMODUnity.Settings, FMODUnity");
+            if (t == null) { Pipe.Fail("FMODUnity.Settings not found: run the fmod step first, and let Unity compile it"); return; }
+            var inst = t.GetProperty("Instance", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)?.GetValue(null) as UnityEngine.Object;
+            if (inst == null) { Pipe.Fail("FMODUnity.Settings.Instance is null"); return; }
+            EditorUtility.SetDirty(inst);
+            AssetDatabase.SaveAssets();
+            var platforms = t.GetField("Platforms")?.GetValue(inst) as System.Collections.ICollection;
+            Pipe.Log("FMOD: settings saved (" + AssetDatabase.GetAssetPath(inst) + ", " + (platforms?.Count ?? 0) + " platforms)");
+        }
 
         static string YamlStr(string s)
         {
@@ -120,6 +140,12 @@ namespace Revival.Pipeline
             return new TarInputStream(new GZipInputStream(fs), Encoding.UTF8);
         }
 
+        // The Editor loads the logging library (fmodstudioL.dll). The package ships it in staging/, disabled everywhere; the editor
+        // integration moves it next to fmodstudio.dll in a multi-step update that does not run in batch mode. It is put there here:
+        // platforms/win/lib/x86_64/fmodstudioL.dll, for the Editor only (the Windows player uses fmodstudio.dll).
+        const string StagedWinLib = "staging/win/lib/x86_64/fmodstudioL.dll";
+        const string WinLib = "platforms/win/lib/x86_64/fmodstudioL.dll";
+
         static string MetaGuid(string metaFile)
         {
             foreach (string line in File.ReadLines(metaFile))
@@ -127,7 +153,7 @@ namespace Revival.Pipeline
             return DefaultSettingsGuid;
         }
 
-        static bool WantedPath(string path) => path.StartsWith(Prefix, StringComparison.Ordinal) && !Skip.Any(k => path.Substring(Prefix.Length).StartsWith(k, StringComparison.Ordinal));
+        static bool WantedPath(string path) => path.StartsWith(Prefix, StringComparison.Ordinal) && (path.Substring(Prefix.Length) == StagedWinLib || !Skip.Any(k => path.Substring(Prefix.Length).StartsWith(k, StringComparison.Ordinal)));
 
         // "<guid>/asset.meta" -> (guid, "asset.meta"); null for anything else
         static bool Split(string entryName, out string guid, out string file)
@@ -186,6 +212,7 @@ namespace Revival.Pipeline
             {
                 if (!hasAsset.Contains(kv.Key) || !WantedPath(kv.Value)) continue;
                 string rel = kv.Value.Substring(Prefix.Length);
+                if (rel == StagedWinLib) rel = WinLib;
                 if (rel.Split('/').Contains("..")) Pipe.Fail(pkg + ": unsafe path " + kv.Value);
                 wanted[kv.Key] = Path.Combine(dest, rel.Replace('/', Path.DirectorySeparatorChar));
             }
@@ -206,6 +233,18 @@ namespace Revival.Pipeline
                     using (var fs = File.Create(dst)) tar.CopyEntryContents(fs);
                 }
             }
+
+            // the Editor's fmodstudioL.dll: importer settings of fmodstudio.dll (Editor on), minus the Windows player
+            string lib = Path.Combine(dest, WinLib.Replace('/', Path.DirectorySeparatorChar));
+            string plain = Path.Combine(Path.GetDirectoryName(lib), "fmodstudio.dll.meta");
+            if (File.Exists(lib) && File.Exists(plain))
+            {
+                string meta = File.ReadAllText(plain);
+                meta = System.Text.RegularExpressions.Regex.Replace(meta, @"^guid: .*$", "guid: a5b20e5cddf68ce4f8061b9269db1090", System.Text.RegularExpressions.RegexOptions.Multiline);
+                meta = System.Text.RegularExpressions.Regex.Replace(meta, @"(    Win64:\r?\n      enabled: )1", "${1}0");
+                File.WriteAllText(lib + ".meta", meta);
+            }
+            else Pipe.Fail(lib + ": fmodstudioL.dll or fmodstudio.dll.meta missing (FMOD for Unity package)");
 
             // Android: RuntimeUtils.EnforceLibraryOrder gets a first step that loads libfmod/libfmodstudio through
             // native/Assets/Plugins/Android/NativeLibs.java. FMOD's own Java init and JNI side load libraries with
