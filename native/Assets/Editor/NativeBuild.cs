@@ -30,7 +30,7 @@ public static class NativeBuild
     const string BundleMapFile = "BundleMap.json";
     const string ManifestName = "Android";
 
-    static string Arg(string name, string def = null)
+    internal static string Arg(string name, string def = null)
     {
         var a = Environment.GetCommandLineArgs();
         int i = Array.IndexOf(a, name);
@@ -283,59 +283,68 @@ public static class NativeBuild
     public static void ApplyCompressionSettings()
     {
         int textures = 0, bc1 = 0, audios = 0, models = 0;
-        foreach (string guid in AssetDatabase.FindAssets("", new[] { "Assets/hotres" }))
+        // -compressionRoot <Assets/...> limits the pass to a folder (tests); default: all hotres assets
+        string root = Arg("-compressionRoot", "Assets/hotres");
+        // one asset database refresh for the whole pass: SaveAndReimport() inside the loop refreshed the database (about 2.4 s with the
+        // 32k assets of hotres) after every single asset
+        AssetDatabase.StartAssetEditing();
+        try
         {
-            string path = AssetDatabase.GUIDToAssetPath(guid);
-            AssetImporter imp = AssetImporter.GetAtPath(path);
-            if (imp is TextureImporter tex)
+            foreach (string guid in AssetDatabase.FindAssets("", new[] { root }))
             {
-                if (tex.textureType == TextureImporterType.NormalMap || tex.textureCompression == TextureImporterCompression.Uncompressed) continue;
-                bool changed = false;
-                var android = tex.GetPlatformTextureSettings("Android");
-                if (!android.overridden || !android.crunchedCompression)
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                AssetImporter imp = AssetImporter.GetAtPath(path);
+                if (imp is TextureImporter tex)
                 {
-                    android.overridden = true;
-                    android.crunchedCompression = true;
-                    android.compressionQuality = 50;
-                    tex.SetPlatformTextureSettings(android);
-                    changed = true;
+                    if (tex.textureType == TextureImporterType.NormalMap || tex.textureCompression == TextureImporterCompression.Uncompressed) continue;
+                    bool changed = false;
+                    var android = tex.GetPlatformTextureSettings("Android");
+                    if (!android.overridden || !android.crunchedCompression)
+                    {
+                        android.overridden = true;
+                        android.crunchedCompression = true;
+                        android.compressionQuality = 50;
+                        tex.SetPlatformTextureSettings(android);
+                        changed = true;
+                    }
+                    var win = tex.GetPlatformTextureSettings("Standalone");
+                    bool hasAlpha = tex.DoesSourceTextureHaveAlpha();
+                    TextureImporterFormat winFormat = hasAlpha ? win.format : TextureImporterFormat.DXT1;
+                    if (!win.overridden || !win.crunchedCompression || win.format != winFormat)
+                    {
+                        win.overridden = true;
+                        win.crunchedCompression = true;
+                        win.compressionQuality = 50;
+                        win.format = winFormat;
+                        tex.SetPlatformTextureSettings(win);
+                        changed = true;
+                        if (!hasAlpha) bc1++;
+                    }
+                    if (changed) { tex.SaveAndReimport(); textures++; }
                 }
-                var win = tex.GetPlatformTextureSettings("Standalone");
-                bool hasAlpha = tex.DoesSourceTextureHaveAlpha();
-                TextureImporterFormat winFormat = hasAlpha ? win.format : TextureImporterFormat.DXT1;
-                if (!win.overridden || !win.crunchedCompression || win.format != winFormat)
+                else if (imp is AudioImporter aud && path.ToLowerInvariant().Contains("/vocal/"))
                 {
-                    win.overridden = true;
-                    win.crunchedCompression = true;
-                    win.compressionQuality = 50;
-                    win.format = winFormat;
-                    tex.SetPlatformTextureSettings(win);
-                    changed = true;
-                    if (!hasAlpha) bc1++;
+                    var s = aud.defaultSampleSettings;
+                    if (s.sampleRateSetting != AudioSampleRateSetting.OverrideSampleRate || s.sampleRateOverride != 22050)
+                    {
+                        s.compressionFormat = AudioCompressionFormat.Vorbis;
+                        s.sampleRateSetting = AudioSampleRateSetting.OverrideSampleRate;
+                        s.sampleRateOverride = 22050;
+                        aud.defaultSampleSettings = s;
+                        aud.forceToMono = true;
+                        aud.SaveAndReimport();
+                        audios++;
+                    }
                 }
-                if (changed) { tex.SaveAndReimport(); textures++; }
-            }
-            else if (imp is AudioImporter aud && path.ToLowerInvariant().Contains("/vocal/"))
-            {
-                var s = aud.defaultSampleSettings;
-                if (s.sampleRateSetting != AudioSampleRateSetting.OverrideSampleRate || s.sampleRateOverride != 22050)
+                else if (imp is ModelImporter model && model.meshCompression == ModelImporterMeshCompression.Off)
                 {
-                    s.compressionFormat = AudioCompressionFormat.Vorbis;
-                    s.sampleRateSetting = AudioSampleRateSetting.OverrideSampleRate;
-                    s.sampleRateOverride = 22050;
-                    aud.defaultSampleSettings = s;
-                    aud.forceToMono = true;
-                    aud.SaveAndReimport();
-                    audios++;
+                    model.meshCompression = ModelImporterMeshCompression.Medium;
+                    model.SaveAndReimport();
+                    models++;
                 }
-            }
-            else if (imp is ModelImporter model && model.meshCompression == ModelImporterMeshCompression.Off)
-            {
-                model.meshCompression = ModelImporterMeshCompression.Medium;
-                model.SaveAndReimport();
-                models++;
             }
         }
+        finally { AssetDatabase.StopAssetEditing(); }
         Debug.Log($"[NativeBuild] compression settings: {textures} textures crunched ({bc1} of them DXT1 on Windows), {audios} vocal clips resampled to 22050 Hz, {models} models mesh-compressed");
     }
 
