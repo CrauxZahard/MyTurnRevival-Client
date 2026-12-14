@@ -365,6 +365,25 @@ test('Aether\'s basic Attack card is a normal Attack', () => {
   assert.equal(d.enemy[0].hpNow, 100 - Number(lv(HERO, 1).attack));
 });
 
+test('second skin "Outlander" (S0_X1): a row, a shop item that grants it, texts', () => {
+  const skins = table('Cfg_HeroSkin_Json');
+  const lang = table('Cfg_Language_Json');
+  const row = skins['1100531'];
+  assert.equal(row.heroId, HERO);
+  assert.equal(row.isActive, 1);
+  assert.ok(Number(row.order) > Number(skins['1100530'].order));
+  assert.match(String(row.model), /Char_H053_S0_X1_Bip\.prefab$/);
+  assert.match(String(row.uiem), /CharL_Multiple_H053_S0_X1\.png\|1$/);
+  const item = table('Cfg_Item_Json')[String(row.itemId)];
+  assert.ok(!baseTable('Cfg_Item_Json')[String(row.itemId)], 'item id is new');
+  assert.equal(item.itemType, 8);
+  assert.equal(item.para1, 1100531);
+  for (const k of [row.skinName_language, row.tips_language, item.itemName_language, item.itemDesc_language, item.itemUnlock_language]) {
+    assert.ok(String(lang[String(k)]?.en ?? '').length > 0, `text ${k}`);
+  }
+  assert.ok(skins['1100530'].model !== row.model, 'own model');
+});
+
 // ---- art ---------------------------------------------------------------------------------------------------------------------
 test('every asset the rows name exists (own art in content/native/heroes/h053, shared art in the project)', () => {
   const repo = path.resolve(import.meta.dirname, '..', '..');
@@ -373,7 +392,7 @@ test('every asset the rows name exists (own art in content/native/heroes/h053, s
   const item = table('Cfg_Item_Json');
   const rows: Record<string, unknown>[] = [
     table('Cfg_Hero_Json')[String(HERO)], item['120253'], item['127253'], item[String(item['120253'].para2)],
-    table('Cfg_Portrait_Json')[String(item[String(item['120253'].para2)].para1)], table('Cfg_HeroSkin_Json')['1100530'],
+    table('Cfg_Portrait_Json')[String(item[String(item['120253'].para2)].para1)], table('Cfg_HeroSkin_Json')['1100530'], table('Cfg_HeroSkin_Json')['1100531'], item['120398'],
     ...[ATK, GENESIS, UNWRITTEN, IRMINSUL, POWER].map((id) => table('Cfg_SkillDefine_Json')[id]),
     ...Object.values(table('Cfg_SkillEffect_Json')).filter((r) => Number(r.effect_id) >= 105300 && Number(r.effect_id) < 105400),
   ];

@@ -1,7 +1,8 @@
 """Aether (H053) art: cuts the user's two sheets into the Unity files the game loads for a hero.
 
-Reads  content/native/aether_sheet.png   (four poses on a transparent background: idle top-left, hit top-right,
-                                          attack bottom-left, cast bottom-right)
+Reads  content/native/aether_sheet.png   (skin S0_X0, 1312x1199: four poses on a transparent background: idle top-left, hit
+                                          top-right, attack bottom-left, cast bottom-right)
+       content/native/aether_sheet_s1.png (skin S0_X1, 1536x1024, the same four poses in a 2x2 grid of equal cells)
        content/native/aether_skills.png  (four skill icons: Unwritten Destiny TL, Irminsul Rejection TR,
                                           Power Beyond This World BL, Genesis BR)
        and, as templates, files of the imported project (native/Assets/hotres, git-ignored: run the Import first).
@@ -25,14 +26,17 @@ import make_char_art as m  # noqa: E402
 ROOT = m.ROOT
 SHEET = ROOT / "content/native/aether_sheet.png"
 SKILLS = ROOT / "content/native/aether_skills.png"
+SHEET_S1 = ROOT / "content/native/aether_sheet_s1.png"
 m.H = H = "H053"
-m.CHAR = CHAR = f"Char_{H}_S0_X0"
 m.OUT = OUT = ROOT / "content/native/heroes/h053/Assets/hotres"
 
 CELL_W, CELL_H = 700, 500
 PPU = m.PPU
 # (x0, y0, x1, y1) of each pose in the sheet (split at 656, 599)
 POSES = {"Idle": (0, 0, 656, 599), "Hit": (656, 0, 1312, 599), "Atk": (0, 599, 656, 1199), "Cast": (656, 599, 1312, 1199)}
+POSES_S1 = {"Idle": (0, 0, 768, 512), "Hit": (768, 0, 1536, 512), "Atk": (0, 512, 768, 1024), "Cast": (768, 512, 1536, 1024)}
+# (variant suffix, sheet, pose boxes): the skins of the hero, X0 is the default one
+SKINS = (("X0", SHEET, POSES), ("X1", SHEET_S1, POSES_S1))
 # skill icon quadrants (x0, y0, x1, y1)
 ICONS = {"C1": (0, 0, 768, 512), "C2": (768, 0, 1536, 512), "C3": (0, 512, 768, 1024), "EX": (768, 512, 1536, 1024)}
 
@@ -61,24 +65,21 @@ def clean(im: Image.Image) -> Image.Image:
     return Image.fromarray(a)
 
 
-def main() -> None:
-    sheet = m.solid_alpha(Image.open(SHEET).convert("RGBA"))
-    icons = Image.open(SKILLS).convert("RGBA")
-    if OUT.parent.parent.exists():
-        shutil.rmtree(OUT.parent.parent)
+def build_skin(variant: str, sheet_path: Path, boxes: dict) -> Image.Image:
+    """One skin: four pose sprites + Bip prefab/asset + illustration, CharL and CharM portraits. Returns the idle pose."""
+    CHAR = f"Char_{H}_S0_{variant}"
+    sheet = m.solid_alpha(Image.open(sheet_path).convert("RGBA"))
 
     # ---- four pose sprites: one scale for all, feet on the same baseline, centred ------------------------------------------
-    crops = {p: trimmed(clean(sheet.crop(b))) for p, b in POSES.items()}
+    crops = {p: trimmed(clean(sheet.crop(b))) for p, b in boxes.items()}
     scale = min(490 / crops["Idle"].height * 0.97, 490 / max(c.height for c in crops.values()), 690 / max(c.width for c in crops.values()))
     char_dir = f"char/char_{H.lower()}_s0"
     bundle = f"assets/hotres/{char_dir}"
-    poses: dict[str, Image.Image] = {}
     guids: dict[str, str] = {}
     for pose, c in crops.items():
         c = c.resize((round(c.width * scale), round(c.height * scale)), Image.LANCZOS)
         cell = Image.new("RGBA", (CELL_W, CELL_H), (0, 0, 0, 0))
         cell.alpha_composite(c, ((CELL_W - c.width) // 2, CELL_H - c.height - 4))
-        poses[pose] = cell
         rel = f"{char_dir}/{CHAR}_{pose}.png"
         m.save_png(cell, rel)
         guids[pose] = m.guid_of(rel)
@@ -100,33 +101,45 @@ def main() -> None:
 
     idle = crops["Idle"]
 
+    def portrait_meta(src: str, old: str, rel: str) -> str:
+        return m.renamed_meta(src, old, rel).replace("_S0_X0", f"_S0_{variant}")
+
     # ---- illustration 600x780 ----------------------------------------------------------------------------------------------
     ill = Image.new("RGBA", (600, 780), (0, 0, 0, 0))
     art = m.fit(idle, 580, 760)
     ill.alpha_composite(art, ((600 - art.width) // 2, 780 - art.height - 8))
-    rel = f"sglpic/sglpic_illustration/SglPic_Illustration_{H}_S0_X0.png"
+    rel = f"sglpic/sglpic_illustration/SglPic_Illustration_{H}_S0_{variant}.png"
     m.save_png(ill, rel)
-    m.write_text(OUT / (rel + ".meta"), m.renamed_meta("sglpic/sglpic_illustration/SglPic_Illustration_H001_S0_X0.png.meta", "H001", rel))
+    m.write_text(OUT / (rel + ".meta"), portrait_meta("sglpic/sglpic_illustration/SglPic_Illustration_H001_S0_X0.png.meta", "H001", rel))
 
     # ---- CharL 1024x1024 ---------------------------------------------------------------------------------------------------
     big = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0))
     k = 940 / idle.height
     art = idle.resize((round(idle.width * k), round(idle.height * k)), Image.LANCZOS)
     big.alpha_composite(art, ((1024 - art.width) // 2, 1024 - art.height - 40))
-    rel = f"sglpic/sglpic_charl/SglPic_CharL_Multiple_{H}_S0_X0.png"
+    rel = f"sglpic/sglpic_charl/SglPic_CharL_Multiple_{H}_S0_{variant}.png"
     m.save_png(big, rel)
-    m.write_text(OUT / (rel + ".meta"), m.renamed_meta("sglpic/sglpic_charl/SglPic_CharL_Multiple_H051_S0_X0.png.meta", "H051", rel))
+    m.write_text(OUT / (rel + ".meta"), portrait_meta("sglpic/sglpic_charl/SglPic_CharL_Multiple_H051_S0_X0.png.meta", "H051", rel))
 
     # ---- CharM 256x256: head and shoulders (upper ~40% of the idle pose) ------------------------------------------------------
-    head = idle.crop((0, 0, idle.width, round(idle.height * 0.42)))
-    head = trimmed(head)
+    head = trimmed(idle.crop((0, 0, idle.width, round(idle.height * 0.42))))
     face = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
     s = min(240 / head.width, 240 / head.height)
     head = head.resize((round(head.width * s), round(head.height * s)), Image.LANCZOS)
     face.alpha_composite(head, ((256 - head.width) // 2, 8))
-    rel = f"sglpic/sglpic_charm/SglPic_CharM_Multiple_{H}_S0_X0.png"
+    rel = f"sglpic/sglpic_charm/SglPic_CharM_Multiple_{H}_S0_{variant}.png"
     m.save_png(face, rel)
-    m.write_text(OUT / (rel + ".meta"), m.renamed_meta("sglpic/sglpic_charm/SglPic_CharM_Multiple_H051_S0_X0.png.meta", "H051", rel))
+    m.write_text(OUT / (rel + ".meta"), portrait_meta("sglpic/sglpic_charm/SglPic_CharM_Multiple_H051_S0_X0.png.meta", "H051", rel))
+    print(f"skin {variant}: scale {scale:.3f}")
+    return idle
+
+
+def main() -> None:
+    icons = Image.open(SKILLS).convert("RGBA")
+    if OUT.parent.parent.exists():
+        shutil.rmtree(OUT.parent.parent)
+    for variant, sheet_path, boxes in SKINS:
+        build_skin(variant, sheet_path, boxes)
 
     # ---- skill cards 512x256: the icon in the template's sprite rect, on a gold/violet panel -------------------------------------
     for card in ("C1", "C2", "C3"):
@@ -149,7 +162,7 @@ def main() -> None:
         m.save_png(im, rel)
         m.write_text(OUT / (rel + ".meta"),
                      m.single_meta(rel, f"assets/hotres/{rel[:-4]}".lower(), f"SglPic_Card_{H}{card}_0", (x, y, w, h), 120.0))
-    print("wrote", OUT, "scale", round(scale, 3))
+    print("wrote", OUT)
 
 
 if __name__ == "__main__":
