@@ -121,7 +121,11 @@ tools\native_build.ps1 ... -Platforms android                            one pla
 - `--server <url>` / `--cdn <url>`: the server baked into the content / the CDN baked into the apps. Without them they point
   at the local test server and dev CDN. Release builds: see [LAUNCH.md](LAUNCH.md) (`--package com.eclip5e.myturn --sign`).
 - Config only: `tools\pipeline.ps1 fastupdate` (seconds, no Unity; LAUNCH.md "Later updates").
-- A content build takes ~6 minutes per platform, a shell build ~25 (it rebuilds the content and HybridCLR's AOT data).
+- A content build takes about 2.5 minutes per platform when little changed (147 s measured on Windows; 4-6 minutes with cold caches, e.g. after a
+  Game.dll change or an Unity restart), a shell build ~25 (it rebuilds the content and HybridCLR's AOT data; not re-measured). Each step logs
+  `[NativeBuild][time] <step>: <s>`, and `tools\native_build.ps1` prints them. After a fresh checkout or a big re-import the compression pass reimports the
+  changed assets in one batch (before it refreshed Unity's database once per asset, hours for all of hotres). To prove a build change left the
+  output alone, compare `updateFiles` before and after with `tools\compare_lists.ps1 -SkipFirstLine`.
   Batch changes and build once.
 - Bump `Entry.GameCodeVersion` whenever game code changes: the log shows it (`[Game] content ..., code p1-NN`), so you can
   see which code a device runs.
