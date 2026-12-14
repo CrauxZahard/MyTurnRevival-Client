@@ -123,7 +123,9 @@ function Invoke-Unity([string]$Step, [string]$Target, [string[]]$UnityArgs) {
     if (Test-Path -LiteralPath $log) { $text = Get-Content -Raw -Encoding UTF8 -LiteralPath $log }
     $lines = $text -split "`r?`n"
     $errors = @($lines | Where-Object { $_ -match 'error CS\d+' } | ForEach-Object { $_.TrimEnd() } | Sort-Object -Unique)
-    @($lines | Where-Object { $_.Contains('[NativeBuild]') } | Select-Object -Last 3) | ForEach-Object { Write-Host ('    ' + $_.Trim()) }
+    # every per-step timing (BuildTimer), then the last lines of the build's own summary
+    @($lines | Where-Object { $_.Contains('[NativeBuild][time]') }) | ForEach-Object { Write-Host ('    ' + $_.Trim()) }
+    @($lines | Where-Object { $_.Contains('[NativeBuild]') -and -not $_.Contains('[NativeBuild][time]') } | Select-Object -Last 3) | ForEach-Object { Write-Host ('    ' + $_.Trim()) }
     if ($rc -ne 0 -or $errors.Count -gt 0) {
         $errors | Select-Object -First 20 | ForEach-Object { Write-Host ('    ' + $_) }
         Fail "$Step for $Target failed (exit $rc), see $log"

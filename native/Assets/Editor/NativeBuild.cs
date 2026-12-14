@@ -370,31 +370,34 @@ public static class NativeBuild
         Directory.CreateDirectory(dir);
 
         // 1. hot-update code
-        CompileDllCommand.CompileDll(target);
+        using (BuildTimer.Step("compile Game.dll")) CompileDllCommand.CompileDll(target);
         string dllDir = HybridCLR.SettingsUtil.GetHotUpdateDllsOutputDirByTarget(target);
         File.Copy(Path.Combine(dllDir, "Game.dll"), Path.Combine(dir, "Game.dll.bytes"));
 
         // 2. AOT metadata for generics used by hot code (IL2CPP); comes from the last shell build of this target
         var aot = new List<string>();
-        string stripDir = HybridCLR.SettingsUtil.GetAssembliesPostIl2CppStripDir(target);
-        string refs = "Assets/" + HybridCLRSettings.instance.outputAOTGenericReferenceFile;
-        if (File.Exists(refs) && Directory.Exists(stripDir))
+        using (BuildTimer.Step("aot metadata"))
         {
-            Directory.CreateDirectory(Path.Combine(dir, "aot"));
-            foreach (Match m in Regex.Matches(File.ReadAllText(refs), "\"([\\w.]+\\.dll)\""))
+            string stripDir = HybridCLR.SettingsUtil.GetAssembliesPostIl2CppStripDir(target);
+            string refs = "Assets/" + HybridCLRSettings.instance.outputAOTGenericReferenceFile;
+            if (File.Exists(refs) && Directory.Exists(stripDir))
             {
-                string src = Path.Combine(stripDir, m.Groups[1].Value);
-                if (!File.Exists(src)) continue;
-                string name = "aot/" + m.Groups[1].Value + ".bytes";
-                File.Copy(src, Path.Combine(dir, name), true);
-                aot.Add(name);
+                Directory.CreateDirectory(Path.Combine(dir, "aot"));
+                foreach (Match m in Regex.Matches(File.ReadAllText(refs), "\"([\\w.]+\\.dll)\""))
+                {
+                    string src = Path.Combine(stripDir, m.Groups[1].Value);
+                    if (!File.Exists(src)) continue;
+                    string name = "aot/" + m.Groups[1].Value + ".bytes";
+                    File.Copy(src, Path.Combine(dir, name), true);
+                    aot.Add(name);
+                }
             }
+            else Debug.LogWarning("[NativeBuild] no AOT metadata yet (build the shell for this target first)");
         }
-        else Debug.LogWarning("[NativeBuild] no AOT metadata yet (build the shell for this target first)");
 
         // 3. bundles
-        SyncMaterialKeywords();
-        ApplyCompressionSettings();
+        using (BuildTimer.Step("material keywords")) SyncMaterialKeywords();
+        using (BuildTimer.Step("compression settings")) ApplyCompressionSettings();
         var map = (Dictionary<string, object>)MiniJson(File.ReadAllText(Path.Combine(ProjectDir, BundleMapFile)));
         // every asset is named by the lowercased path the original bundle listed it under (native/AssetNames.json where
         // the rip changed its extension: .wav -> .ogg, sprite .png -> .asset, .mp4 -> .m4v), which the game loads it by
@@ -416,19 +419,23 @@ public static class NativeBuild
         }).ToArray();
         var tmp = Path.Combine(BuildRoot, "bundles", PlatformFolder(target) + "-out", ManifestName);
         Directory.CreateDirectory(tmp);
-        var manifest = BuildPipeline.BuildAssetBundles(tmp, builds, BuildAssetBundleOptions.ChunkBasedCompression, target);
+        AssetBundleManifest manifest;
+        using (BuildTimer.Step("bundles (BuildAssetBundles)"))
+            manifest = BuildPipeline.BuildAssetBundles(tmp, builds, BuildAssetBundleOptions.ChunkBasedCompression, target);
         if (manifest == null) throw new Exception("bundle build failed");
-        foreach (var b in manifest.GetAllAssetBundles().Append(ManifestName))
-        {
-            string dst = Path.Combine(dir, b);
-            Directory.CreateDirectory(Path.GetDirectoryName(dst));
-            File.Copy(Path.Combine(tmp, b), dst, true);
-        }
+        using (BuildTimer.Step("copy bundles"))
+            foreach (var b in manifest.GetAllAssetBundles().Append(ManifestName))
+            {
+                string dst = Path.Combine(dir, b);
+                Directory.CreateDirectory(Path.GetDirectoryName(dst));
+                File.Copy(Path.Combine(tmp, b), dst, true);
+            }
 
         // 3a. asset -> bundle index (lowercased asset path, tab, bundle name) for AssetBundleManager: the game learns an
         //     asset's bundle only once that bundle is loaded, so an asset whose bundle no earlier step loaded was not found
-        File.WriteAllLines(Path.Combine(dir, "assetmap.tsv"), builds.SelectMany(b => (b.addressableNames ?? b.assetNames.Select(a => a.ToLowerInvariant()).ToArray()).Select(a =>
-            a + "\t" + b.assetBundleName)));
+        using (BuildTimer.Step("assetmap"))
+            File.WriteAllLines(Path.Combine(dir, "assetmap.tsv"), builds.SelectMany(b => (b.addressableNames ?? b.assetNames.Select(a => a.ToLowerInvariant()).ToArray()).Select(a =>
+                a + "\t" + b.assetBundleName)));
 
         // 3b. server address for the hot code (Revival.Game.RevivalConfig): -gameServer http://host:port
         if (server != null) File.WriteAllText(Path.Combine(dir, "server.txt"), server);
@@ -457,12 +464,16 @@ public static class NativeBuild
         File.WriteAllText(Path.Combine(root, "manifest.json"), json);
 
         // 6. updateFiles: every file of the content (the in-app updater's list); the app's copy lists only what it ships
-        var lines = Directory.GetFiles(dir, "*", SearchOption.AllDirectories)
-            .Select(p => p.Substring(dir.Length + 1).Replace('\\', '/'))
-            .Where(n => n != "updateFiles").OrderBy(n => n, StringComparer.Ordinal)
-            .Select(n => { string m = Md5(Path.Combine(dir, n)); return n + "|" + m + "|" + new FileInfo(Path.Combine(dir, n)).Length + "|" + m; })
-            .ToList();
-        File.WriteAllText(Path.Combine(dir, "updateFiles"), version + "\n" + string.Join("\n", lines) + "\n");
+        List<string> lines;
+        using (BuildTimer.Step("updateFiles + md5"))
+        {
+            lines = Directory.GetFiles(dir, "*", SearchOption.AllDirectories)
+                .Select(p => p.Substring(dir.Length + 1).Replace('\\', '/'))
+                .Where(n => n != "updateFiles").OrderBy(n => n, StringComparer.Ordinal)
+                .Select(n => { string m = Md5(Path.Combine(dir, n)); return n + "|" + m + "|" + new FileInfo(Path.Combine(dir, n)).Length + "|" + m; })
+                .ToList();
+            File.WriteAllText(Path.Combine(dir, "updateFiles"), version + "\n" + string.Join("\n", lines) + "\n");
+        }
         var snapshot = new HashSet<string>(snapBundles) { ManifestName, "manifest.json" };
         foreach (string f in installFiles) snapshot.Add(f);
         snapshot.Remove("updateFiles");
@@ -491,29 +502,32 @@ public static class NativeBuild
         ApplyIcons();
         ApplyIdentity();
         // HybridCLR: AOT-stripped assemblies (for the content's AOT metadata), link.xml, bridges
-        PrebuildCommand.GenerateAll();
+        using (BuildTimer.Step("hybridclr generate")) PrebuildCommand.GenerateAll();
 
         // the content this app ships a snapshot of (built here, against this shell's AOT assemblies), into
         // StreamingAssets/Assetbundles/Android: the snapshot bundles + main manifest as they are, plus the files the shell
         // installs into the update folder; the app's updateFiles lists only these, so the in-app updater fetches the rest
         string version = Arg("-contentVersion", DateTime.UtcNow.ToString("yyyyMMdd.HHmm"));
-        BuildContent(version, Arg("-gameServer"));
+        using (BuildTimer.Step("content")) BuildContent(version, Arg("-gameServer"));
         string contentRoot = Path.Combine(Path.GetFullPath(Arg("-out-content", Path.Combine(BuildRoot, "cdn"))), PlatformFolder(target));
         string contentDir = Path.Combine(contentRoot, "Assetbundles", "Android");
         string[] snapshot = File.ReadAllLines(Path.Combine(contentRoot, "snapshot.txt"));
         string streaming = Path.Combine(ProjectDir, "Assets", "StreamingAssets");
         string snapDir = Path.Combine(streaming, "Assetbundles", "Android");
-        if (Directory.Exists(streaming)) Directory.Delete(streaming, true);
-        Directory.CreateDirectory(snapDir);
-        foreach (string line in snapshot.Skip(1).Where(l => l.Length > 0))
+        using (BuildTimer.Step("snapshot copy"))
         {
-            string rel = line.Substring(0, line.IndexOf('|'));
-            string dst = Path.Combine(snapDir, rel);
-            Directory.CreateDirectory(Path.GetDirectoryName(dst));
-            File.Copy(Path.Combine(contentDir, rel), dst, true);
+            if (Directory.Exists(streaming)) Directory.Delete(streaming, true);
+            Directory.CreateDirectory(snapDir);
+            foreach (string line in snapshot.Skip(1).Where(l => l.Length > 0))
+            {
+                string rel = line.Substring(0, line.IndexOf('|'));
+                string dst = Path.Combine(snapDir, rel);
+                Directory.CreateDirectory(Path.GetDirectoryName(dst));
+                File.Copy(Path.Combine(contentDir, rel), dst, true);
+            }
+            File.WriteAllLines(Path.Combine(snapDir, "updateFiles"), snapshot);
+            AssetDatabase.Refresh();
         }
-        File.WriteAllLines(Path.Combine(snapDir, "updateFiles"), snapshot);
-        AssetDatabase.Refresh();
 #if UNITY_EDITOR_WIN
         // HybridCLR's AOT-strip step builds with "create Visual Studio solution" on; make sure the real build is an exe
         UnityEditor.WindowsStandalone.UserBuildSettings.createSolution = false;
@@ -529,7 +543,7 @@ public static class NativeBuild
             options = Arg("-development") != null || Environment.GetCommandLineArgs().Contains("-development") ? BuildOptions.Development : BuildOptions.None,
         };
         UnityEditor.Build.Reporting.BuildReport report;
-        try { report = BuildPipeline.BuildPlayer(opts); }
+        try { using (BuildTimer.Step("player build")) report = BuildPipeline.BuildPlayer(opts); }
         finally
         {
             // the snapshot is in the app now; keep it out of the project
