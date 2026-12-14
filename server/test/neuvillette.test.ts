@@ -1,7 +1,7 @@
 // Neuvillette (hero 110052, H052): content integrity and skill behaviour on the battle engine.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { table } from '../src/cfg.ts';
+import { baseTable, table } from '../src/cfg.ts';
 
 const HERO = '110052';
 const BLUE_GOLD = ['110035', '110041', '110045', '110051'];
@@ -35,7 +35,24 @@ test('economy rows exist', () => {
   assert.ok(table('Cfg_Award_Json')['1100521']);
   assert.equal(table('Cfg_HeroSkin_Json')['1100520']?.heroId, 110052);
   assert.equal(table('Cfg_HeroStory_Json')['1100520']?.heroId, 110052);
-  assert.ok(table('Cfg_Portrait_Json')['552']);
+  assert.ok(table('Cfg_Portrait_Json')[String(table('Cfg_Item_Json')[String(portraitOf())].para1)]);
+});
+
+// The portrait item chain: hero card (para2) -> portrait item (para1) -> portrait row (activeItem). It must use ids the 2.1 tables
+// do not use (126552 / portrait 552 are the Ninja's), and every link must point back.
+function portraitOf() {
+  return Number(table('Cfg_Item_Json')['120252'].para2);
+}
+test('portrait ids are new and linked', () => {
+  const itemId = portraitOf();
+  const item = table('Cfg_Item_Json')[String(itemId)];
+  const portrait = table('Cfg_Portrait_Json')[String(item.para1)];
+  assert.equal(baseTable('Cfg_Item_Json')[String(itemId)], undefined, 'portrait item id is taken by the 2.1 tables');
+  assert.equal(baseTable('Cfg_Portrait_Json')[String(item.para1)], undefined, 'portrait id is taken by the 2.1 tables');
+  assert.equal(portrait.activeItem, itemId);
+  assert.match(String(portrait.Portrait), /H052/);
+  const orders = Object.entries(table('Cfg_Portrait_Json')).filter(([k]) => k !== String(item.para1)).map(([, r]) => r.order);
+  assert.ok(!orders.includes(portrait.order), 'portrait order is used twice');
 });
 
 test('droplet states', () => {
@@ -206,8 +223,8 @@ test('every asset the rows name exists (own art in content/native/heroes/h052, s
     table('Cfg_Hero_Json')[HERO],
     table('Cfg_Item_Json')['120252'],
     table('Cfg_Item_Json')['127252'],
-    table('Cfg_Item_Json')['126552'],
-    table('Cfg_Portrait_Json')['552'],
+    table('Cfg_Item_Json')[String(portraitOf())],
+    table('Cfg_Portrait_Json')[String(table('Cfg_Item_Json')[String(portraitOf())].para1)],
     table('Cfg_HeroSkin_Json')['1100520'],
     ...[105210, 105220, 105230, 105240, 105250].map((id) => table('Cfg_SkillDefine_Json')[id]),
   ];
