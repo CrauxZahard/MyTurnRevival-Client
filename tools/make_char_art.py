@@ -59,7 +59,10 @@ def fit(im: Image.Image, w: int, h: int) -> Image.Image:
 
 # ---- meta files ------------------------------------------------------------------------------------------------------
 def tmpl(p: str) -> str:
-    return (HOT / p).read_text(encoding="utf-8")
+    """A file of the imported project. Its .meta may carry the per-platform overrides the build's compression pass wrote (Standalone
+    DXT1 + crunch: a sprite with transparent corners then renders with a black box), so those blocks are dropped."""
+    s = (HOT / p).read_text(encoding="utf-8")
+    return re.sub(r"  - serializedVersion: \d+\n    buildTarget: (?:Standalone|Android)\n(?:    .*\n)+", "", s)
 
 
 def single_meta(rel: str, bundle: str, name: str, rect: tuple[int, int, int, int], ppu: float) -> str:
