@@ -4655,7 +4655,7 @@
   "skillDesc_language": "skillDesc_attack",
   "image": "Assets/HotRes/SglPic/SglPic_Card/SglPic_Card_Attack1.png",
   "skillFx": [
-   "Assets/HotRes/Char/Char_H052_S0/Char_H052_S0_X0_C1_CastVFX.prefab",
+   "Assets/HotRes/Char/Char_H001_S0/Char_H001_S0_X0_C1_CastVFX.prefab",
    ""
   ],
   "skillAudio": [],
@@ -4708,7 +4708,7 @@
   "skillDesc_language": "skillDesc_H052EX",
   "image": "Assets/HotRes/SglPic/SglPic_Card/SglPic_Card_SuperSkill_Blue.png",
   "skillFx": [
-   "Assets/HotRes/Char/Char_H052_S0/Char_H052_S0_X0_CastVFX.prefab",
+   "Assets/HotRes/Char/Char_H001_S0/Char_H001_S0_X0_CastVFX.prefab",
    ""
   ],
   "skillAudio": [],
@@ -4754,7 +4754,7 @@
   "skillDesc_language": "skillDesc_H052C1",
   "image": "Assets/HotRes/SglPic/SglPic_Card/SglPic_Card_H052C1.png",
   "skillFx": [
-   "Assets/HotRes/Char/Char_H052_S0/Char_H052_S0_X0_C1_CastVFX.prefab",
+   "Assets/HotRes/Char/Char_H001_S0/Char_H001_S0_X0_C1_CastVFX.prefab",
    ""
   ],
   "skillAudio": [],
@@ -4800,7 +4800,7 @@
   "skillDesc_language": "skillDesc_H052C2",
   "image": "Assets/HotRes/SglPic/SglPic_Card/SglPic_Card_H052C2.png",
   "skillFx": [
-   "Assets/HotRes/Char/Char_H052_S0/Char_H052_S0_X0_C1_CastVFX.prefab",
+   "Assets/HotRes/Char/Char_H001_S0/Char_H001_S0_X0_C1_CastVFX.prefab",
    ""
   ],
   "skillAudio": [],
@@ -4846,7 +4846,7 @@
   "skillDesc_language": "skillDesc_H052C3",
   "image": "Assets/HotRes/SglPic/SglPic_Card/SglPic_Card_H052C3.png",
   "skillFx": [
-   "Assets/HotRes/Char/Char_H052_S0/Char_H052_S0_X0_CastVFX.prefab",
+   "Assets/HotRes/Char/Char_H001_S0/Char_H001_S0_X0_CastVFX.prefab",
    ""
   ],
   "skillAudio": [],

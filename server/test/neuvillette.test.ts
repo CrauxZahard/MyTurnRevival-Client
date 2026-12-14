@@ -230,8 +230,7 @@ test('every asset the rows name exists (own art in content/native/heroes/h052, s
     return true;
   };
   const missing = [...paths].filter((p) => {
-    if (/H052/i.test(p) && !/Char_H052_S0_X0_(Cast|C1_Cast|C2_Hit)VFX/.test(p)) return !find(own, p);
-    if (/H052/i.test(p)) return false; // VFX of H052 are not shipped (the rows use Char_H001's, see Task 4 ruling)
+    if (/H052/i.test(p)) return !find(own, p);
     return fs.existsSync(shared) ? !find(shared, p, true) : false;
   });
   assert.deepEqual(missing, []);
