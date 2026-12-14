@@ -269,6 +269,12 @@ public static class NativeBuild
         Debug.Log($"[NativeBuild] material keywords: {changed} materials updated from their files");
     }
 
+    // Only textures, audio clips and models have the importers this pass changes. Asking every one of hotres' 28k assets for its importer
+    // (prefabs, animations, ...) took most of the pass's time even when nothing changed (50-80 s); a type search takes 0.06 s and finds the same
+    // assets (checked: every asset with a texture, audio or model importer is in it).
+    static IEnumerable<string> CompressionCandidates(string root) =>
+        new[] { "t:Texture", "t:AudioClip", "t:Model" }.SelectMany(f => AssetDatabase.FindAssets(f, new[] { root })).Distinct();
+
     // Disk-size pass over the imported hotres assets, run at the start of every content build (idempotent: assets
     // already carrying these settings are not reimported). Quality-preserving by design:
     // - textures: crunch compression on both platforms (lossless - the same decoded texels/GPU memory, stored
@@ -290,7 +296,7 @@ public static class NativeBuild
         AssetDatabase.StartAssetEditing();
         try
         {
-            foreach (string guid in AssetDatabase.FindAssets("", new[] { root }))
+            foreach (string guid in CompressionCandidates(root))
             {
                 string path = AssetDatabase.GUIDToAssetPath(guid);
                 AssetImporter imp = AssetImporter.GetAtPath(path);
