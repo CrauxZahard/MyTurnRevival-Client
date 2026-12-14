@@ -17,6 +17,14 @@ export interface StateEntry {
 }
 /** Cfg_KeyWord 150007 Frost: cards with it deal Frost damage (doubled while the target has the Frost state's LE113). */
 const KEYWORD_FROST = 150007;
+/** Aether's Fate (hero 110053): modifier keys the scripts install on states with addState(..., key, value). */
+const KEY_CANCEL = 'LE301'; // "Fate Rewritten" on a hero: its next active skill is cancelled
+const KEY_CANCEL_SEAL = 'LE302'; // ... and, when set, the cancelled skill is also sealed for the hero's next turn
+const KEY_SEAL = 'LE304_'; // "Fate Sealed": `LE304_<skillId>` = that skill cannot be used
+const KEY_IMMUNE = 'LE306'; // "Reality Rewritten": effects of the other team cannot change the hero's HP, Shield or states
+const STATE_SEALED = 105303;
+/** Active skills: Skill cards (skill_type 2, derived 4) and EX skills (3). Attack cards, Gear and items are not. */
+const ACTIVE_SKILL_TYPES = [2, 3, 4];
 const STATE_CHARGE = 56;
 const STATE_CHARGE_OFF = 225;
 /** States put on an enemy whose trigger scripts are written from the installer's side: 5 forced Taunt (1078 looks for the Warlord's
@@ -585,6 +593,7 @@ export class Engine {
   addState(owner: Obj, cfgId: number, stacks: number, entries: StateEntry[] = []): BState | null {
     const cfg = table('Cfg_SkillState_Json')[cfgId];
     if (!cfg || isState(owner)) return null;
+    if (this.untouchable(owner)) return null;
     // A dead hero takes no state that death clears (dead_clear: Fire, Frost, Stun, the "take damage at turn end" curses, ...).
     // Killing skills apply their debuff after the hit to the same targets (damageCal, then addState), so it landed on the corpse
     // after onDeadly had cleared it and came back with a revive: delayed damage hit the revived hero, Frozen / Stun stayed on
@@ -758,7 +767,10 @@ export class Engine {
    */
   damage(kind: number, target: BCell, value: number, atkFlags: string, stageFlags: string): number[] {
     if (!isCell(target) || !live(target)) return [0];
+    if (this.untouchable(target)) return [0];
     const atk = this.ctx.atkCell;
+    // 'P' in the attacker flags: the hit ignores the target's Shield and Defense (Aether's Genesis).
+    const pierce = atkFlags.includes('P');
     let v = value;
     // A card's own hit (the played card's hero hits): only the general (_0) and the card type's (_<skill_type>) modifiers count,
     // as every script that does the maths itself has it (type-2 cards read LE5_0/LE5_2 and LE7_0/LE7_2, EX _0/_3, gear _0/_8;
@@ -782,6 +794,7 @@ export class Engine {
     }
     let m2 = 1;
     for (const n of stages) m2 *= Math.max(0, 1 + this.stateSum(target, `LE7_${n}`));
+    if (pierce) m2 = Math.max(1, m2); // Defense (damage taken reduced) is ignored; damage taken increased still counts
     v = Math.max(0, scale(v, m2));
     // Rush (keyword 150005: "if this is the first card played this turn, its damage is doubled"): turn-start script 1018005 marks
     // the Rush cards in hand with state 17 (dur 1032: LE103 1) and the first card played clears every mark (1012001), so a card
@@ -812,8 +825,8 @@ export class Engine {
     // damage) on a hero with Block -> "Block", HP stays 40, Burn is applied and energy goes 26 -> 32. The server used to return 0
     // for a blocked hit (no Burn) and gave energy only for HP actually lost (none behind Block or a Shield).
     const dealt = Math.max(0, Math.ceil(this.midDamage));
-    if (atkFlags.includes('F')) this.fire('immune', [target]);
-    if (this.midDamage > 0) this.fire('shield', [target]);
+    if (atkFlags.includes('F') && !pierce) this.fire('immune', [target]);
+    if (this.midDamage > 0 && !pierce) this.fire('shield', [target]);
     const dmg = Math.max(0, Math.ceil(this.midDamage));
     if (atk) {
       // lastDamage is what the attack scripts total as the hit (2001011 ... "sumDamage") and build on: Dragon Cleaver's 1.5x
@@ -888,9 +901,28 @@ export class Engine {
     }
     return atk?.stats ?? this.ctx.atkTeam.itemStats;
   }
+  /** Reality Rewritten (Aether's Genesis): while the hero has it, what the OTHER team's effects would do to its HP, Shield or states
+   *  (damage, healing, adding / removing states) does nothing. Its own team's effects and the turn-tick scripts of its own team are not "other". */
+  untouchable(o: Obj): boolean {
+    return isCell(o) && this.ctx.atkTeam !== o.team && o.states.some((s) => !s.disable && s.seq.some((e) => e.key === KEY_IMMUNE && e.value > 0));
+  }
+  /** Fate Rewritten (Aether's Unwritten Destiny): the card's hero carries an unspent mark = the skill is played but does nothing. The
+   *  mark is used up; if it carries the seal flag the hero also cannot use that skill in its next turn (Fate Sealed, 2 ticks at turn
+   *  start: this turn's rest and the next turn). */
+  private cancelSkill(card: BCard): boolean {
+    const cell = card.ownerCell;
+    if (!cell || !ACTIVE_SKILL_TYPES.includes(num(card.cfg.skill_type))) return false;
+    const mark = cell.states.find((s) => !s.disable && s.seq.some((e) => e.key === KEY_CANCEL && e.value > 0));
+    if (!mark) return false;
+    const seal = mark.seq.some((e) => e.key === KEY_CANCEL_SEAL && e.value > 0);
+    this.setStates(cell, cell.states.filter((s) => s !== mark));
+    if (seal) this.addState(cell, STATE_SEALED, 1, [{ key: KEY_SEAL + card.skillId, value: 1, perStack: false }]);
+    return true;
+  }
   heal(kind: number, target: BCell, value: number, flags = 'all'): number[] {
     if (!isCell(target)) return [0];
     if (!live(target) && kind !== 2) return [0];
+    if (this.untouchable(target)) return [0];
     const atk = this.ctx.atkCell;
     const stages = this.ownStages(flags);
     // The caster's factor (LE9 heal bonus, LE35 Crusader Emblem; the hero's and the card's) rounded as the client's card text
@@ -1168,6 +1200,7 @@ export class Engine {
       this.emit('NormalStartFragment', {});
       this.fire('beforeTurnEnd', [t], { deep: true });
       this.fire('turnEnd', [t], { deep: true });
+      this.fire('trigOppTurnEnd', [this.other(t)], { deep: true }); // the other team's states that settle at the end of THIS turn (Aether's Irminsul Rejection)
       this.fire('turnEndStateDuration', [t]);
       this.emit('NormalEndFragment', {});
     });
@@ -1198,6 +1231,7 @@ export class Engine {
     if (!cell) return 0;
     if (cell.hpNow <= 0) return 7;
     const st = num(card.cfg.skill_type);
+    if (ACTIVE_SKILL_TYPES.includes(st) && this.stateSum(cell, KEY_SEAL + card.skillId) > 0) return 8; // Fate Sealed
     if (isEx) return this.stateSum(cell, 'LE25') > 0 ? 8 : 0;
     if (cardTypes(card.cfg).includes(SKILLTYPE_ATTACK) && this.stateSum(cell, 'LE23') > 0) return 8;
     if ((st === 2 || st === 4) && this.stateSum(cell, 'LE24') > 0) return 8;
@@ -1247,12 +1281,15 @@ export class Engine {
       // a skill that "also counts as an Attack card" fires the attack triggers too (Crystal Pickaxe 109988 trigAfterSkillType:1
       // with Divine Verdict, live report 2026-12-01)
       this.fire('trigUseSkillType', [t], { deep: true, skillType: cardTypes(card!.cfg), by: card!.ownerCell });
+      // the other team hears of every active skill (Aether's Fate Shards), also one that is about to be cancelled
+      if (ACTIVE_SKILL_TYPES.includes(num(card!.cfg.skill_type))) this.fire('trigOppUseSkillType', [this.other(t)], { deep: true, skillType: cardTypes(card!.cfg) });
+      const cancelled = this.cancelSkill(card!);
       this.emit('NormalStartFragment', {});
       this.emit('SkillStartFragment', { skcfgid: card!.skillId, skuid: card!.uid, atkcell: card!.ownerCell?.cellid ?? '' });
       this.inSkillPerform = true;
       try {
         if (cost) this.emitTeamMp(t, -cost); // the cost, for the opponent's mana display
-        this.runEffect(num(card!.cfg.inst_effect), { effRow: 0 }, { target: target ?? undefined });
+        if (!cancelled) this.runEffect(num(card!.cfg.inst_effect), { effRow: 0 }, { target: target ?? undefined });
       } finally {
         this.inSkillPerform = false;
       }
@@ -1449,6 +1486,7 @@ export class Engine {
     };
     const setAttr = (o: Value, a: string, v: Value) => {
       if (isCell(o)) {
+        if ((a === 'states' || a === 'hpNow') && E.untouchable(o)) return;
         switch (a) {
           case 'states':
             return E.setStates(o, seq(v).filter(isState));

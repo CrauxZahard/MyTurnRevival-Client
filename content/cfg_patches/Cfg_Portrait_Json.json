@@ -3919,5 +3919,19 @@
   "consume2": 500,
   "beginPurchase": 0,
   "beginDate": 0
+ },
+ "943": {
+  "id": 943,
+  "order": 578,
+  "defaultPossess": 0,
+  "tips_language": "portrait_tips_1",
+  "Portrait": "Assets/HotRes/SglPic/SglPic_CharM/SglPic_CharM_Multiple_H053_S0_X0.png|2",
+  "activeItem": 126943,
+  "resourceType": 120607,
+  "consume": 500,
+  "resourceType2": 120607,
+  "consume2": 500,
+  "beginPurchase": 0,
+  "beginDate": 0
  }
 }

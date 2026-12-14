@@ -839,5 +839,187 @@
   "effect_id": 105220,
   "para1": "target=theAtkCell();",
   "para3": "addState(target,105202,2);\naddState(target,22,1);\nshowHitFx(target);"
+ },
+ "2530001": {
+  "id": 2530001,
+  "effect_id": 105300,
+  "needShow": 0,
+  "para1": "target=stateOwner(getNowState());",
+  "para2": "",
+  "para3": "addState(target,105301,1);",
+  "hitFx": [],
+  "colorAnim": "",
+  "hitAudio": [],
+  "hitAnim": "",
+  "showInterval": 0.25
+ },
+ "2533001": {
+  "id": 2533001,
+  "effect_id": 105330,
+  "needShow": 0,
+  "para1": "target=skillTarget();",
+  "para2": "",
+  "para3": "self=theAtkCell();\ndamageCal(0,target,30,AF,all);\nfs=stateFilter(getCellAttr(self,states),stateId,EQ,105301);\nshards=0;\nif(size(fs)>0){\n  shards=getStateAttr(head(fs),nowStack);\n}\nseal=0;\nif(shards>0){\n  seal=1;\n  fs=stateFilter(getCellAttr(self,states),stateId,EQ,105301);\nif(size(fs)>0){\n  left=getStateAttr(head(fs),nowStack)-1;\n  if(left>0){\n    setStateAttr(head(fs),nowStack,left);\n  }elseif(TRUE){\n    setCellAttr(self,states,diff(getCellAttr(self,states),fs));\n  }\n}\n}\nmarks=stateFilter(getCellAttr(target,states),stateId,EQ,105302);\nif(size(marks)>0){\n  if(indexOf(getStateAttr(head(marks),seqValue),1)>0){\n    seal=1;\n  }\n}\naddState(target,105302,1,LE301,1,LE302,seal);",
+  "hitFx": [
+   "Assets/HotRes/Hero/Hero_Com_Hit_DmgLight/Hero_Com_Hit_DmgLight.prefab"
+  ],
+  "colorAnim": "red",
+  "hitAudio": [
+   "Assets/HotRes/Audio/Audio_BattleSound/Audio_BattleSound_Hit/Audio_BattleSound_Hit_DmgLight_Wav.wav"
+  ],
+  "hitAnim": "Hit",
+  "showInterval": 0.25
+ },
+ "2534001": {
+  "id": 2534001,
+  "effect_id": 105340,
+  "needShow": 0,
+  "para1": "target=theAtkCell();",
+  "para2": "",
+  "para3": "sts=getCellAttr(target,states);\nbad=stateFilter(stateFilter(sts,remove,EQ,1),positive,EQ,-1);\nsetCellAttr(target,states,diff(sts,bad));\nshowHitFx(target);",
+  "hitFx": [
+   "Assets/HotRes/Hero/Hero_Com_Hit_SpDispellDebuff/Hero_Com_Hit_SpDispellDebuff.prefab"
+  ],
+  "colorAnim": "",
+  "hitAudio": [
+   "Assets/HotRes/Audio/Audio_BattleSound/Audio_BattleSound_Hit/Audio_BattleSound_Hit_SpDispellDebuff_Wav.wav"
+  ],
+  "hitAnim": "",
+  "showInterval": 0.25
+ },
+ "2534002": {
+  "id": 2534002,
+  "effect_id": 105340,
+  "needShow": 0,
+  "para1": "target=theAtkCell();",
+  "para2": "",
+  "para3": "limit=toInt(getGlobalConfig(shieldLimit));\nhpMax=getCellAttr(target,hpMax);\ncurShield=0;\nshieldStates=stateFilter(getCellAttr(target,states),stateId,EQ,19);\nif(size(shieldStates)>0){\n  curShield=head(getStateAttr(head(shieldStates),seqValue));\n}\ndelta=limit*hpMax-curShield;\nif(delta>=40){\n  addState(target,19,1,LE18,40);\n}elseif(delta>0){\n  addState(target,19,1,LE18,delta);\n}\naddState(target,105304,1);\nshowHitFx(target);",
+  "hitFx": [],
+  "colorAnim": "",
+  "hitAudio": [
+   "Assets/HotRes/Audio/Audio_BattleSound/Audio_BattleSound_State/Audio_BattleSound_State_Sheild_Wav.wav"
+  ],
+  "hitAnim": "",
+  "showInterval": 0.25
+ },
+ "2530401": {
+  "id": 2530401,
+  "effect_id": 105304,
+  "needShow": 0,
+  "para1": "target=stateOwner(getNowState());",
+  "para2": "",
+  "para3": "self=stateOwner(getNowState());\nsrc=getCardAttr(getNowSkill(),ownerCell);\nif(classOf(src)==2){\n  echo=addState(self,105305,1);\n  setStateAttr(echo,temp_dmg,getCellAttr(src,lastDamage));\n  setStateAttr(echo,temp_src,src);\n}\nsetCellAttr(self,states,diff(getCellAttr(self,states),stateFilter(getCellAttr(self,states),stateId,EQ,105304)));",
+  "hitFx": [],
+  "colorAnim": "",
+  "hitAudio": [],
+  "hitAnim": "",
+  "showInterval": 0.25
+ },
+ "2530501": {
+  "id": 2530501,
+  "effect_id": 105305,
+  "needShow": 0,
+  "para1": "target=stateOwner(getNowState());",
+  "para2": "",
+  "para3": "self=stateOwner(getNowState());\necho=getNowState();\ndmg=getStateAttr(echo,temp_dmg);\nsrc=getStateAttr(echo,temp_src);\nfs=stateFilter(getCellAttr(self,states),stateId,EQ,105301);\nshards=0;\nif(size(fs)>0){\n  shards=getStateAttr(head(fs),nowStack);\n}\nif(dmg>0 && shards>0 && classOf(src)==2){\n  fs=stateFilter(getCellAttr(self,states),stateId,EQ,105301);\nif(size(fs)>0){\n  left=getStateAttr(head(fs),nowStack)-1;\n  if(left>0){\n    setStateAttr(head(fs),nowStack,left);\n  }elseif(TRUE){\n    setCellAttr(self,states,diff(getCellAttr(self,states),fs));\n  }\n}\n  showId=showPkgId();\n  showPkgStart(showId);\n  damageCal(0,src,dmg,X,Z);\n  showPkgEnd(showId);\n}\nsetCellAttr(self,states,diff(getCellAttr(self,states),stateFilter(getCellAttr(self,states),stateId,EQ,105305)));",
+  "hitFx": [
+   "Assets/HotRes/Hero/Hero_Com_Hit_DmgLight/Hero_Com_Hit_DmgLight.prefab"
+  ],
+  "colorAnim": "red",
+  "hitAudio": [
+   "Assets/HotRes/Audio/Audio_BattleSound/Audio_BattleSound_Hit/Audio_BattleSound_Hit_DmgLight_Wav.wav"
+  ],
+  "hitAnim": "Hit",
+  "showInterval": 0.25
+ },
+ "2535001": {
+  "id": 2535001,
+  "effect_id": 105350,
+  "needShow": 0,
+  "para1": "target=skillTarget();",
+  "para2": "",
+  "para3": "self=theAtkCell();\ndamageCal(0,target,30,AF,all);",
+  "hitFx": [
+   "Assets/HotRes/Hero/Hero_Com_Hit_DmgLight/Hero_Com_Hit_DmgLight.prefab"
+  ],
+  "colorAnim": "red",
+  "hitAudio": [
+   "Assets/HotRes/Audio/Audio_BattleSound/Audio_BattleSound_Hit/Audio_BattleSound_Hit_DmgLight_Wav.wav"
+  ],
+  "hitAnim": "Hit",
+  "showInterval": 0.25
+ },
+ "2535002": {
+  "id": 2535002,
+  "effect_id": 105350,
+  "needShow": 0,
+  "para1": "target=skillTarget();",
+  "para2": "",
+  "para3": "last_card=0;\nhist=getTeamAttr(theDefTeam(),usedCards);\nfor(turn:hist){\n  for(c:turn){\n    if(getCardAttr(c,ownerCell)==target){\n      ty=getCardAttr(c,skillType);\n      if(ty==2 || ty==4){\n        last_card=c;\n      }\n    }\n  }\n}\nif(classOf(last_card)==3){\n  copy=createCard(self,getCardAttr(last_card,skillId));\n  fs=stateFilter(getCellAttr(self,states),stateId,EQ,105301);\nshards=0;\nif(size(fs)>0){\n  shards=getStateAttr(head(fs),nowStack);\n}\n  if(shards>=2){\n    fs=stateFilter(getCellAttr(self,states),stateId,EQ,105301);\nif(size(fs)>0){\n  left=getStateAttr(head(fs),nowStack)-2;\n  if(left>0){\n    setStateAttr(head(fs),nowStack,left);\n  }elseif(TRUE){\n    setCellAttr(self,states,diff(getCellAttr(self,states),fs));\n  }\n}\n    mp0=getCardAttr(copy,cardCfgMp);\n    if(mp0>0){\n      addState(copy,23,mp0);\n    }\n  }\n  setTeamAttr(theAtkTeam(),cardsNow,rightAppend(getTeamAttr(theAtkTeam(),cardsNow),copy));\n}",
+  "hitFx": [],
+  "colorAnim": "",
+  "hitAudio": [],
+  "hitAnim": "",
+  "showInterval": 0.25
+ },
+ "2532001": {
+  "id": 2532001,
+  "effect_id": 105320,
+  "needShow": 0,
+  "para1": "target=skillTarget();",
+  "para2": "",
+  "para3": "self=theAtkCell();\nfs=stateFilter(getCellAttr(self,states),stateId,EQ,105301);\nshards=0;\nif(size(fs)>0){\n  shards=getStateAttr(head(fs),nowStack);\n}\nif(shards>0){\n  setCellAttr(self,states,diff(getCellAttr(self,states),fs));\n}\ndmg=50+15*shards;\nshowId=showPkgId();\nshowPkgStart(showId);\nfor(t:liveDefCells()){\n  sts=getCellAttr(t,states);\n  buffs=stateFilter(stateFilter(sts,remove,EQ,1),positive,EQ,1);\n  setCellAttr(t,states,diff(sts,buffs));\n  damageCal(0,t,dmg,APF,all);\n}\nshowPkgEnd(showId);",
+  "hitFx": [
+   "Assets/HotRes/Hero/Hero_Com_Hit_DmgLight/Hero_Com_Hit_DmgLight.prefab"
+  ],
+  "colorAnim": "red",
+  "hitAudio": [
+   "Assets/HotRes/Audio/Audio_BattleSound/Audio_BattleSound_Hit/Audio_BattleSound_Hit_DmgLight_Wav.wav"
+  ],
+  "hitAnim": "Hit",
+  "showInterval": 0.25
+ },
+ "2532002": {
+  "id": 2532002,
+  "effect_id": 105320,
+  "needShow": 0,
+  "para1": "target=theAtkCell();",
+  "para2": "",
+  "para3": "healCal(0,target,30,E);\naddState(target,105306,1,LE306,1);\nshowHitFx(target);",
+  "hitFx": [
+   "Assets/HotRes/Hero/Hero_Com_Hit_HealLight/Hero_Com_Hit_HealLight.prefab"
+  ],
+  "colorAnim": "green",
+  "hitAudio": [
+   "Assets/HotRes/Audio/Audio_BattleSound/Audio_BattleSound_Hit/Audio_BattleSound_Hit_HealLight_Wav.wav"
+  ],
+  "hitAnim": "",
+  "showInterval": 0.25
+ },
+ "1029023": {
+  "id": 1029023,
+  "effect_id": 1029,
+  "needShow": 0,
+  "para1": "target=theAtkTeam();",
+  "para2": "",
+  "para3": "for(t:liveAtkCells()){\n  if(getCellAttr(t,heroId)==110053){\n    addState(t,105300,1);\n  }\n}",
+  "hitFx": [],
+  "colorAnim": "",
+  "hitAudio": [],
+  "hitAnim": "",
+  "showInterval": 0.25
+ },
+ "1020001": {
+  "id": 1020001,
+  "effect_id": 1020,
+  "needShow": 0,
+  "para1": "target=stateOwner(getNowState());",
+  "para2": "",
+  "para3": "//回合结束前，指定手牌法力消耗-1(咏唱结算)\ntarget=stateOwner(getNowState());\ncards1=getTeamAttr(target,cardsNow);\nskillIds=[1006,100430,100440,100450,100750,101241,101251,101340,101341,101351,101430,101431,101540,102060,102061,102130,102150,102041,102151,102152,102160,102550,102551,102750,102751,103750,103751,103930,103931,103941,104261,104440,104441,104540,104541,104550,104830,104831,104840,104860,104870,104880,104941,105130,105140,105150,104551,105330,105340,105350];\nshowId=showPkgId();\nshowPkgStart(showId);\nfor(t:cards1){\n  skillId1=getCardAttr(t,skillId);\n  for(s:skillIds){\n    if(s==skillId1){\n   states1=getCardAttr(t,states);\n   states1=stateFilter(states1,stateId,EQ,23);\n   n=size(states1);\n   stack=0;\n   if(n>0){\n  state1=head(states1);\n  stack=getStateAttr(state1,nowStack);\n   }\n   mp0=getCardAttr(t,cardCfgMp);\n   if(mp0>stack){//最多将基础法力消耗减到0\n  addState(t,23,1);\n   }\n    }\n  }\n}\nshowPkgEnd(showId);\ncards1=getTeamAttr(target,cardsNow);\nfor(t:cards1){\n  skillId1=getCardAttr(t,skillId);\n  states1=getCardAttr(t,states);\n  states2=stateFilter(states1,stateId,EQ,109);\n  k=size(states2);\n  if(skillId1==109954 || k>0){//如果这张牌是回忆怀表或者是回忆怀表变化的技能牌\n      replaceCard(target,t,t);\n    }\n  }",
+  "hitFx": [],
+  "colorAnim": "",
+  "hitAudio": [],
+  "hitAnim": "",
+  "showInterval": 0.0
  }
 }
