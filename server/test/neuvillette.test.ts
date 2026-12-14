@@ -236,3 +236,11 @@ test('every asset the rows name exists (own art in content/native/heroes/h052, s
   });
   assert.deepEqual(missing, []);
 });
+
+test('gold summon pool lists Neuvillette next to the other gold hero', () => {
+  const drops = Object.values(table('Cfg_Drop_Json')).filter((r) => r.dropId === 10011);
+  const mine = drops.find((r) => r.itemId === 120252);
+  assert.ok(mine, 'no drop row for 120252 in dropId 10011');
+  assert.equal(mine.dropWeight, drops.find((r) => r.itemId !== 120252)!.dropWeight);
+  assert.equal(mine.itemNum, 1);
+});
