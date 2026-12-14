@@ -54,23 +54,28 @@ export function buyCollectible(p: PlayerRecord, itemId: number, consume: number,
 
 /** Put flash card `itemid` (0 = the base frame) on card `target` of kind itype (1 hero, 2 gear, 3 battle item). */
 export function useFlashCard(p: PlayerRecord, target: number, itemid: number, itype: number): boolean {
+  const items = table('Cfg_Item_Json');
   const role = itype === 1 ? p.roles.find((r) => r.rolecfgid === target) : undefined;
-  const equip = itype === 2 ? p.equips.find((e) => e.equipId === target) : undefined;
-  // A battle item is a bag item (e.g. 120471) whose Cfg_Item para1 is its card (109801); a frame names the card (Cfg_FlashCard
-  // cardId), the bag list shows it by the bag item id (players.ts flashCards). The target may be either: the check looked for a
-  // bag item with the card's id, so item frames always failed ("Unknown Error", live 1000017, 2026-12-06).
-  // Cfg_FlashCard is mixed too: 100 of the 104 item frames name the bag item (Anger Spirit 1128 -> 120505), 4 the card
-  // (Merry's Clay -> 109801); both are accepted (the 2026-12-06 fix only took the card, 2026-12-14).
-  const bag = itype === 3 ? (have(p, target) > 0 ? target : p.items.find((i) => i.itemnum > 0 && num(table('Cfg_Item_Json')[i.itemid]?.para1) === target)?.itemid ?? 0) : 0;
-  const card = itype === 3 ? (bag === target ? num(table('Cfg_Item_Json')[bag]?.para1) || target : target) : target;
-  if (itype === 1 ? !role : itype === 2 ? !equip : itype === 3 ? !bag : true) return false;
+  // Merry's Clay is gear (equip 109801, bag item 120471 of type 5), but its frames (Cfg_FlashCard 148/1148/2148/3148) say
+  // cardType 3 (battle item): a frame like that goes on the gear, which is where the client reads gear frames at login
+  // (Protocol.Equip.flashCard). Kept in flashCards they vanished on relogin (live 1000017, 2026-12-14).
+  const gear = itype === 2 ? p.equips.find((e) => e.equipId === target)
+    : itype === 3 ? p.equips.find((e) => e.equipId === target || e.equipId === num(items[target]?.para1)) : undefined;
+  // A battle item is a bag item (Anger Spirit 120505) whose Cfg_Item para1 is its card (109945); the bag list shows its frame by
+  // the bag item id (players.ts flashCards). The target may be either. Cfg_FlashCard names the bag item for those (100 of the
+  // 104 item frames); the 2026-12-06 fix only took the card, so Anger Spirit's frames still failed (2026-12-14).
+  const bag = itype === 3 && !gear ? (have(p, target) > 0 ? target : p.items.find((i) => i.itemnum > 0 && num(items[i.itemid]?.para1) === target)?.itemid ?? 0) : 0;
+  const card = gear ? gear.equipId : bag && bag === target ? num(items[bag]?.para1) || target : target;
+  if (itype === 1 ? !role : itype === 2 ? !gear : itype === 3 ? !gear && !bag : true) return false;
   if (itemid) {
-    const fc = table('Cfg_FlashCard_Json')[num(table('Cfg_Item_Json')[itemid]?.para1)];
+    const fc = table('Cfg_FlashCard_Json')[num(items[itemid]?.para1)];
     if (typeOf(itemid) !== 16 || have(p, itemid) <= 0 || !fc || (num(fc.cardId) !== card && num(fc.cardId) !== (bag || card)) || num(fc.cardType) !== itype) return false;
   }
   if (role) role.flashCard = itemid;
-  else if (equip) equip.flashCard = itemid;
-  else (p.flashCards ??= {})[bag] = itemid;
+  else if (gear) {
+    gear.flashCard = itemid;
+    for (const [k] of Object.entries(p.flashCards ?? {})) if (num(items[k]?.para1) === gear.equipId) delete p.flashCards![k]; // the old place
+  } else (p.flashCards ??= {})[bag] = itemid;
   return true;
 }
 

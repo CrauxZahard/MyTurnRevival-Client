@@ -23,5 +23,22 @@ checks.push(['Anger Spirit frame refused on Merry\'s Clay', !useFlashCard(mk(), 
 p = mk(); p.items = p.items.filter((i: any) => i.itemid !== 120471);
 checks.push(['item frame refused without the item', !useFlashCard(p, 109801, 122148, 3)]);
 checks.push(['frame for another card refused (gear frame on a hero)', !useFlashCard(mk(), 110007, 122092, 1)]);
+// Merry's Clay is gear (equip 109801, bag item 120471) whose frames say cardType 3: on a player who owns the gear the frame goes
+// on the gear (the client reads gear frames from Protocol.Equip at login; kept in flashCards it vanished on relogin, 2026-12-14)
+const { equipsOf } = await import('../src/players.ts');
+const withGear = () => { const q = mk(); q.equips.push({ equipId: 109801, equipLv: 1 }); return q; };
+for (const t of [120471, 109801]) {
+  p = withGear();
+  checks.push([`Merry's Clay frame via ${t} goes on gear 109801`, useFlashCard(p, t, 122148, 3) && p.equips[1].flashCard === 122148 && !p.flashCards?.[120471]
+    && equipsOf(p).find((e: any) => e.equipId === 109801)?.flashCard === 122148]);
+}
+p = withGear(); p.flashCards = { 120471: 122148 };
+checks.push(['frame saved the old way (flashCards[120471]) shows on the gear at login', equipsOf(p).find((e: any) => e.equipId === 109801)?.flashCard === 122148]);
+checks.push(['taking it off clears the old place too', useFlashCard(p, 109801, 0, 3) && p.equips[1].flashCard === 0 && p.flashCards[120471] === undefined
+  && equipsOf(p).find((e: any) => e.equipId === 109801)?.flashCard === 0]);
+p = withGear(); p.items = p.items.filter((i: any) => i.itemid !== 120471);
+checks.push(['gear frame works without the bag item', useFlashCard(p, 109801, 122148, 3) && p.equips[1].flashCard === 122148]);
+checks.push(['Anger Spirit frame refused on Merry\'s Clay gear', !useFlashCard(withGear(), 109801, 122128, 3)]);
+checks.push(['Anger Spirit still stored as an item frame with gear around', useFlashCard(p = withGear(), 120505, 122128, 3) && p.flashCards?.[120505] === 122128]);
 for (const [x, ok] of checks) console.log(ok ? 'ok  ' : 'FAIL', x);
 process.exit(checks.every((c) => c[1]) ? 0 : 1);

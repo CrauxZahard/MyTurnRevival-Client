@@ -383,9 +383,15 @@ export function talentsOf(r: RoleRecord) {
     });
 }
 
-/** Protocol.Equip list of a player. */
+/** Protocol.Equip list of a player. A gear frame kept in flashCards under the gear's bag item (Merry's Clay 120471, before
+ *  2026-12-14 collects.ts useFlashCard put those there) counts for the gear until the frame is changed again. */
 export function equipsOf(p: PlayerRecord) {
-  return p.equips.map((e) => ({ equipId: e.equipId, equipLv: e.equipLv, flashCard: e.flashCard ?? 0 }));
+  const old = new Map<number, number>();
+  for (const [k, v] of Object.entries(p.flashCards ?? {})) {
+    const row = table('Cfg_Item_Json')[k];
+    if (Number(row?.itemType) === 5 && v) old.set(Number(row.para1), v);
+  }
+  return p.equips.map((e) => ({ equipId: e.equipId, equipLv: e.equipLv, flashCard: e.flashCard ?? old.get(e.equipId) ?? 0 }));
 }
 
 /** Add (or remove, n < 0) bag items; returns the new count. */
