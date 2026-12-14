@@ -1333,10 +1333,15 @@ export function rebuild(rec: BattleRec): Battle {
 const tvDir = path.join(battleDir, 'tv');
 fs.mkdirSync(tvDir, { recursive: true });
 const TV_DAYS = 7;
+let lastTvSweep = 0;
 function keepForTv(b: Battle) {
   try {
     if (b.battleType === 4 || b.battleType === TRIAL) return fs.rmSync(recFile(b.battleId), { force: true });
     fs.renameSync(recFile(b.battleId), path.join(tvDir, `${b.battleId}.json`));
+    // Old replays go at most once an hour: the folder holds a week of battles (2,281 files on 2026-12-14), and listing and
+    // checking all of them at every battle end grew with the number of battles.
+    if (Date.now() - lastTvSweep < 3600_000) return;
+    lastTvSweep = Date.now();
     const old = Date.now() - TV_DAYS * 86400_000;
     for (const f of fs.readdirSync(tvDir)) if (fs.statSync(path.join(tvDir, f)).mtimeMs < old) fs.rmSync(path.join(tvDir, f), { force: true });
   } catch (err) {

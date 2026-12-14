@@ -15,6 +15,7 @@ const { registerCircle } = await import('../src/circle.ts');
 const { registerComments } = await import('../src/comments.ts');
 const { registerCollects } = await import('../src/collects.ts');
 registerCircle(); registerComments(); registerCollects();
+const { flushStores } = await import('../src/social_store.ts'); // Circle writes are coalesced: write before reading the file
 
 const A = Number(process.argv[2]) || 1000015, B = Number(process.argv[3]) || 1000001;
 const passIds = (() => {
@@ -44,6 +45,7 @@ const checks: [string, boolean][] = [];
 // A posts, B likes it (a player's post, Circle 3)
 const post = await call(A, 1931, { publisherId: A, tweet: 'task test', tweetType: 0 });
 checks.push([`A posts (1931 err ${post?.err ?? 0}): "Make 1 Circle post" (11) = ${stepOf(A, 11)}`, stepOf(A, 11) === 1]);
+flushStores();
 const db = JSON.parse(fs.readFileSync(path.join(tmp, 'social', 'circle.json'), 'utf8'));
 const tw = db.tweets.filter((t: any) => t.uid === A).at(-1);
 await call(B, 1939, { userId: A, tweetId: tw?.id, cricleType: 3 });
@@ -69,6 +71,7 @@ const items = Object.entries(table('Cfg_Item_Json')).filter(([, r]) => Number(r.
 const [X, Y] = items;
 for (const u of [A, B]) { const p = loadPlayer(u)!; addItem(p, X, 30); addItem(p, Y, 30); savePlayer(p); }
 const off = await call(A, 1940, { swapOutItemId: X, swapInItemId: Y });
+flushStores();
 const db2 = JSON.parse(fs.readFileSync(path.join(tmp, 'social', 'circle.json'), 'utf8'));
 const sw = db2.tweets.filter((t: any) => t.uid === A && t.swap).at(-1);
 const acc = await call(B, 1941, { tweetId: sw?.id });

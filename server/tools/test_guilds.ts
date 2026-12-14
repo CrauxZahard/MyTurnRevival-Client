@@ -126,6 +126,35 @@ const old = { period: '2026-10-05', cheese: 999, target: 600, fullAt: 1, by: { [
 G.guildById(g.id)!.chests.week.unshift(old);
 assert.equal(G.claimChest(a, 1, '2026-10-05').err, 'expired');
 
+// last week's chest (claimable 7 more days) and this week's: each once, never in turns (live 2026-12-14: 2,719 claims)
+{
+  const nowT = Math.floor(Date.now() / 1000);
+  const thisWeek = G.weekKey(nowT), lastWeek = G.weekKey(nowT - 7 * 86400);
+  const mk = () => {
+    const owner = player();
+    const gx = G.createGuild(owner, settings(`CH${next}`)).guild!;
+    G.addCheese(gx, owner.userId, 999999); // fills this week's chest
+    gx.chests.week.unshift({ period: lastWeek, cheese: 999, target: 600, fullAt: 1, by: { [String(owner.userId)]: 5 } });
+    return { owner, gx };
+  };
+  const { owner } = mk();
+  const errs = [G.claimChest(owner, 1, lastWeek).err, G.claimChest(owner, 1, thisWeek).err, G.claimChest(owner, 1, lastWeek).err,
+    G.claimChest(owner, 1, thisWeek).err, G.claimChest(owner, 1, lastWeek).err];
+  assert.deepEqual(errs, ['', '', 'claimed', 'claimed', 'claimed'], `two weekly chests, each once: ${errs}`);
+  // a save from before the fix (only the latest claim known): every week up to it counts as claimed
+  const o2 = mk();
+  G.pg(o2.owner).claims = { week: thisWeek, weekGuild: o2.gx.id };
+  assert.equal(G.claimChest(o2.owner, 1, lastWeek).err, 'claimed', 'old save at this week: last week counts as claimed');
+  const o3 = mk();
+  G.pg(o3.owner).claims = { week: lastWeek, weekGuild: o3.gx.id };
+  assert.deepEqual([G.claimChest(o3.owner, 1, thisWeek).err, G.claimChest(o3.owner, 1, lastWeek).err, G.claimChest(o3.owner, 1, thisWeek).err],
+    ['', 'claimed', 'claimed'], 'old save at last week: this week once, then neither');
+  // a reload keeps it (the claim history is in the save)
+  savePlayer(owner);
+  const back = loadPlayer(owner.userId)!;
+  assert.deepEqual([G.claimChest(back, 1, lastWeek).err, G.claimChest(back, 1, thisWeek).err], ['claimed', 'claimed'], 'after a reload');
+}
+
 // cosmetics: a chest with chance 1 adds one the player doesn't own
 const cos = G.randomCosmetic(a);
 assert.ok(cos === null || !a.items.some((x) => x.itemid === cos.itemId && x.itemnum > 0), 'cosmetic not owned yet');

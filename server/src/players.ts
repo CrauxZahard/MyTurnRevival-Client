@@ -2,6 +2,7 @@
 // Dev storage: one JSON file per user in server/data/players/ (gitignored). Replaced by a real DB later in M1.
 import { shownName } from './names.ts';
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import { glowsparExpires } from './glowspar.ts';
 import path from 'node:path';
 import { config } from './config.ts';
@@ -225,6 +226,54 @@ export function allPlayers(): PlayerRecord[] {
   }).filter((p): p is PlayerRecord => !!p);
 }
 
+// ---------------------------------------------------------------------------------------------- board views
+/**
+ * Leaderboards (ranking.ts), the profile lookup by uuid and the website's top 10 read every player. Reading every save from disk
+ * for that took 0.8 s per leaderboard at 1,000 players (tools/bench_scale.ts) and blocked everyone meanwhile, so the server keeps
+ * a small copy of each player in memory with only what those read: built from disk once, refreshed by every savePlayer.
+ * Views are copies: changing one never changes a save. Treat them as read-only (rankOf's season rollover on them is harmless).
+ */
+const VIEW_KEYS = ['userId', 'uuid', 'nickname', 'signature', 'avatar', 'playerLv', 'arena', 'cards', 'cardStars', 'cardStarFix', 'badge', 'tester'];
+type View = { v: PlayerRecord; hash: string }; // hash of the view's JSON: tells a changed view from an unchanged one
+let views: Map<number, View> | null = null;
+let viewVersion = 0;
+function viewJson(p: PlayerRecord): string {
+  const o: Record<string, unknown> = {};
+  for (const k of VIEW_KEYS) if ((p as unknown as Record<string, unknown>)[k] !== undefined) o[k] = (p as unknown as Record<string, unknown>)[k];
+  return JSON.stringify(o);
+}
+const hashOf = (s: string) => createHash('sha1').update(s).digest('base64');
+function viewMap(): Map<number, View> {
+  if (views) return views;
+  const m = new Map<number, View>();
+  for (const f of fs.readdirSync(dir)) {
+    if (!/^\d+\.json$/.test(f)) continue;
+    try {
+      const p = loadPlayer(Number(f.slice(0, -5)));
+      if (!p) continue;
+      const json = viewJson(p);
+      m.set(p.userId, { v: JSON.parse(json), hash: hashOf(json) });
+    } catch { /* a damaged save is reported when that player logs in */ }
+  }
+  views = m;
+  viewVersion++;
+  return m;
+}
+function noteView(p: PlayerRecord) {
+  if (!views) return; // built from disk on first use
+  const json = viewJson(p);
+  const hash = hashOf(json);
+  if (views.get(p.userId)?.hash === hash) return; // nothing a board shows changed (most saves)
+  views.set(p.userId, { v: JSON.parse(json), hash });
+  viewVersion++;
+}
+/** Every stored player, with only the fields boards read (see VIEW_KEYS). Read-only. */
+export const playerViews = (): PlayerRecord[] => [...viewMap().values()].map((x) => x.v);
+/** Number of stored players. */
+export const playerCount = () => viewMap().size;
+/** Changes whenever a view changes: leaderboard caches compare it. */
+export const boardVersion = () => (viewMap(), viewVersion);
+
 /** Atomic save: write a temp file, keep the previous save as .bak, then rename (a crash never leaves a half-written file). */
 /** Run after every save (career.ts pushes changed Chronicles progress to the player's client). */
 export const saveHooks: ((p: PlayerRecord) => void)[] = [];
@@ -233,9 +282,10 @@ export function savePlayer(p: PlayerRecord) {
   checkStale(p);
   const f = file(p.userId);
   const tmp = `${f}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(p, null, 2));
+  fs.writeFileSync(tmp, JSON.stringify(p)); // compact: a third smaller and faster than indented
   if (fs.existsSync(f)) fs.copyFileSync(f, `${f}.bak`);
   fs.renameSync(tmp, f);
+  noteView(p);
   for (const h of saveHooks) {
     try { h(p); } catch (e) { log.warn(`save hook: ${(e as Error).message}`); }
   }
@@ -250,6 +300,7 @@ export function archivePlayer(userId: number): string | null {
   const to = path.join(out, `${userId}-${Date.now()}.json`);
   fs.renameSync(f, to);
   if (fs.existsSync(`${f}.bak`)) fs.renameSync(`${f}.bak`, `${to}.bak`);
+  if (views?.delete(userId)) viewVersion++;
   return to;
 }
 

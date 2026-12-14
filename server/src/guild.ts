@@ -176,6 +176,10 @@ export interface PlayerGuild {
   created: number;
   /** the period of the chest claimed per type, and in which guild (one claim per type and reset, whichever guild) */
   claims: { week?: string; month?: string; weekGuild?: number; monthGuild?: number };
+  /** Every chest claimed, "week:<period>" / "month:<period>" -> the guild it was claimed in. claims (above) only held the latest
+   *  one, so last week's chest (claimable 7 days longer) and this week's took turns being "not claimed": claimed over and over
+   *  (live 2026-12-14: 2,719 claims by one player). */
+  claimed?: Record<string, number>;
   tasks?: { day?: TaskSet; week?: TaskSet };
 }
 interface TaskSet { key: string; guild: number; list: { id: number; step: number; claimed: boolean }[] }
@@ -228,10 +232,19 @@ export function addCheese(g: Guild, uid: number, amount: number, t = nowSec()) {
   }
 }
 /** 0 filling, 1 claimable, 2 claimed, 3 not for you (gave nothing / claimed this period's chest in another guild), 4 expired. */
+/** The guild a chest of this type and period was claimed in by the player, or undefined (saves from before `claimed` too). */
+function claimedIn(p: PlayerRecord, type: 'week' | 'month', period: string): number | undefined {
+  const pgx = pg(p);
+  if (pgx.claimed) return pgx.claimed[`${type}:${period}`];
+  // a save from before `claimed`: only the latest claim is known, and the exploit took turns between two chests, so every
+  // period up to it counts as claimed (a chest skipped back then cannot be claimed late; it expires within 7 days anyway)
+  const last = pgx.claims[type];
+  return last && keyStart(period) <= keyStart(last) ? pgx.claims[`${type}Guild`] ?? 0 : undefined;
+}
 function chestState(g: Guild, p: PlayerRecord, type: 'week' | 'month', c: Chest, t = nowSec()): number {
-  const cl = pg(p).claims;
-  const claimed = cl[type] === c.period;
-  if (claimed && cl[`${type}Guild`] === g.id) return 2;
+  const where = claimedIn(p, type, c.period);
+  const claimed = where !== undefined;
+  if (claimed && where === g.id) return 2;
   if (!c.fullAt) return t >= periodEnd(type, c.period) ? 4 : 0;
   if (t >= periodEnd(type, c.period) + CLAIM_DAYS * DAY) return 4;
   if (claimed || !(c.by[String(p.userId)] > 0)) return 3;
@@ -277,15 +290,28 @@ export function claimChest(p: PlayerRecord, typeNum: number, period: string, t =
   if (st === 0) return { err: 'not_full' };
   if (st === 2) return { err: 'claimed' };
   if (st === 4) return { err: 'expired' };
-  if (st === 3) return { err: pg(p).claims[type] === c.period ? 'claimed_elsewhere' : 'no_cheese' };
+  if (st === 3) return { err: claimedIn(p, type, c.period) !== undefined ? 'claimed_elsewhere' : 'no_cheese' };
   const cfg = guildCfg()[type];
   const items = cfg.rewards.map((x) => ({ ...x }));
   if (Math.random() < cfg.cosmeticChance) {
     const cos = randomCosmetic(p);
     if (cos) items.push(cos);
   }
-  pg(p).claims[type] = c.period;
-  pg(p).claims[`${type}Guild`] = g.id;
+  const pgx = pg(p);
+  if (!pgx.claimed) { // first claim since `claimed` exists: write down what the old fields imply, for both types
+    const known: Record<string, number> = {};
+    for (const ty of ['week', 'month'] as const) {
+      for (const x of g.chests[ty]) { const w = claimedIn(p, ty, x.period); if (w !== undefined) known[`${ty}:${x.period}`] = w; }
+      const last = pgx.claims[ty];
+      if (last) known[`${ty}:${last}`] = pgx.claims[`${ty}Guild`] ?? 0;
+    }
+    pgx.claimed = known;
+  }
+  pgx.claims[type] = c.period;
+  pgx.claims[`${type}Guild`] = g.id;
+  pgx.claimed[`${type}:${c.period}`] = g.id;
+  // drop claims older than any chest that can still be claimed (a month and its 7 claim days at most)
+  for (const k of Object.keys(pgx.claimed)) if (keyStart(k.slice(k.indexOf(':') + 1)) < t - 70 * DAY) delete pgx.claimed[k];
   return { err: '', items };
 }
 

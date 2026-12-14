@@ -1,7 +1,7 @@
 // Ranking / Star Road requests (NewArenaController): 1441 info, 1442 leaderboard, 1446/1447 Star Road claims, 1449 season reward.
 import { newPeakMsg } from './peak_state.ts';
 import { on } from './game.ts';
-import { loadPlayer, savePlayer, allPlayers } from './players.ts';
+import { loadPlayer, savePlayer, playerViews, boardVersion } from './players.ts';
 import {
   STANDARD, RANKED, arenaOf, rankOf, newArenaMsg, rankingMsg, claimStarReward, claimSeasonReward, claimRankChest, itemRecords,
 } from './arena.ts';
@@ -15,7 +15,7 @@ export function registerRanking() {
   on(1441, (s, _req, hdr) => {
     const p = loadPlayer(s.userId);
     if (!p) return s.send(1441, {}, { uid: hdr.uid, errcode: 1 });
-    s.send(1441, { newArena: newArenaMsg(p), rankOrder: leaderboard(STANDARD).findIndex((r) => r.userId === p.userId) + 1,
+    s.send(1441, { newArena: newArenaMsg(p), rankOrder: leaderboardPosition(STANDARD, p.userId),
       rank: rankingMsg(p, RANKED), standard: rankingMsg(p, STANDARD), newPeak: newPeakMsg(p) }, { uid: hdr.uid });
     savePlayer(p);
   });
@@ -112,8 +112,35 @@ export function registerRanking() {
 const tierPoints = (score: number) => Math.max(1, score);
 
 /** All players by score (desc) for a mode, as Protocol.NewArenaRank without order. */
+/**
+ * Boards are built from the in-memory player views (players.ts playerViews, no disk reads) and kept until a view changes
+ * (boardVersion), the season / month changes (part of the key) or 30 s pass (names carry staff badges from outside the save,
+ * names.ts caches those for 30 s too). Callers must not change the returned rows.
+ */
+const boardCache = new Map<string, { ver: number; at: number; rows: unknown[]; pos?: Map<number, number> }>();
+function cachedBoard<T>(key: string, build: () => T[]): { rows: T[]; pos: () => Map<number, number> } {
+  const ver = boardVersion();
+  let e = boardCache.get(key);
+  if (!e || e.ver !== ver || Date.now() - e.at > 30_000) {
+    if (boardCache.size > 500) boardCache.clear(); // card boards: one per card and month
+    e = { ver, at: Date.now(), rows: build() };
+    boardCache.set(key, e);
+  }
+  const hit = e;
+  return { rows: hit.rows as T[], pos: () => (hit.pos ??= new Map((hit.rows as { userId: number }[]).map((r, i) => [r.userId, i + 1]).reverse())) };
+}
+
+/** A player's place on the current board of a mode (1 = first), 0 if not on it. */
+export function leaderboardPosition(mode: number, userId: number): number {
+  return cachedBoard(`lb:${mode}:${seasonKeyNow()}`, () => buildLeaderboard(mode)).pos().get(userId) ?? 0;
+}
+
 export function leaderboard(mode: number) {
-  return allPlayers()
+  return cachedBoard(`lb:${mode}:${seasonKeyNow()}`, () => buildLeaderboard(mode)).rows;
+}
+
+function buildLeaderboard(mode: number) {
+  return playerViews()
     .map((p) => {
       const rec = rankOf(p, mode);
       // The client reads NewArenaRank.rank as POINTS (MatchLevelModel.GetRankDataFromPoint picks the tier icon) and ty as
@@ -145,7 +172,7 @@ function archiveSeasons(mode: number) {
   const done = (db[mode] ??= {});
   if (done[prev]) return;
   const rows: BoardRow[] = [];
-  for (const p of allPlayers()) {
+  for (const p of playerViews()) {
     const rec = (p as { arena?: { modes?: Record<string, RankRecord> } }).arena?.modes?.[mode];
     if (!rec) continue;
     const score = rec.season === prev ? rec.score : rec.season === now && (rec.lastSeason ?? prevSeason(rec.season)) === prev ? rec.lastMonthScore : 0;
@@ -200,7 +227,10 @@ function cardWins(p: Parameters<typeof cardsOf>[0], cardId: number, month: strin
 /** A card's leaderboard ("<card> Wins leaderboard") for a month or all time: players with wins, most first. The row's badge
  *  shows `star`, so it carries the wins (a card gains one star per win); ties go to the card's total stars. */
 function cardBoard(cardId: number, month: string) {
-  return allPlayers()
+  return cachedBoard(`card:${cardId}:${month}:${thisMonth()}`, () => buildCardBoard(cardId, month)).rows;
+}
+function buildCardBoard(cardId: number, month: string) {
+  return playerViews()
     .map((p) => ({ userId: p.userId, nickname: shownName(p.userId, p.nickname, p), signature: p.signature, avatar: p.avatar,
       rank: 0, score: cardWins(p, cardId, month), star: cardWins(p, cardId, month), cardStars: cardStar(p, cardId) }))
     .filter((r) => r.score > 0)

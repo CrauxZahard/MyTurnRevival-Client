@@ -7,7 +7,7 @@ import { log } from './log.ts';
 import { startCdn } from './cdn.ts';
 import { startLive } from './live.ts';
 import { config } from './config.ts';
-import { getOrCreatePlayer, toPlayerMessage, loadPlayer } from './players.ts';
+import { getOrCreatePlayer, toPlayerMessage, loadPlayer, playerCount } from './players.ts';
 import { registerLobby } from './lobby.ts';
 import { registerBattle, activeBattle, resumeBattle } from './battle.ts';
 import { registerRanking } from './ranking.ts';
@@ -41,6 +41,7 @@ import { savePlayer } from './players.ts';
 import { pushSwitches } from './switches.ts';
 import { cleanName } from './names.ts';
 import { repairDustClaims } from './active.ts';
+import { flushStores } from './social_store.ts';
 
 const nMsgs = Object.keys((root.lookup('Protocol') as unknown as { nested: object }).nested).length;
 log.info(`loaded ${nMsgs} protobuf types`);
@@ -161,6 +162,8 @@ registerProfile();
 registerComeback();
 registerEvents();
 registerBossMode();
+// Leaderboard views of every player (players.ts), built before players connect instead of during the first leaderboard request.
+{ const t = Date.now(); log.info(`player views: ${playerCount()} players in ${Date.now() - t} ms`); }
 startUsercenter();
 startGame();
 startWs();
@@ -172,3 +175,6 @@ startAdmin();
 // Last line of defence: a bug in a timer or callback (battle AI, I/O) is logged instead of taking every player offline.
 process.on('uncaughtException', (e) => log.warn(`uncaught: ${e.stack ?? e}`));
 process.on('unhandledRejection', (e) => log.warn(`unhandled rejection: ${(e as Error)?.stack ?? e}`));
+// docker stop / deploy sends SIGTERM: write the coalesced social stores (social_store.ts) and stop. Player saves and battle records
+// are written at once anyway. Without a handler Node in the container ignored SIGTERM and was killed after the grace period.
+for (const sig of ['SIGTERM', 'SIGINT'] as const) process.on(sig, () => { log.info(`${sig}: saving and stopping`); flushStores(); process.exit(0); });

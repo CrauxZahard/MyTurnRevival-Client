@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { config } from './config.ts';
 import { log } from './log.ts';
 import { sessions, sessionOf } from './game.ts';
-import { loadPlayer, savePlayer, allPlayers, archivePlayer, type PlayerRecord } from './players.ts';
+import { loadPlayer, savePlayer, allPlayers, archivePlayer, playerCount, type PlayerRecord } from './players.ts';
 import { sendMail } from './mail.ts';
 import * as guildAdmin from './guild.ts';
 import { endSessions, accountStats, penumbraOf, detachedSaves, clearDetached, accountOfPenumbra, linkPenumbra, devicesOfUser,
@@ -309,7 +309,7 @@ function itemCatalog() {
 const routes: Record<string, (c: Ctx) => unknown> = {
   'GET /api/overview': () => ({ online: [...sessions].filter((s) => s.userId).length, ...accountStats(), maintenance: st().maintenance,
     bans: Object.keys(st().bans).length, battles: listBattles().length, uptime: Math.round(process.uptime()),
-    downloads: downloadsState(), appUpdate: appUpdateState(), saves: allPlayers().length }),
+    downloads: downloadsState(), appUpdate: appUpdateState(), saves: playerCount() }),
   // battles in progress with the players' nicknames (AI opponents are 0)
   'GET /api/battles': () => listBattles().map((b) => ({ ...b, names: b.players.map((u) => (u ? loadPlayer(u)?.nickname ?? '' : 'AI')) })),
   'GET /api/online': () => [...sessions].filter((s) => s.userId).map((s) => ({ userId: s.userId, ip: s.ip, nickname: loadPlayer(s.userId)?.nickname ?? '' })),

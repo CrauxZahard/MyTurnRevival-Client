@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { config } from './config.ts';
+import { log } from './log.ts';
 
 const dir = path.join(config.dataDir, 'social');
 
@@ -19,13 +20,39 @@ export function jsonStore<T>(name: string, init: () => T) {
     }
     return data!;
   };
-  const save = () => {
+  const write = () => {
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(`${file}.tmp`, JSON.stringify(get()));
     fs.renameSync(`${file}.tmp`, file);
   };
+  // Coalesced: circle.json alone is MBs (a week of battles) and was rewritten at every battle end, post and like. Now changes
+  // within WRITE_DELAY_MS go out as one write; flushStores() writes at once (shutdown, tests).
+  const save = () => {
+    pending.add(write);
+    timer ??= setTimeout(flushStores, WRITE_DELAY_MS);
+  };
   return { get, save };
 }
+
+const WRITE_DELAY_MS = 500;
+const pending = new Set<() => void>();
+let timer: ReturnType<typeof setTimeout> | null = null;
+/** Write every store with unsaved changes now (index.ts calls it on shutdown). */
+export function flushStores() {
+  if (timer) clearTimeout(timer);
+  timer = null;
+  for (const write of [...pending]) {
+    pending.delete(write);
+    try {
+      write();
+    } catch (e) {
+      log.warn(`store write failed: ${(e as Error).message}`);
+      pending.add(write); // kept: tried again with the next change or at shutdown
+    }
+  }
+}
+// A normal exit (also after SIGTERM / SIGINT, see index.ts) never loses pending changes.
+process.on('exit', flushStores);
 
 export { nowSec } from './util.ts';
 /** Trim, drop control characters, cap the length. Empty = rejected by callers. */

@@ -7,7 +7,7 @@
 //   2301 {systemID}  feature-unlock animation finished (2.1 has no Cfg_SystemOpen, never sent); 1921 {} friend, dead code
 import { on } from './game.ts';
 import { globalStr } from './cfg.ts';
-import { loadPlayer, savePlayer, addItem, allPlayers, type PlayerRecord } from './players.ts';
+import { loadPlayer, savePlayer, addItem, playerViews, type PlayerRecord } from './players.ts';
 import { arenaOf } from './arena.ts';
 import { dayKey, nextRefresh } from './peak_state.ts';
 import { shownName, cleanName } from './names.ts';
@@ -54,7 +54,7 @@ export function registerProfile() {
 
   on(1012, (s, req, hdr) => {
     const key = String((req as { uuid?: string }).uuid ?? '');
-    const p = key ? allPlayers().find((x) => x.uuid === key || String(x.userId) === key) : undefined;
+    const p = key ? playerViews().find((x) => x.uuid === key || String(x.userId) === key) : undefined;
     const role = p ? { userId: p.userId, level: p.playerLv, userName: shownName(p.userId, p.nickname, p), avatar: p.avatar, cardsLevel: 0, starts: arenaOf(p).stars ?? 0 } : undefined;
     s.send(1012, role ? { role } : {}, { uid: hdr.uid });
   });
