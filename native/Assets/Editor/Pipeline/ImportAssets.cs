@@ -54,6 +54,9 @@ namespace Revival.Pipeline
             //     so marked names print as plain names instead of the OS fallback font's dashed boxes
             Pipe.Log($"fonts: badge characters added to {Fonts.PatchFonts(ASSETS)} font(s)");
 
+            // 6f. heroes of our own (content/native/heroes): files + bundles
+            StepContentHeroes();
+
             // 6e. English hero voices (the 0.7 English APK's recordings): clips + their bundles
             VoiceEn.Install(bundleMap);
 
