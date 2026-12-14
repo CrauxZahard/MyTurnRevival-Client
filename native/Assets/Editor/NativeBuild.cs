@@ -2,8 +2,8 @@
 //   NativeBuild.Setup         player settings, HybridCLR install + settings, boot scene        (once / after Unity upgrades)
 //   NativeBuild.BuildContent  Game.dll + AOT metadata + bundles (native/BundleMap.json) + manifest.json -> Build/cdn/native/<Platform>/
 //   NativeBuild.BuildShell    HybridCLR generate + player build -> Build/shell/<Platform>/
-//   NativeBuild.GenLua        tolua wraps + LuaBinder for the original export list -> Assets/Game/LuaWrap/ (after import)
 // Common args: -buildTarget Win64|Android (Unity's own switch), -contentVersion <v>, -out <dir>, -gameServer <usercenter url>
+// (CDN/server/download URLs default to config.json in the repo root; -cdn/-gameServer override it)
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -24,7 +24,7 @@ public static class NativeBuild
     const string GameAsmdef = "Assets/Game/Game.asmdef";
     const string Company = "Eclip5e", Product = "My Turn Revival";
 
-    // bundle name -> asset paths: written by tools/native_import.py (the original bundles at their original asset paths +
+    // bundle name -> asset paths: written by the editor import (Revival.Pipeline.Import) (the original bundles at their original asset paths +
     // our scene bundle). The main manifest bundle must be called "Android" on every platform: AssetBundleModel loads
     // <hot>/bundles/Android (the original's name for it).
     const string BundleMapFile = "BundleMap.json";
@@ -41,6 +41,43 @@ public static class NativeBuild
         t == BuildTarget.Android ? "Android" : t == BuildTarget.StandaloneWindows64 ? "StandaloneWindows64" : t.ToString();
 
     static string ProjectDir => Path.GetDirectoryName(Application.dataPath);
+    /// <summary>All build outputs (both platforms) live in one folder outside the Unity project: <repo>/build/native/{cdn,shell,bundles}/&lt;Platform&gt;.</summary>
+    static string BuildRoot => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(ProjectDir), "build", "native"));
+
+    // Repo-root config.json: the one place deployment URLs are set (CDN, game server, download page). The player
+    // never reads the repo file; builds bake the values in (shell_cdn.txt, server.txt, manifest.json downloadUrl).
+    // -cdn / -gameServer args win over it; a missing/unreadable file yields null (previous behaviour/fallbacks).
+    static Dictionary<string, object> RepoConfig()
+    {
+        try
+        {
+            string path = Path.Combine(Path.GetDirectoryName(ProjectDir), "config.json");
+            if (!File.Exists(path)) return null;
+            return MiniJson(File.ReadAllText(path)) as Dictionary<string, object>;
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning("[NativeBuild] config.json not read (" + e.Message + ")");
+            return null;
+        }
+    }
+
+    static string ConfigString(params string[] keys)
+    {
+        object cur = RepoConfig();
+        foreach (string k in keys)
+        {
+            Dictionary<string, object> d = cur as Dictionary<string, object>;
+            if (d == null || !d.TryGetValue(k, out cur)) return null;
+        }
+        return cur as string;
+    }
+
+    static string ConfigCdnUrl(BuildTarget t) =>
+        ConfigString("cdn", t == BuildTarget.Android ? "androidNativeUrl" : "nativeUrl");
+
+    static string ConfigServerUrl(BuildTarget t) =>
+        ConfigString("server", t == BuildTarget.Android ? "androidNativeUrl" : "nativeUrl");
 
     [MenuItem("Revival/Setup")]
     public static void Setup()
@@ -82,7 +119,7 @@ public static class NativeBuild
             installer.InstallDefaultHybridCLR();
         }
 
-        // (TextMesh Pro essentials: unpacked by tools/native_import.py; AssetDatabase.ImportPackage is async in batch mode)
+        // (TextMesh Pro essentials: unpacked by the editor import (Revival.Pipeline.Import); AssetDatabase.ImportPackage is async in batch mode)
 
         // boot scene: one GameObject with the shell's Boot component
         if (!File.Exists(BootScene))
@@ -159,7 +196,7 @@ public static class NativeBuild
     }
 
     // The app's identity. -package com.eclip5e.myturn makes the APK an update of the live APK (same package; it must also be
-    // signed with the live APK's key, which tools/native_build.py --sign does after the build): same Android data folder,
+    // signed with the live APK's key, which tools/native_build.ps1 -Sign does after the build): same Android data folder,
     // PlayerPrefs and device id (Android's ANDROID_ID depends on the signing key; Unity 2018 and 6 both hash it the same
     // way, checked on the emulator). Without -package the test identity com.eclip5e.myturn.port installs beside it.
     // versionCode 31000 + the shell version: above the live APK's 30105, and growing with every new app.
@@ -191,32 +228,6 @@ public static class NativeBuild
         }
         AssetDatabase.SaveAssets();
         Debug.Log("[NativeBuild] icons: " + icon.width + "x" + icon.height + " + adaptive " + fg.width + "x" + fg.height);
-    }
-
-    [MenuItem("Revival/Generate Lua wraps")]
-    public static void GenLua()
-    {
-        // tolua's generator (Assets/ToLua/Editor) with CustomSettings from tools/native_tolua_settings.py
-        // tolua skips a step while the editor is compiling (each step refreshes the AssetDatabase) unless its auto-generate
-        // flag is set, as for its own first-run generation
-        typeof(ToLuaMenu).GetField("beAutoGen", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static).SetValue(null, true);
-        ToLuaMenu.GenLuaDelegates();      // -> GameDelegateFactory.cs (registers into the shell's DelegateFactory.dict)
-        ToLuaMenu.GenerateClassWraps();
-        ToLuaMenu.GenLuaBinder();
-        // GetComponent("Name") from Lua must also find the game's hot-update classes: route the string overloads through
-        // Revival.Game.LuaCompat (Unity resolves names only in the player's own assemblies)
-        foreach (var wrap in new[] { "UnityEngine_ComponentWrap.cs", "UnityEngine_GameObjectWrap.cs" })
-        {
-            string file = CustomSettings.saveDir + wrap;
-            if (!File.Exists(file)) continue;
-            string text = File.ReadAllText(file);
-            string patched = Regex.Replace(text,
-                @"(string arg0 = ToLua\.\w+\(L, 2\);\s*\r?\n\s*UnityEngine\.Component o = )obj\.GetComponent\(arg0\);",
-                "$1Revival.Game.LuaCompat.GetComponent(obj, arg0);");
-            if (patched != text) File.WriteAllText(file, patched);
-        }
-        AssetDatabase.Refresh();
-        Debug.Log("[NativeBuild] Lua wraps generated -> " + CustomSettings.saveDir);
     }
 
     [MenuItem("Revival/Build Content (active target)")]
@@ -258,13 +269,83 @@ public static class NativeBuild
         Debug.Log($"[NativeBuild] material keywords: {changed} materials updated from their files");
     }
 
+    // Disk-size pass over the imported hotres assets, run at the start of every content build (idempotent: assets
+    // already carrying these settings are not reimported). Quality-preserving by design:
+    // - textures: crunch compression on both platforms (lossless - the same decoded texels/GPU memory, stored
+    //   zlib-crunched inside the bundle; bundle files shrink, load-time CPU rises slightly). Windows additionally
+    //   puts opaque (no-alpha, non-normal-map) textures on DXT1/BC1 (4bpp vs BC7's 8bpp; alpha textures keep BC7,
+    //   so gradients-with-alpha avoid 5-6-5 banding). Android keeps its imported format (ETC/ASTC), crunch only.
+    // - vocal audio: force mono Vorbis at 22050 Hz (voice bandwidth is far below the shipped 44.1 kHz; roughly
+    //   halves the vocal bundles). Music/SFX/FMOD are untouched.
+    // - models with a ModelImporter: mesh compression Medium (ripped .asset meshes have no importer, skipped).
+    // Measure the size of build/native/cdn before/after a rebuild.
+    [MenuItem("Revival/Apply Compression Settings")]
+    public static void ApplyCompressionSettings()
+    {
+        int textures = 0, bc1 = 0, audios = 0, models = 0;
+        foreach (string guid in AssetDatabase.FindAssets("", new[] { "Assets/hotres" }))
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+            AssetImporter imp = AssetImporter.GetAtPath(path);
+            if (imp is TextureImporter tex)
+            {
+                if (tex.textureType == TextureImporterType.NormalMap || tex.textureCompression == TextureImporterCompression.Uncompressed) continue;
+                bool changed = false;
+                var android = tex.GetPlatformTextureSettings("Android");
+                if (!android.overridden || !android.crunchedCompression)
+                {
+                    android.overridden = true;
+                    android.crunchedCompression = true;
+                    android.compressionQuality = 50;
+                    tex.SetPlatformTextureSettings(android);
+                    changed = true;
+                }
+                var win = tex.GetPlatformTextureSettings("Standalone");
+                bool hasAlpha = tex.DoesSourceTextureHaveAlpha();
+                TextureImporterFormat winFormat = hasAlpha ? win.format : TextureImporterFormat.DXT1;
+                if (!win.overridden || !win.crunchedCompression || win.format != winFormat)
+                {
+                    win.overridden = true;
+                    win.crunchedCompression = true;
+                    win.compressionQuality = 50;
+                    win.format = winFormat;
+                    tex.SetPlatformTextureSettings(win);
+                    changed = true;
+                    if (!hasAlpha) bc1++;
+                }
+                if (changed) { tex.SaveAndReimport(); textures++; }
+            }
+            else if (imp is AudioImporter aud && path.ToLowerInvariant().Contains("/vocal/"))
+            {
+                var s = aud.defaultSampleSettings;
+                if (s.sampleRateSetting != AudioSampleRateSetting.OverrideSampleRate || s.sampleRateOverride != 22050)
+                {
+                    s.compressionFormat = AudioCompressionFormat.Vorbis;
+                    s.sampleRateSetting = AudioSampleRateSetting.OverrideSampleRate;
+                    s.sampleRateOverride = 22050;
+                    aud.defaultSampleSettings = s;
+                    aud.forceToMono = true;
+                    aud.SaveAndReimport();
+                    audios++;
+                }
+            }
+            else if (imp is ModelImporter model && model.meshCompression == ModelImporterMeshCompression.Off)
+            {
+                model.meshCompression = ModelImporterMeshCompression.Medium;
+                model.SaveAndReimport();
+                models++;
+            }
+        }
+        Debug.Log($"[NativeBuild] compression settings: {textures} textures crunched ({bc1} of them DXT1 on Windows), {audios} vocal clips resampled to 22050 Hz, {models} models mesh-compressed");
+    }
+
     // Bundles the app ships (with their dependencies): what the original boot loads (MainScene / RestartGame base bundles),
     // the login screen's preloads, the scenes and the FMOD master bank. Everything else comes from the in-app updater.
     static readonly string[] SnapshotBundles =
     {
         "assets/hotres/cfg.bundle", "assets/hotres/shaders.bundle", "assets/hotres/ui/ui_maincommon.bundle",
         "assets/hotres/ui/ui_common.bundle", "assets/hotres/materials.bundle", "assets/hotres/audio.bundle",
-        "assets/hotres/lua.bundle", "assets/hotres/ui/ui_active.bundle", "assets/hotres/ui/ui_sdk.bundle",
+        "assets/hotres/ui/ui_active.bundle", "assets/hotres/ui/ui_sdk.bundle",
         "assets/hotres/fmod/master.bundle", "assets/hotres/fmod/master.strings.bundle", "scenes.bundle",
         // the login screen before the update check: its music bank and the sign-in background (from a run's log)
         "assets/hotres/music/music_login.bundle", "assets/hotres/sglpic/sglpic_bg/ui_lobby_signin_bg.bundle",
@@ -281,7 +362,8 @@ public static class NativeBuild
     static void BuildContent(string version, string server)
     {
         var target = EditorUserBuildSettings.activeBuildTarget;
-        string outDir = Path.GetFullPath(Arg("-out", Path.Combine(ProjectDir, "Build", "cdn", "native")));
+        if (string.IsNullOrEmpty(server)) server = ConfigServerUrl(target);   // -gameServer > config.json > none (the client's own fallback)
+        string outDir = Path.GetFullPath(Arg("-out", Path.Combine(BuildRoot, "cdn")));
         string root = Path.Combine(outDir, PlatformFolder(target));
         string dir = Path.Combine(root, "Assetbundles", "Android");
         if (Directory.Exists(root)) Directory.Delete(root, true);
@@ -312,6 +394,7 @@ public static class NativeBuild
 
         // 3. bundles
         SyncMaterialKeywords();
+        ApplyCompressionSettings();
         var map = (Dictionary<string, object>)MiniJson(File.ReadAllText(Path.Combine(ProjectDir, BundleMapFile)));
         // every asset is named by the lowercased path the original bundle listed it under (native/AssetNames.json where
         // the rip changed its extension: .wav -> .ogg, sprite .png -> .asset, .mp4 -> .m4v), which the game loads it by
@@ -331,7 +414,7 @@ public static class NativeBuild
                     : assets.Select(a => originalNames.TryGetValue(a.ToLowerInvariant(), out var o) ? o : a.ToLowerInvariant()).ToArray(),
             };
         }).ToArray();
-        var tmp = Path.Combine(ProjectDir, "Build", "bundles", PlatformFolder(target) + "-out", ManifestName);
+        var tmp = Path.Combine(BuildRoot, "bundles", PlatformFolder(target) + "-out", ManifestName);
         Directory.CreateDirectory(tmp);
         var manifest = BuildPipeline.BuildAssetBundles(tmp, builds, BuildAssetBundleOptions.ChunkBasedCompression, target);
         if (manifest == null) throw new Exception("bundle build failed");
@@ -365,7 +448,8 @@ public static class NativeBuild
         if (server != null) installFiles.Add("server.txt");
 
         // 5. manifest.json (the shell's: version, lowest shell, code to start, files to install from the app)
-        string json = "{\n  \"version\": \"" + version + "\",\n  \"minShell\": " + Revival.Shell.Boot.ShellVersion + ",\n  \"downloadUrl\": \"https://myturn.eclip5e.com/\",\n" +
+        string downloadUrl = ConfigString("server", "downloadUrl") ?? "https://myturn.eclip5e.com/";
+        string json = "{\n  \"version\": \"" + version + "\",\n  \"minShell\": " + Revival.Shell.Boot.ShellVersion + ",\n  \"downloadUrl\": \"" + downloadUrl + "\",\n" +
                       "  \"entryAssembly\": \"Game\",\n  \"entryType\": \"Revival.Game.Entry\",\n" +
                       "  \"aotMetadata\": [" + string.Join(", ", aot.Select(a => "\"" + a + "\"")) + "],\n" +
                       "  \"snapshotFiles\": [" + string.Join(", ", installFiles.Select(a => "\"" + a + "\"")) + "]\n}\n";
@@ -392,10 +476,10 @@ public static class NativeBuild
     public static void BuildShell()
     {
         var target = EditorUserBuildSettings.activeBuildTarget;
-        string outDir = Path.GetFullPath(Arg("-out", Path.Combine(ProjectDir, "Build", "shell", PlatformFolder(target))));
-        // CDN baked into the shell (Android has no command line): -cdn <url>; without it Boot.DefaultCdn is used
+        string outDir = Path.GetFullPath(Arg("-out", Path.Combine(BuildRoot, "shell", PlatformFolder(target))));
+        // CDN baked into the shell (Android has no command line): -cdn <url> > config.json (cdn.*Url) > Boot.DefaultCdn
         const string cdnFile = "Assets/Shell/Resources/shell_cdn.txt";
-        string cdn = Arg("-cdn");
+        string cdn = Arg("-cdn") ?? ConfigCdnUrl(target);
         if (cdn != null)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(cdnFile));
@@ -414,7 +498,7 @@ public static class NativeBuild
         // installs into the update folder; the app's updateFiles lists only these, so the in-app updater fetches the rest
         string version = Arg("-contentVersion", DateTime.UtcNow.ToString("yyyyMMdd.HHmm"));
         BuildContent(version, Arg("-gameServer"));
-        string contentRoot = Path.Combine(Path.GetFullPath(Arg("-out-content", Path.Combine(ProjectDir, "Build", "cdn", "native"))), PlatformFolder(target));
+        string contentRoot = Path.Combine(Path.GetFullPath(Arg("-out-content", Path.Combine(BuildRoot, "cdn"))), PlatformFolder(target));
         string contentDir = Path.Combine(contentRoot, "Assetbundles", "Android");
         string[] snapshot = File.ReadAllLines(Path.Combine(contentRoot, "snapshot.txt"));
         string streaming = Path.Combine(ProjectDir, "Assets", "StreamingAssets");
@@ -510,7 +594,14 @@ public static class NativeBuild
             i++;
             return sb.ToString();
         }
-        throw new Exception("BundleMap.json: unexpected '" + s[i] + "' at " + i);
+        // numbers / true / false / null (config.json): returned as the raw token text
+        if (s[i] == '-' || (s[i] >= '0' && s[i] <= '9') || s[i] == 't' || s[i] == 'f' || s[i] == 'n')
+        {
+            int start = i;
+            while (i < s.Length && (char.IsLetterOrDigit(s[i]) || s[i] == '-' || s[i] == '+' || s[i] == '.')) i++;
+            return s.Substring(start, i - start);
+        }
+        throw new Exception("MiniJson: unexpected '" + s[i] + "' at " + i);
     }
 
     static string Md5(string path)

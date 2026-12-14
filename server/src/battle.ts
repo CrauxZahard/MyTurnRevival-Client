@@ -670,7 +670,7 @@ export function startBattle(players: Session[], battleType: number, trial?: Tria
 
 /**
  * request1605 ty values that mean "my battle scene is up": the battle states (Constant.EnumGameModelType) 1 StandardModeBattle,
- * 2 PVE, 3 Friend, 12 Arena, 25 Rank, and 100, which our Lua (content/lua/RankedMode.lua) sends when the battle screen opens.
+ * 2 PVE, 3 Friend, 12 Arena, 25 Rank, and 100, which our client (Revival/RankedMode.cs) sends when the battle screen opens.
  * Event stages (38 ActivityBattle) and skin trials (33 Trial) report their state *before* the request that creates the battle
  * (2509 / 1501) and nothing once the scene is up, so they waited for the 12 s fallback; the opening hand cannot be sent earlier
  * (sent before the scene is up, the client builds the battle screen twice and the starting-hand dialog shows no cards).
@@ -684,7 +684,7 @@ function sceneLoaded(b: Battle, userId: number) {
   b.ready.add(me);
   if (humans(b).every((t) => b.ready.has(t))) {
     clearTimeout(b.turnTimer);
-    // short: until the starting hand arrives, a tap on a hero opens its info popup over the board (see RankedMode.lua)
+    // short: until the starting hand arrives, a tap on a hero opens its info popup over the board (see RankedMode.cs)
     b.turnTimer = setTimeout(() => begin(b), Number(process.env.MT_BEGIN_DELAY ?? 300));
   }
 }
@@ -987,7 +987,7 @@ function finish(b: Battle) {
     const body = resultFor(b, t);
     // Let the client finish the last animations (death, result banner) before the result arrives.
     // Every battle says whether it was played as Ranked (rankedmode.ts 9104), so a Draft result after a Ranked game is not titled "Ranked"
-    // ... and how many crystals it gave: the victory screen only shows gold, RankedMode.lua adds a crystal entry
+    // ... and how many crystals it gave: the victory screen only shows gold, RankedMode.cs adds a crystal entry
     const crystals = ((body.awards ?? []) as { originAward?: { bagitem?: { itemid?: number; itemnum?: number } } }[])
       .filter((a) => a.originAward?.bagitem?.itemid === ITEM_CRYSTAL).reduce((n, a) => n + (a.originAward?.bagitem?.itemnum ?? 0), 0);
     setTimeout(() => {

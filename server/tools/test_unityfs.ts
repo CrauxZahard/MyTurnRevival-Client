@@ -1,8 +1,8 @@
 // unityfs.ts: cfg.bundle unpacks, packs again, and the repacked bundle unpacks to the same bytes (the client reads it like the original).
-// Usage: npx tsx tools/test_unityfs.ts [bundle]   (default: the CDN build's cfg.bundle)
+// Usage: npx tsx tools/test_unityfs.ts [bundle]   (default: the native content build's cfg.bundle)
 import fs from 'node:fs';
 import { readUnityFS, writeUnityFS, lz4Compress, lz4Decompress } from '../src/unityfs.ts';
-const src = fs.readFileSync(process.argv[2] ?? new URL('../../dist/res/Assetbundles/Android/assets/hotres/cfg.bundle', import.meta.url));
+const src = fs.readFileSync(process.argv[2] ?? new URL('../../build/native/cdn/Android/Assetbundles/Android/assets/hotres/cfg.bundle', import.meta.url));
 const a = readUnityFS(src);
 const packed = writeUnityFS(a);
 const b = readUnityFS(packed);

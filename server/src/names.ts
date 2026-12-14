@@ -1,6 +1,6 @@
 // Staff badges next to player names, without a client (APK) change.
 // The server decides by account id whether a player wears a badge and appends an invisible mark to that player's name in
-// everything it sends (MARK + one role character, all zero-width). content/lua/StaffBadge.lua finds Texts with the mark,
+// everything it sends (MARK + one role character, all zero-width). native/Assets/Game/Revival/StaffBadges.cs finds Texts with the mark,
 // removes it and switches on the name label's own Official icon (UI_Common_PlayerName_Prefab/OfficialIcon), tinted per role.
 // A name a player picks never keeps these characters (cleanName), so the mark can only come from here.
 //

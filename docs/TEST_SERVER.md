@@ -9,7 +9,7 @@ server.
 | Works | Not included (stand-ins) |
 |---|---|
 | Server list, guest login (device id), player record, lobby, profile | Admin panel, bans, maintenance mode (`src/admin.ts`) |
-| Hot-update CDN (serves `dist/res` from the content build) | Website accounts and account linking (the redeem-code box answers "Incorrect code") |
+|  | Website accounts and account linking (the redeem-code box answers "Incorrect code") |
 | Collection, card upgrades, talents, skins, shop (paid with in-game currency), mail | APK downloads |
 | Tasks, sign-in rewards, Season Pass, events, tutorial | Following / fans / visitors, the Circle (posts, card trades, challenges), card comments, friend battles |
 | Battles: tutorial, practice, Standard / Ranked (against the AI when nobody else is queued), Draft, event stages | Scheduled backups |
@@ -18,7 +18,7 @@ Stand-ins are in `server/src` under the same file names (`admin.ts`, `social.ts`
 
 ## Run it
 Needs **Node.js 22 or newer**, and steps 2 and 4 of `docs/BUILDING.md` done (the server reads the game's config tables from
-`extracted/2.1/` and serves the content build from `dist/res/`).
+`build/extracted/2.1/` ).
 ```
 cd server
 npm ci
@@ -29,13 +29,12 @@ It listens on:
 |---|---|
 | 10819 | HTTP usercenter (server list, login, notices) |
 | 10820 | game connection (raw TCP) |
-| 10821 | CDN: `http://<host>:10821/res/...` |
 | 10822 | game connection over WebSocket (`/ws`), what the client's relay uses |
 
 Player data goes to `server/data/` (delete it to start over). The log is printed to the console.
 
 ## Connect a client
-- **Android emulator** on the same PC: build the `dev` profile (`client\build.py dev`). It talks to `10.0.2.2`, which is the PC as
+- **Android emulator** on the same PC: build the dev shell (`tools\native_build.ps1 -Shell -Dev`). It talks to `10.0.2.2`, which is the PC as
   seen from the emulator, so it finds the server with no further setup.
 - **A phone on your network**: the `release` profile expects HTTPS on port 443 at `MT_SERVER_HOST`, so pointing it at your PC
   also needs an HTTPS proxy there (usercenter → 10819, `/ws` → 10822). The emulator is simpler.
@@ -48,8 +47,8 @@ Environment variables (defaults in `src/config.ts`):
 |---|---|---|
 | `MT_SKIP_TUTORIAL` | `1` | `0` = new players start in the tutorial |
 | `MT_PUBLIC_GAME_HOST` | `10.0.2.2` | game server address handed to clients; `127.0.0.1` makes the client use its WebSocket relay |
-| `MT_RES_URL` | `http://10.0.2.2:10821/res/` | CDN address handed to clients |
-| `MT_USERCENTER_PORT`, `MT_GAME_PORT`, `MT_CDN_PORT`, `MT_WS_PORT` | 10819–10822 | ports |
+| `MT_RES_URL` | config.json `cdn.nativeUrl` | content CDN address handed to clients |
+| `MT_USERCENTER_PORT`, `MT_GAME_PORT`, `MT_WS_PORT` | 10819–10820, 10822 | ports |
 | `MT_LOG_FRAMES` | `1` | log every decoded game message (`0` = quieter) |
 
 ## Reading it

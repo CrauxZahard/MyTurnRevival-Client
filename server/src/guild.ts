@@ -1,5 +1,5 @@
-// Guilds (revival feature: the 2.1 client only had a "Guilds aren't available yet" toast). Client: content/lua/Guild.lua (built
-// with RevivalUI.lua; no C# changes). Plan and decisions: docs/plans/guilds.html.
+// Guilds (revival feature: the 2.1 client only had a "Guilds aren't available yet" toast). Client: native/Assets/Game/Revival/Guild/ (C#, built
+// with RevivalUI). Plan and decisions: docs/plans/guilds.html.
 //
 // Rules: up to 50 members; roles leader (1), officers (any number), members. The first guild a player creates is free, every
 // later one costs economy.json guilds.createCost crystals (default 100). Joining: anyone who meets the minimum level, or by
@@ -15,7 +15,7 @@
 // Draft) earned while in the guild, this season or all time.
 // Leader hand-over after 14 days offline: built, off (economy.json guilds.inactiveLeaderDays = 0).
 //
-// Messages (revival-only, 9120-9139; schemas below and in Guild.lua):
+// Messages (revival-only, 9120-9139; schemas below and in Guild/GuildData.cs):
 //   9120 {} -> {inGuild, guild, createCost, browse[]}            my guild, or a random selection to join
 //   9121 {search} -> {list[]}                                     search by name / ID ('' = a new random selection)
 //   9122 {guildId} -> {guild}                                     a guild's public page (members, no chests / tasks)
@@ -105,7 +105,7 @@ export const MAX_MEMBERS = 50;
 const APP_DAYS = 3;
 const MAX_APPS = 5;
 const CLAIM_DAYS = 7;
-/** A guild icon = tint * 100 + emblem: emblems 1..EMBLEMS are the unused 2.1 SglPic_Badge pictures, tints 0..TINTS-1 (Guild.lua
+/** A guild icon = tint * 100 + emblem: emblems 1..EMBLEMS are the unused 2.1 SglPic_Badge pictures, tints 0..TINTS-1 (Guild/GuildParts.cs
  *  TINTS). */
 export const EMBLEMS = 13;
 export const TINTS = 8;
@@ -400,7 +400,7 @@ function rankRow(p: PlayerRecord) {
   const r = rankOf(p, STANDARD);
   return Object.values(table('Cfg_Rank_Json')).find((x) => n(x.mods) === STANDARD && n(x.rank) === r.rank);
 }
-/** a Cfg_Language key: the client words it (Guild.lua) */
+/** a Cfg_Language key: the client words it (Guild/GuildTexts.cs) */
 const rankName = (p: PlayerRecord) => String(rankRow(p)?.rankName_language ?? '');
 /** Sprite paths of a player's portrait and frame (Base.avatar = "<portrait item>_<frame item>"; Cfg_Item.icon, "path|index"). */
 export function avatarIcons(p: PlayerRecord | null) {

@@ -37,7 +37,7 @@ import { jsonStore, nowSec, cleanText, tooSoon } from './social_store.ts';
 import { shownName } from './names.ts';
 import { n, nextMidnight } from './util.ts';
 
-/** "Share to guild" (Guild.lua): a battle post on the guild board, from a finished battle id or a fight already shared.
+/** "Share to guild" (Guild/ C#): a battle post on the guild board, from a finished battle id or a fight already shared.
  * '' = posted; 'no_battle'; 'already_shared' (this player already put that battle on this guild's board). The caller saves p. */
 export function shareBattleToGuild(p: PlayerRecord, gid: number, battleId: string, fight?: FightRec, text = ''): string {
   const uid = p.userId;
@@ -200,7 +200,7 @@ function expire() {
 const visible = (tw: TweetRec) => !tw.removed && !(tw.type === SWAP && (tw.swap!.status !== 0 || tw.swap!.expired
   || tw.t + SWAP_HOURS() * 3600 < nowSec()));
 
-// Guild board: the Circle's Guild tab (Guild.lua) switches the player's "guild view" on and shows the World view, whose requests
+// Guild board: the Circle's Guild tab (Guild/ C#) switches the player's "guild view" on and shows the World view, whose requests
 // (1933 World) then get the guild's posts; a post made in the guild view (1931) is a guild post. Guild posts stay out of World and
 // Following. guild.ts sets the lookup (no import cycle) and the switch.
 const guildView = new Map<number, boolean>();
@@ -511,7 +511,7 @@ export function registerCircle() {
       redirects.delete(s.userId);
       if (type === BATTLE && rd.until >= Date.now()) { // to the guild board (no Circle post, no daily post count)
         const err = shareBattleToGuild(p, rd.gid, String(r.battleId ?? ''), undefined, text);
-        // no 1931 reply on failure: an errcode makes the game show "Error code N" (2.1 has no error code texts); Guild.lua's toast
+        // no 1931 reply on failure: an errcode makes the game show "Error code N" (2.1 has no error code texts); the guild module's toast
         // says why and the share window stays open to close
         if (err) { s.send(9137, { err }); return; }
         savePlayer(p);

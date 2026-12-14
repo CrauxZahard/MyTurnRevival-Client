@@ -1,5 +1,6 @@
 // Revival settings that the original client had as string literals (login host, ...), so ported code asks here instead.
-// Server: command line "-gameServer http://host:port" > <hot dir>/server.txt (BuildContent -gameServer ...) > the local test server.
+// Server: command line "-gameServer http://host:port" > <hot dir>/server.txt (written by NativeBuild from -gameServer,
+// else config.json in the repo root: server.nativeUrl/androidNativeUrl) > DefaultServer below (same local test server).
 using System;
 using System.IO;
 

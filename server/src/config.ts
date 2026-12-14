@@ -1,20 +1,41 @@
-// Runtime configuration. Everything can be overridden with environment variables (see server/README.md).
+// Runtime configuration. Precedence: MT_* environment variables > config.json in the repo root (deployment URLs:
+// CDN links, server host/ports) > the defaults in this file (see server/README.md).
 import fs from 'node:fs';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const env = (k: string, d: string) => process.env[k] ?? d;
-/** Content version written by cdn/build.py; must equal Cfg_GlobalConfig.version inside the served cfg.bundle. */
-const builtResVersion = (() => {
+/** Repo-root config.json (../../ from server/src/); {} when missing/unreadable, so the defaults below apply. */
+const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
+const fileConfig: Record<string, any> = (() => {
   try {
-    return fs.readFileSync(env('MT_CDN_ROOT', '../dist/res') + '/resversion.txt', 'utf8').trim();
+    return JSON.parse(fs.readFileSync(path.join(repoRoot, 'config.json'), 'utf8'));
   } catch {
-    return '2.1.1';
+    return {};
   }
 })();
+function cfg(...keys: string[]): any {
+  let cur: any = fileConfig;
+  for (const k of keys) {
+    if (cur === null || typeof cur !== 'object') return undefined;
+    cur = cur[k];
+  }
+  return cur;
+}
+/** Content version handed to clients: content/res_version.txt (the same file the native import writes into the config). */
+const builtResVersion = (() => {
+  try {
+    return fs.readFileSync(path.join(repoRoot, 'content', 'res_version.txt'), 'utf8').trim();
+  } catch {
+    return '3.1.0';
+  }
+})();
+/** Built game content (what the in-app updater downloads), one folder for both platforms: <root>/<Android|StandaloneWindows64>/. */
+const nativeCdnRoot: string = process.env.MT_NATIVE_CDN_ROOT ?? path.resolve(repoRoot, String(cfg('nativeCdn', 'root') ?? 'build/native/cdn'));
 const num = (k: string, d: number) => Number(process.env[k] ?? d);
 
 export const config = {
   /** Persistent state (players/, battles/, accounts.json). Production: a mounted volume. */
-  dataDir: env('MT_DATA_DIR', fileURLToPath(new URL('../data', import.meta.url))),
+  dataDir: env('MT_DATA_DIR', path.join(repoRoot, 'build', 'server-data')),
   /** Repository content (notices.json, cfg_patches/) and the economy settings file. */
   contentDir: env('MT_CONTENT_DIR', fileURLToPath(new URL('../../content', import.meta.url))),
   economyFile: env('MT_ECONOMY_FILE', fileURLToPath(new URL('../economy.json', import.meta.url))),
@@ -32,22 +53,20 @@ export const config = {
   /** Plain TCP game server port (local dev; production goes through the TLS/WebSocket shim). */
   gamePort: num('MT_GAME_PORT', 10820),
   /** Game socket over WebSocket (production: Cloudflare tunnel -> here; ws.ts). Bind to the LAN/loopback, never public. */
-  wsPort: num('MT_WS_PORT', 10822),
+  wsPort: num('MT_WS_PORT', Number(cfg('server', 'wsPort') ?? 10822)),
   wsHost: env('MT_WS_HOST', '0.0.0.0'),
   wsPath: env('MT_WS_PATH', '/ws'),
   /** Address the *client* should connect to for the game server. 10.0.2.2 = host PC as seen from the Android emulator. */
   publicGameHost: env('MT_PUBLIC_GAME_HOST', '10.0.2.2'),
   publicGamePort: num('MT_PUBLIC_GAME_PORT', 10820),
   /** Hot-update CDN base URL and current resource version handed to clients. */
-  resUrl: env('MT_RES_URL', 'http://10.0.2.2:10821/res/'),
-  obbUrl: env('MT_OBB_URL', 'http://10.0.2.2:10821/res/obb/'),
+  resUrl: env('MT_RES_URL', String(cfg('cdn', 'nativeUrl') ?? 'http://127.0.0.1:10824/native/')),
+  obbUrl: env('MT_OBB_URL', ''),
   resVersion: env('MT_RES_VERSION', builtResVersion),
-  /** Dev CDN: serves <cdnRoot>/<path> at http://host:<cdnPort>/res/<path>. */
-  cdnPort: num('MT_CDN_PORT', 10821),
-  cdnRoot: env('MT_CDN_ROOT', '../dist/res'),
+  nativeCdnRoot,
   /** Where players are sent for a forced app update / maintenance page. */
-  appUrl: env('MT_APP_URL', 'https://myturn.eclip5e.com/'),
-  maintainUrl: env('MT_MAINTAIN_URL', 'https://myturn.eclip5e.com/'),
+  appUrl: env('MT_APP_URL', String(cfg('server', 'downloadUrl') ?? 'https://myturn.eclip5e.com/')),
+  maintainUrl: env('MT_MAINTAIN_URL', String(cfg('server', 'downloadUrl') ?? 'https://myturn.eclip5e.com/')),
   serverId: num('MT_SERVER_ID', 1),
   serverName: env('MT_SERVER_NAME', 'Revival'),
   /** LoginModel.ServerStatus: 1 normal, 20 maintenance, 30 forced update, 40 update prompt. */

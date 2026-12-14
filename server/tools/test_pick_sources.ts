@@ -25,7 +25,7 @@ const HANDLED: Record<string, string> = {
 };
 // Columns whose numbers are not award ids (codes, counts, icons, text keys) and only collide with award ids by value.
 const NOT_AWARDS = /awardCode|itemNumAdd|awardCount|awardIcon|_language|Num\d*$|num$/i;
-const base = path.resolve('..', 'extracted', '2.1', 'cfg', 'TextAsset');
+const base = path.resolve('..', 'build', 'extracted', '2.1', 'cfg', 'TextAsset');
 const found = new Map<string, Set<string>>();
 for (const f of fs.readdirSync(base)) {
   if (['Cfg_Award_Json', 'Cfg_Drop_Json', 'Cfg_Item_Json', 'Cfg_SelectAward_Json'].includes(f)) continue;

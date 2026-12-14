@@ -128,7 +128,7 @@ BASE = play({ skill_id: 0, skill_type: 2, owner: 0, name_language: '', skillDesc
 const only = process.argv.slice(2).map(Number).filter(Boolean);
 const skills = Object.values(table('Cfg_SkillDefine_Json')).filter((r) => (only.length ? only.includes(n(r.skill_id)) : en(r.skillDesc_language)));
 const out = skills.map(play);
-fs.writeFileSync(PREP ? '../work/card_audit_prep.json' : '../work/card_audit.json', JSON.stringify(out, null, 1));
+fs.writeFileSync(PREP ? '../build/work/card_audit_prep.json' : '../build/work/card_audit.json', JSON.stringify(out, null, 1));
 const flagged = out.filter((r) => r.flags.length);
 console.log(`${out.length} cards played, ${flagged.length} flagged`);
 const byFlag: Record<string, number> = {};

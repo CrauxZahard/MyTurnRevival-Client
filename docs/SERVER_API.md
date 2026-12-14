@@ -13,7 +13,6 @@ reading the handlers; when you change a handler, change its entry here too. Serv
 | Game socket | `wss://myturn.eclip5e.com/ws` (WebSocket, port 10822 behind the tunnel) / TCP `:10820` | `ws.ts`, `game.ts` |
 | Admin page + API | `/usercenter/admin/` (Cloudflare) / `127.0.0.1:10823` | `admin.ts` |
 | APK / Windows downloads | `GET /usercenter/download/<name>.apk|.zip` | `download.ts` |
-| Old APK hot-update CDN | `:10821/res/...` (`dist/res`) | `cdn.ts` |
 | Port content | static files at `https://myturn.eclip5e.com/native/<Platform>/` (not served by this server, [LAUNCH.md](LAUNCH.md)) | — |
 
 ## Usercenter (HTTP)
@@ -32,7 +31,6 @@ Requests are `POST` with a form field `data` holding JSON (the game's `HttpMgr`)
 | `receiveCdKey` | `userId`, `cdKeyCode` | Penumbra link codes (8 letters, from the account page) and admin gift codes, both through the Settings gift-code box. Only from the address of that player's live game session. `{code}`: 0, 160401 wrong, 160402 expired, 160406 used, 160490-160494 link results, 160492 gift sent by mail (`link.ts`). |
 | `pay` | the original SDK order (product id ...) | Crystal purchase of a recharge product: charges crystals, delivers, pushes 1714 to the game socket. Only from the player's game-session address (`pay.ts`). |
 | `log` | anything | `{code: 1}` (the client's step log; ignored). |
-| `devLua` | `{userId?, code}` | Development only (`MT_DEV_EVAL=1`, from 127.0.0.1): runs Lua in a connected client (push 9199) and returns `{out}`. |
 
 ### Website API (`account.ts`)
 
@@ -58,7 +56,7 @@ Frame: `[int32 big-endian length including these 4 bytes][Lv1Msg]`. `Lv1Msg` (`p
 (`uid` = the request's sequence number, echoed in the reply; `errcode`; `cmdid`; `tm`) and `lv2Msg` = the encoded
 `Protocol.requestNNNN` / `responseNNNN`. Over WebSocket each binary message carries part of the same byte stream.
 Message ids 9100-9199 are revival-only; their protos are defined in the `.ts` file that handles them and in the client's
-Lua or C# (`RevivalUI.Proto`, `RankedMode.cs`).
+C# (`PbWriter` / `[RevivalMsg]`, see `RankedMode.cs`).
 
 A handler is `on(id, (session, request, header) => ...)` (`game.ts`); it answers with `s.send(id, body, {uid: hdr.uid})`.
 Without a logged-in session (`s.userId` 0) most handlers ignore the request or answer errcode 1.
@@ -224,7 +222,6 @@ Without a logged-in session (`s.userId` 0) most handlers ignore the request or a
 | 9133 | Ranking | guild.ts |
 | 9137 | Share to guild board | guild.ts |
 | 9139 | Guild view switch | guild.ts |
-| 9199 | dev Lua result | devlua.ts |
 
 ## Game messages: login, lobby, battles, ranking, profile, events
 Conventions: "Reply" = `s.send(id, body, {uid: hdr.uid, ...})` to the requester. "Push" = a send without the request's uid (to this or other sessions). errcode 0 unless stated. Battle types used below: 3/10/11/12/13/14/16/17 friendly (FRIENDLY_TYPES), 4 tutorial, 5 Standard (STANDARD), 6 Peak run (PEAK), 7 Draft card / Ranked rank mode (RANKED), 9 Trial, 15 Activity_Battle. Award entries are `CAwardMsg` shaped `{originAward:{bagitem}, realAward:{bagitem}}` (origin = amount won/spent, real = new bag count).
@@ -357,7 +354,7 @@ Battles: matchmaking, battle start/reconnect, server-authoritative turn loop ove
 - Request: ty (Constant.EnumGameModelType); strin not read.
 - Reply 1605 {}.
 - Does: stores ty on the session (activity). If the player's battle has not started and ty is in {1, 2, 3, 12, 25, 100}, marks the scene loaded; when all humans are loaded the battle begins after MT_BEGIN_DELAY (default 300 ms) instead of the 12 s fallback.
-- Notes: 100 is sent by the revival Lua (RankedMode.lua) when the battle screen opens. Event stages (38) and trials (33) report before the battle exists, so they use the 12 s fallback.
+- Notes: 100 is sent by the revival client (RankedMode.cs) when the battle screen opens. Event stages (38) and trials (33) report before the battle exists, so they use the 12 s fallback.
 
 #### 1112 battle client events
 - Request: clntevents (repeated google.protobuf.Any): UseCardEvent {cardid = card uid, defcellid target}, EndRoundEvent, ChooseCardEvent {cardids}, DiscardEvent {cardids} (mulligan). Other types ignored.
@@ -618,14 +615,6 @@ Revival-only lobby hero painting picker (inline proto).
 - Does: valid = hero owned and skin in its listed skins; stores PlayerRecord.homeHero; saves.
 - Notes: errcode stays 0 on refusal (non-zero shows an error toast).
 
-### devlua.ts
-Development only (MT_DEV_EVAL=1): run Lua in a connected client from POST /usercenter/devLua.
-
-#### 9199 dev Lua result
-- Request (inline proto request9199): id, out (Lua result text).
-- Reply: none. Resolves the waiting HTTP request with that id.
-- Notes: the handler is not registered unless MT_DEV_EVAL=1.
-
 ### upgrade.ts
 Hero/gear level-up, skins, overflow conversion.
 
@@ -711,7 +700,6 @@ Rename and small leftover requests.
 - 1616 function switches (index.ts): {unlocks} after login.
 - 2506 activities (index.ts): activitiesMsg after login (message defined/handled in signin.ts).
 - 2701 Chronicles chapter (career.ts): {achievementTask} after any save of an online player when the current chapter message changed (save hook; also from careerEvent).
-- 9199 dev Lua (devlua.ts, inline proto response9199): {id, code} to a session when POST /usercenter/devLua is called (dev only); client answers request9199.
 
 ## Game messages: social, Circle, guilds, tasks, shop, mail, links
 Conventions used below:
@@ -1017,7 +1005,7 @@ Profile and cosmetic settings (signature, avatar, favorite card, profile likes, 
 ---
 
 ### guild.ts
-Guilds (revival feature; client content/lua/Guild.lua). All 912x-9139 messages are in the revival proto `GUILD_PROTO` in this file. Errors are strings in `err` ('' = success); errcode is never set. Data: `<dataDir>/social/guilds.json` + `PlayerRecord.guild`. Roles: 2 leader, 1 officer, 0 member (-1 = not a member / applicant). Note: the file header says "leader (1)", the code uses 2.
+Guilds (revival feature; client native/Assets/Game/Revival/Guild/). All 912x-9139 messages are in the revival proto `GUILD_PROTO` in this file. Errors are strings in `err` ('' = success); errcode is never set. Data: `<dataDir>/social/guilds.json` + `PlayerRecord.guild`. Roles: 2 leader, 1 officer, 0 member (-1 = not a member / applicant). Note: the file header says "leader (1)", the code uses 2.
 Common wrapper (`withPlayer`, used by 9120-9122, 9124-9131, 9133, 9137): no player -> reply `{err: 'not_found'}` (dropped for messages without `err`); after the handler it saves the player and guilds.json except for 9121, 9122, 9133.
 Common err strings: `not_member`, `not_allowed`, `not_found`, `in_guild`, `name_length` (3-16 chars), `name_taken`, `no_crystals`, `full`, `level`, `too_many_apps`, `claimed`, `not_done`, `not_full`, `expired`, `claimed_elsewhere`, `no_cheese`, `no_guild`, `no_battle`, `already_shared`.
 
@@ -1186,7 +1174,7 @@ Mailbox (Player.mails at login; stored in `PlayerRecord.mails`). Mail.status 1 u
 ---
 
 ### linkwindow.ts
-The in-game Link Account window (content/lua/LinkAccount.lua): link the save to a Penumbra account via a website token. Revival proto `LINK_WINDOW_PROTO` in this file. HTTP parts (linkConfirm, preLink, preLinkState) are not socket messages.
+The in-game Link Account window (Revival/LinkAccount.cs): link the save to a Penumbra account via a website token. Revival proto `LINK_WINDOW_PROTO` in this file. HTTP parts (linkConfirm, preLink, preLinkState) are not socket messages.
 
 #### 9110 Link state
 - Request: none.

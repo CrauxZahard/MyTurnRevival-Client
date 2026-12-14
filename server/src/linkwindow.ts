@@ -1,4 +1,4 @@
-// The game's Link Account window (content/lua/LinkAccount.lua; Settings -> "Link Account"). Replaces typing a code from the
+// The game's Link Account window (Revival/LinkAccount.cs; Settings -> "Link Account"). Replaces typing a code from the
 // website into the gift-code box (that still works, link.ts):
 //   1. the window asks for the link state (9110) and shows this save and its Penumbra account (or "Not linked");
 //   2. "Link Account" asks for a one-time token (9111, 10 minutes, bound to this save and its live session) and opens
@@ -13,7 +13,7 @@
 //   9111 {} -> {url}
 //   push 9112 {result, username}   result = link.ts CD code (160490 linked, 160491 switched, 160494 choose, 160493 already linked)
 //   9113 {choice 1 keep the linked save / 2 keep this device's save} -> {ok, error}
-// Before login (the login screen's link button, LoginLayer + LinkAccount.lua): there is no game session and maybe no save yet,
+// Before login (the login screen's link button, LoginLayer + LinkAccount.cs): there is no game session and maybe no save yet,
 // so the token is bound to the device (the key loginWeb maps to a save) and the game asks over HTTP (usercenter.ts):
 //   preLink {uuid, phoneUuid} -> {code 0, url}      (url: account.html#link=<token>, the same page and confirm as above)
 //   preLinkState {token}      -> {result, username} (result 0 while waiting)

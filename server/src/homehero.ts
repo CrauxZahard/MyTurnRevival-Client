@@ -1,9 +1,8 @@
 // Home character (revival feature, not in any original build): a hero painting on the lobby whose hero and skin the player
-// picks. Client side: content/lua/HomeHero.lua (Lua runs in the 2.1 client through tolua; no C# changes).
+// picks. Client side: native/Assets/Game/Revival/HomeHero.cs.
 //
-// The client's C# message table has no such messages, so they use revival-only ids (9100-9199 reserved for Lua-side
-// features). The C# dispatcher hands every frame to Lua (ProtoDispatcher.OnDispatch -> _LuaReceive -> Net:ProcessMsg) and
-// skips its own handler lookup for unknown ids; HomeHero.lua registers the same schema below with lua-protobuf's protoc.
+// The client's original message table has no such messages, so they use revival-only ids (9100-9199 reserved for the revival
+// modules). The client's RevivalMsgs (Revival/Core) registers one handler per id and decodes the schema below with PbMsg.
 //   9101 {}                -> {heroId, skinId, heroes[{heroId, nameKey, skins[{skinId, nameKey, tex}]}]}
 //                              the current choice plus every owned hero with its owned skins (the picker's data)
 //   9102 {heroId, skinId}  -> {heroId, skinId, ok}  save; refused (ok 0, old values) unless the hero is owned and the skin
@@ -38,7 +37,7 @@ type WithHome = PlayerRecord & { homeHero?: HomeHero };
 const texOf = (skinId: number) => String(table('Cfg_HeroSkin_Json')[skinId]?.uiem ?? '').split('|')[0];
 
 /** Skins whose painting bundle is not on the CDN (some CharL bundles were never recovered) are left out. */
-const bundleDir = path.resolve(config.cdnRoot, 'Assetbundles', 'Android');
+const bundleDir = path.resolve(config.nativeCdnRoot, 'Android', 'Assetbundles', 'Android');
 const hasCdn = fs.existsSync(bundleDir);
 const available = (tex: string) =>
   !!tex && (!hasCdn || fs.existsSync(path.join(bundleDir, tex.toLowerCase().replace(/\.png$/, '.bundle'))));

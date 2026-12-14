@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '..', '..');
-const baseDir = process.env.MT_CFG_DIR ?? path.join(repo, 'extracted', '2.1', 'cfg', 'TextAsset');
+const baseDir = process.env.MT_CFG_DIR ?? path.join(repo, 'build', 'extracted', '2.1', 'cfg', 'TextAsset');
 const patchDir = process.env.MT_CFG_PATCH_DIR ?? path.join(process.env.MT_CONTENT_DIR ?? path.join(repo, 'content'), 'cfg_patches');
 
 export type Row = Record<string, unknown>;

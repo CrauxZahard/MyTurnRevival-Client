@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import protobuf from 'protobufjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-// Schemas generated from the client's C# protobuf classes (tools/cs_to_proto.py). server/proto/ (from the Lua .pb) is an
+// Schemas generated from the client's C# protobuf classes (tools/cs_to_proto.py). server/proto/ (from the original Lua .pb) is an
 // older, incomplete snapshot kept for reference.
 const protoFile = path.resolve(here, '..', 'proto_cs', 'Protocol.proto');
 

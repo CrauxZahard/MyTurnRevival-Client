@@ -2,7 +2,7 @@
 // BOSS_TRIES fights a day with the player's current deck; the best single fight of the week is ranked. When the week is over its
 // rewards go out by mail, SETTLE_DELAY later so that fights still running at the reset count.
 //
-// Messages (revival-only; schemas below, client: content/lua/Boss.lua and Revival/BossMode.cs):
+// Messages (revival-only; schemas below, client: Revival/BossWindow.cs and Revival/BossMode.cs):
 //   9140 {} -> the boss window: this week's boss, ranking, own best, tries left
 //   9141 {} -> {err}            fight (the battle's 1111 follows). err: '' | 'tries' | 'busy' | 'deck'
 //   push 9142 {score, best, record, rank, tries}   after a fight, before its result

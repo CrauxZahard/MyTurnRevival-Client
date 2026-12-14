@@ -1,7 +1,7 @@
 // Ranked mode (revival feature): the mode panel's Standard card is split in two. Both play battleType 5 with the player's
 // saved deck (card stars, Star Road stars and gold as before); only a Ranked battle moves the Standard rank (Cfg_Rank mods 5:
 // the lobby badge, rank chest, monthly leaderboard and season reward). Casual Standard leaves the rank alone.
-// Client side: content/lua/RankedMode.lua (tolua, no C# changes) clones the Standard card into a Ranked card, makes the
+// Client side: native/Assets/Game/Revival/RankedMode.cs clones the Standard card into a Ranked card, makes the
 // panel scroll and tells the server which of the two was picked.
 //
 // Revival-only message (ids 9100-9199, see homehero.ts):

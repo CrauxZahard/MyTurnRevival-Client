@@ -1,15 +1,9 @@
-.venv/
 __pycache__/
 *.pyc
 tools/bin/
-work/
-dist/
-raw/
-extracted/
-client/keys/
-original/
+# every generated folder (original APKs, unpacked/extracted/ripped data, native build outputs, server data)
+build/
 server/node_modules/
-server/data/
 
 # Markdown files are local-only and not pushed to GitHub.
 # (Files already tracked are unaffected by this rule.)
