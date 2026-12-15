@@ -1847,15 +1847,5 @@
   "ownFilter": 0,
   "levelFilter": 0,
   "needOwnItem": 0
- },
- "10011103": {
-  "id": 10011103,
-  "dropId": 10011,
-  "itemId": 120253,
-  "dropWeight": 100,
-  "itemNum": 1,
-  "ownFilter": 0,
-  "levelFilter": 0,
-  "needOwnItem": 0
  }
 }
