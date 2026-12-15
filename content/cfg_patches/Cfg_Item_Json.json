@@ -1972,7 +1972,7 @@
   "avatarIcon": "Assets/HotRes/SglPic/SglPic_CharM/SglPic_CharM_Multiple_H052_S0_X0.png|2",
   "itemType": 3,
   "para1": 110052,
-  "para2": 126942,
+  "para2": 126552,
   "para3": 0,
   "overflowLimit": 1,
   "overflowChangeItem": 120600,
@@ -2004,8 +2004,8 @@
   "peakRandom": 0,
   "beginDate": 0
  },
- "126942": {
-  "itemId": 126942,
+ "126552": {
+  "itemId": 126552,
   "itemName_language": "itemName_portrait_H052",
   "itemName_gm": "Neuvillette portrait",
   "itemDesc_language": "itemDesc_portrait_H052",
@@ -2015,7 +2015,7 @@
   "icon2": "",
   "avatarIcon": "",
   "itemType": 17,
-  "para1": 942,
+  "para1": 552,
   "para2": 0,
   "para3": 0,
   "overflowLimit": 1,
