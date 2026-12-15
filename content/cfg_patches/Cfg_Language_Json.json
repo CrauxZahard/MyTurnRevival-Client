@@ -1500,37 +1500,5 @@
   "zht": "Assets/HotRes/SglPic/SglPic_Event/SglPic_Event_OptionState_UnfinishedTask_0007.png",
   "en": "Assets/HotRes/SglPic/SglPic_Event/SglPic_Event_OptionState_UnfinishedTask_0007.png",
   "ja": "Assets/HotRes/SglPic/SglPic_Event/SglPic_Event_OptionState_UnfinishedTask_0007.png"
- },
- "skillState_name_105201": {
-  "id": "skillState_name_105201",
-  "zh": "Sourcewater Droplet",
-  "zht": "Sourcewater Droplet",
-  "en": "Sourcewater Droplet",
-  "ja": "Sourcewater Droplet",
-  "de": "Sourcewater Droplet"
- },
- "skillState_desc_105201": {
-  "id": "skillState_desc_105201",
-  "zh": "Gathered around Neuvillette. Consumed by As Water Seeks Equilibrium when he has 2 or more.",
-  "zht": "Gathered around Neuvillette. Consumed by As Water Seeks Equilibrium when he has 2 or more.",
-  "en": "Gathered around Neuvillette. Consumed by As Water Seeks Equilibrium when he has 2 or more.",
-  "ja": "Gathered around Neuvillette. Consumed by As Water Seeks Equilibrium when he has 2 or more.",
-  "de": "Gathered around Neuvillette. Consumed by As Water Seeks Equilibrium when he has 2 or more."
- },
- "skillState_name_105202": {
-  "id": "skillState_name_105202",
-  "zh": "Great Sourcewater Droplet",
-  "zht": "Great Sourcewater Droplet",
-  "en": "Great Sourcewater Droplet",
-  "ja": "Great Sourcewater Droplet",
-  "de": "Great Sourcewater Droplet"
- },
- "skillState_desc_105202": {
-  "id": "skillState_desc_105202",
-  "zh": "Counts as 2 Sourcewater Droplets. Restores 2 HP when consumed.",
-  "zht": "Counts as 2 Sourcewater Droplets. Restores 2 HP when consumed.",
-  "en": "Counts as 2 Sourcewater Droplets. Restores 2 HP when consumed.",
-  "ja": "Counts as 2 Sourcewater Droplets. Restores 2 HP when consumed.",
-  "de": "Counts as 2 Sourcewater Droplets. Restores 2 HP when consumed."
  }
 }
