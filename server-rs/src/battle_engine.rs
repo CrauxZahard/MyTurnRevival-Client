@@ -15,12 +15,6 @@ use std::rc::Rc;
 // ---- constants
 /// Cfg_KeyWord 150007 Frost: cards with it deal Frost damage (doubled while the target has the Frost state's LE113).
 const KEYWORD_FROST: f64 = 150007.0;
-// Aether's Fate (hero 110053): modifier keys the scripts install on states with addState(..., key, value).
-pub const KEY_CANCEL: &str = "LE301";
-pub const KEY_CANCEL_SEAL: &str = "LE302";
-pub const KEY_SEAL: &str = "LE304_";
-pub const KEY_IMMUNE: &str = "LE306";
-pub const STATE_SEALED: i64 = 105303;
 /// Active skills: Skill cards (skill_type 2, derived 4) and EX skills (3).
 const ACTIVE_SKILL_TYPES: [f64; 3] = [2.0, 3.0, 4.0];
 pub const STATE_CHARGE: i64 = 56;

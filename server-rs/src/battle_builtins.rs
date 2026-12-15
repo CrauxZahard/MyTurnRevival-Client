@@ -135,7 +135,6 @@ impl Engine {
         let Some(ob) = o.as_obj() else { return Ok(()) };
         match ob {
             Obj::Cell(c) => {
-                if (a == "states" || a == "hpNow") && self.untouchable(ob) { return Ok(()); }
                 match a {
                     "states" => { let l: Vec<usize> = seq(v).iter().filter_map(|x| x.state()).collect(); self.set_states(ob, l); }
                     "hpNow" => {

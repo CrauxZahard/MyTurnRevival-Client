@@ -119,10 +119,6 @@ mod tests_link;
 mod tests_session;
 #[cfg(test)]
 mod tests_cluster;
-#[cfg(test)]
-mod tests_aether;
-#[cfg(test)]
-mod tests_neuvillette;
 
 use crate::config::config;
 use crate::game::*;

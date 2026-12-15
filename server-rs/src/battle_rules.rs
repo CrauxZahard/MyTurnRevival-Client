@@ -38,7 +38,6 @@ impl Engine {
     pub fn add_state(&mut self, owner: Obj, cfg_id: i64, stacks: f64, entries: Vec<StateEntry>) -> SResult<Option<usize>> {
         let cfg = row_rc("Cfg_SkillState_Json", cfg_id);
         if cfg.is_null() || matches!(owner, Obj::State(_)) { return Ok(None); }
-        if self.untouchable(owner) { return Ok(None); }
         // A dead hero takes no state that death clears (dead_clear); heroes still in their getDeadlyHurt saves (dying) can take states.
         if let Obj::Cell(c) = owner { if !self.live(c) && !self.dying.contains(&c) && cfg.gf("dead_clear") != 0.0 { return Ok(None); } }
         if let (Some(b), Obj::Cell(c)) = (&self.opts.boss, owner) { if b.immune.contains(&cfg_id) && self.teams_a[self.cells[c].team].teamid == b.team { return Ok(None); } }
@@ -225,10 +224,7 @@ impl Engine {
     /// `credit_to`: a delayed hit (delayDamage) counts for its installer's result-screen stats, not for the acting hero.
     pub fn damage_by(&mut self, _kind: f64, target: usize, value: f64, atk_flags: &str, stage_flags: &str, credit_to: Option<&str>) -> SResult<Vec<f64>> {
         if !self.live(target) { return Ok(vec![0.0]); }
-        if self.untouchable(Obj::Cell(target)) { return Ok(vec![0.0]); }
         let atk = self.ctx.atk_cell;
-        // 'P' in the attacker flags: the hit ignores the target's Shield and Defense (Aether's Genesis).
-        let pierce = atk_flags.contains('P');
         let mut v = value;
         // A card's own hit: only the general (_0) and the card type's (_<skill_type>) modifiers count.
         let card = atk.and_then(|a| self.own_card_of(a));
@@ -246,7 +242,6 @@ impl Engine {
         }
         let mut m2 = 1.0;
         for n in &stages { m2 *= (1.0 + self.state_sum(Obj::Cell(target), &format!("LE7_{n}"))).max(0.0); }
-        if pierce { m2 = m2.max(1.0); } // Defense is ignored; damage taken increased still counts
         v = scale(v, m2).max(0.0);
         // Rush: the first card played this turn deals double (turn-start script marks the Rush cards with LE103).
         if let Some(c) = card { if v > 0.0 && atk_flags.contains('F') { v *= 1.0 + self.state_sum(Obj::Card(c), "LE103").max(0.0); } }
@@ -261,8 +256,8 @@ impl Engine {
         self.mid_damage = v;
         // The hit as it lands, before Block and Shield: damageCal returns it and the scripts read it with last(...)
         let dealt = self.mid_damage.ceil().max(0.0);
-        if atk_flags.contains('F') && !pierce { self.fire("immune", &[Obj::Cell(target)], FireOpts::default())?; }
-        if self.mid_damage > 0.0 && !pierce { self.fire("shield", &[Obj::Cell(target)], FireOpts::default())?; }
+        if atk_flags.contains('F') { self.fire("immune", &[Obj::Cell(target)], FireOpts::default())?; }
+        if self.mid_damage > 0.0 { self.fire("shield", &[Obj::Cell(target)], FireOpts::default())?; }
         let dmg = self.mid_damage.ceil().max(0.0);
         let credited = credit_to.and_then(|id| self.credit_by_id(id));
         if let (Some((is_cell, i)), Some(id)) = (credited, credit_to) {
@@ -337,29 +332,8 @@ impl Engine {
         let st = if is_cell { &mut self.cells[i].stats } else { &mut self.teams_a[i].item_stats };
         match which { 0 => st.dam += amt, 1 => st.heal += amt, _ => st.obs += amt }
     }
-    /// Reality Rewritten (Aether's Genesis): while the hero has it, what the OTHER team's effects would do to it does nothing.
-    pub fn untouchable(&self, o: Obj) -> bool {
-        if let Obj::Cell(c) = o {
-            return self.ctx.atk_team != self.cells[c].team && self.cells[c].states.iter().any(|s| { let st = &self.states[*s]; st.disable == 0.0 && st.seq.iter().any(|e| e.key == KEY_IMMUNE && e.value > 0.0) });
-        }
-        false
-    }
-    /// Fate Rewritten (Aether's Unwritten Destiny): the card's hero carries an unspent mark = the skill is played but does nothing.
-    fn cancel_skill(&mut self, card: usize) -> SResult<bool> {
-        let Some(cell) = self.cards[card].owner_cell else { return Ok(false) };
-        let cfg = self.card_cfg(card);
-        if !ACTIVE_TYPES.contains(&cfg.gf("skill_type")) { return Ok(false); }
-        let mark = self.cells[cell].states.iter().copied().find(|s| { let st = &self.states[*s]; st.disable == 0.0 && st.seq.iter().any(|e| e.key == KEY_CANCEL && e.value > 0.0) });
-        let Some(mark) = mark else { return Ok(false) };
-        let seal = self.states[mark].seq.iter().any(|e| e.key == KEY_CANCEL_SEAL && e.value > 0.0);
-        let rest: Vec<usize> = self.cells[cell].states.iter().copied().filter(|s| *s != mark).collect();
-        self.set_states(Obj::Cell(cell), rest);
-        if seal { let key = format!("{KEY_SEAL}{}", self.cards[card].skill_id); self.add_state(Obj::Cell(cell), STATE_SEALED, 1.0, vec![entry(&key, 1.0, false)])?; }
-        Ok(true)
-    }
     pub fn heal(&mut self, kind: f64, target: usize, value: f64, flags: &str) -> Vec<f64> {
         if !self.live(target) && kind != 2.0 { return vec![0.0]; }
-        if self.untouchable(Obj::Cell(target)) { return vec![0.0]; }
         let atk = self.ctx.atk_cell;
         let stages = self.own_stages(flags);
         // The caster's factor rounded as the client's card text does it, then the receiver's LE11.
@@ -707,8 +681,6 @@ impl Engine {
             e.emit("NormalStartFragment", json!({}));
             e.fire("beforeTurnEnd", &[Obj::Team(t)], FireOpts { deep: true, ..Default::default() })?;
             e.fire("turnEnd", &[Obj::Team(t)], FireOpts { deep: true, ..Default::default() })?;
-            // the other team's states that settle at the end of THIS turn (Aether's Irminsul Rejection)
-            e.fire("trigOppTurnEnd", &[Obj::Team(other)], FireOpts { deep: true, ..Default::default() })?;
             e.fire("turnEndStateDuration", &[Obj::Team(t)], FireOpts::default())?;
             e.emit("NormalEndFragment", json!({}));
             Ok(())
@@ -734,7 +706,6 @@ impl Engine {
         if self.cells[cell].hp_now <= 0.0 { return 7; }
         let st = cfg.gf("skill_type");
         let o = Obj::Cell(cell);
-        if ACTIVE_TYPES.contains(&st) && self.state_sum(o, &format!("{KEY_SEAL}{}", self.cards[card].skill_id)) > 0.0 { return 8; } // Fate Sealed
         if is_ex { return if self.state_sum(o, "LE25") > 0.0 { 8 } else { 0 }; }
         if card_types(&cfg).contains(&SKILLTYPE_ATTACK) && self.state_sum(o, "LE23") > 0.0 { return 8; }
         if (st == 2.0 || st == 4.0) && self.state_sum(o, "LE24") > 0.0 { return 8; }
@@ -775,19 +746,14 @@ impl Engine {
             let types = card_types(&cfg);
             // a skill that "also counts as an Attack card" fires the attack triggers too
             e.fire("trigUseSkillType", &[Obj::Team(t)], FireOpts { deep: true, skill_type: Some(types.clone()), by: Some(owner) })?;
-            // the other team hears of every active skill (Aether's Fate Shards), also one that is about to be cancelled
-            if ACTIVE_TYPES.contains(&cfg.gf("skill_type")) { let o = e.other(t); e.fire("trigOppUseSkillType", &[Obj::Team(o)], FireOpts { deep: true, skill_type: Some(types.clone()), by: None })?; }
-            let cancelled = e.cancel_skill(card)?;
             e.emit("NormalStartFragment", json!({}));
             let (sid, uid, cid) = (e.cards[card].skill_id, e.cards[card].uid.clone(), e.cell_id(owner));
             e.emit("SkillStartFragment", json!({ "skcfgid": sid, "skuid": uid, "atkcell": cid }));
             e.in_skill_perform = true;
             let r = (|| -> SResult<()> {
                 if cost != 0.0 { e.emit_team_mp(t, Some(-cost)); } // the cost, for the opponent's mana display
-                if !cancelled {
-                    let tv = match target { Some(c) => V::Obj(Obj::Cell(c)), None => V::Undef };
-                    e.run_effect(cfg.gf("inst_effect") as i64, |c| c.eff_row = 0, &[("target", tv)])?;
-                }
+                let tv = match target { Some(c) => V::Obj(Obj::Cell(c)), None => V::Undef };
+                e.run_effect(cfg.gf("inst_effect") as i64, |c| c.eff_row = 0, &[("target", tv)])?;
                 Ok(())
             })();
             e.in_skill_perform = false;
