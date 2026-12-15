@@ -2028,45 +2028,5 @@
   "en": "Enemy skill effects cannot change Aether's HP, Shield or status effects.",
   "ja": "Enemy skill effects cannot change Aether's HP, Shield or status effects.",
   "de": "Enemy skill effects cannot change Aether's HP, Shield or status effects."
- },
- "skinName_H053_S0_X1": {
-  "id": "skinName_H053_S0_X1",
-  "zh": "Outlander",
-  "zht": "Outlander",
-  "en": "Outlander",
-  "ja": "Outlander",
-  "de": "Outlander"
- },
- "itemName_H053_S0_X1": {
-  "id": "itemName_H053_S0_X1",
-  "zh": "Outlander",
-  "zht": "Outlander",
-  "en": "Outlander",
-  "ja": "Outlander",
-  "de": "Outlander"
- },
- "skinTips_H053_S0_X1": {
-  "id": "skinTips_H053_S0_X1",
-  "zh": "A traveler's dark coat and a cape of white and gold.\nHe came from beyond the stars and still travels light.",
-  "zht": "A traveler's dark coat and a cape of white and gold.\nHe came from beyond the stars and still travels light.",
-  "en": "A traveler's dark coat and a cape of white and gold.\nHe came from beyond the stars and still travels light.",
-  "ja": "A traveler's dark coat and a cape of white and gold.\nHe came from beyond the stars and still travels light.",
-  "de": "A traveler's dark coat and a cape of white and gold.\nHe came from beyond the stars and still travels light."
- },
- "itemDesc_H053_S0_X1": {
-  "id": "itemDesc_H053_S0_X1",
-  "zh": "Aether skin: Outlander",
-  "zht": "Aether skin: Outlander",
-  "en": "Aether skin: Outlander",
-  "ja": "Aether skin: Outlander",
-  "de": "Aether skin: Outlander"
- },
- "itemUnlock_H053_S0_X1": {
-  "id": "itemUnlock_H053_S0_X1",
-  "zh": "Buy it in the shop.",
-  "zht": "Buy it in the shop.",
-  "en": "Buy it in the shop.",
-  "ja": "Buy it in the shop.",
-  "de": "Buy it in the shop."
  }
 }

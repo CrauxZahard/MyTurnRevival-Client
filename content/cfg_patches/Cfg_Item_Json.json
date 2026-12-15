@@ -2091,27 +2091,5 @@
   "dropWeightPara2": 0,
   "peakRandom": 0,
   "beginDate": 0
- },
- "120398": {
-  "itemId": 120398,
-  "itemName_language": "itemName_H053_S0_X1",
-  "itemName_gm": "Aether skin Outlander",
-  "itemDesc_language": "itemDesc_H053_S0_X1",
-  "itemUnlock_language": "itemUnlock_H053_S0_X1",
-  "itemType_gm": 6,
-  "icon": "Assets/HotRes/SglPic/SglPic_CharM/SglPic_CharM_Multiple_H053_S0_X1.png|2",
-  "icon2": "",
-  "avatarIcon": "Assets/HotRes/SglPic/SglPic_CharM/SglPic_CharM_Multiple_H053_S0_X1.png|2",
-  "itemType": 8,
-  "para1": 1100531,
-  "para2": 0,
-  "para3": 0,
-  "overflowLimit": 1,
-  "overflowChangeItem": 120600,
-  "overflowChangeItemNum": 625.0,
-  "dropWeightPara": 100,
-  "dropWeightPara2": 0,
-  "peakRandom": 0,
-  "beginDate": 0
  }
 }
