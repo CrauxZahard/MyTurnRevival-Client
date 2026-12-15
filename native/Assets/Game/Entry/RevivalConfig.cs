@@ -33,6 +33,10 @@ namespace Revival.Game
         /// <summary>Host part of <see cref="Server"/>.</summary>
         public static string ServerHost => new Uri(Server).Host;
 
+        /// <summary>The WebSocket URL of the regional node loginWeb sent this client to (its optional "wsUrl"); empty: the central
+        /// server's own, derived from <see cref="Server"/>.</summary>
+        public static string GameWsOverride;
+
         /// <summary>The game server address loginWeb hands out:
         ///   127.0.0.1 / localhost: production (no public game port): the relay inside the app (RevivalNet, as the live APK's
         ///     RevivalNet.java) carries the game socket to <see cref="GameWebSocketUrl"/>; the game connects to the relay;
@@ -58,6 +62,7 @@ namespace Revival.Game
             {
                 string a = Arg("-gameWs");
                 if (!string.IsNullOrEmpty(a)) return a;
+                if (!string.IsNullOrEmpty(GameWsOverride)) return GameWsOverride;
                 var u = new Uri(Server);
                 return u.Scheme == "https" ? "wss://" + u.Host + (u.IsDefaultPort ? "" : ":" + u.Port) + "/ws"
                                            : "ws://" + u.Host + ":10822/ws";

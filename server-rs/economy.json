@@ -1,0 +1,57 @@
+{
+  "_comment": "Revival economy knobs (server/src/economy.ts). No real money: crystals (item 120601) are only earned by playing: random drops after matches (crystals.matchDrop), the Season Pass (Glowspar Extraction) and events.",
+  "crystals": {
+    "battleWin": {
+      "chance": 0,
+      "amount": 0
+    },
+    "firstWinOfDay": 0,
+    "matchDrop": {
+      "_comment": "Random crystals after a Standard (5), Ranked (7) or Draft (6) match, win or loss. A single summon costs 10.",
+      "modes": [
+        5,
+        7,
+        6
+      ],
+      "win": {
+        "chance": 0.3,
+        "min": 3,
+        "max": 8
+      },
+      "loss": {
+        "chance": 0.15,
+        "min": 2,
+        "max": 5
+      }
+    }
+  },
+  "functionSwitches": {
+    "_comment": "Overrides of Cfg_FunctionSwitch.switchState sent in response1616 (0 off, 1 on). peakModSwitch (Draft mode) is no longer overridden: it unlocks per player at Chronicles chapter 5 (economy.ts); crystalExtractPurchaseSwitch: the real-money Glowspar extract.",
+    "crystalExtractPurchaseSwitch": 0
+  },
+  "welcomeMail": {
+    "_comment": "Attachments of the welcome mail every account gets once (Cfg_Item ids). The original award 253 is gone from the 2.1 configs.",
+    "items": [
+      {
+        "itemId": 120600,
+        "num": 1000
+      },
+      {
+        "itemId": 120637,
+        "num": 10
+      },
+      {
+        "itemId": 120608,
+        "num": 2
+      }
+    ]
+  },
+  "crystalsPerUsd": 15,
+  "_crystalsPerUsd": "Price of former real-money products in crystals per US dollar (Cfg_Recharge: $1.99 bought 30 crystals). Gift packs and bundles cost ceil(USD * this).",
+  "glowspar": {
+    "_comment": "Glowspar Extraction is earned, never bought: the Limited reward of Season Pass level 20 is award 9900001 = 1x item 129901 (Glowspar Extraction) + 50 Crystals (content/cfg_patches). Granting the item adds `days` days, up to maxDays (passLevel is informational). While active: claim award 7 (20 crystals) once a day, Madust 20% off in the Card Shop.",
+    "passLevel": 20,
+    "days": 30,
+    "maxDays": 180
+  }
+}
