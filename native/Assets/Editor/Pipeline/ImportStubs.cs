@@ -104,9 +104,9 @@ namespace Revival.Pipeline
             //     the server uses; same class names as the original client (request1002, AddField, ...)
             string protoDir = gen + "/Protocol";
             Directory.CreateDirectory(protoDir);
-            ProtoGen.Generate(ROOT + "/server/proto_cs/Protocol.proto", SrcAssets + "/Plugins/Assembly-CSharp-firstpass/Protocol",
+            ProtoGen.Generate(ROOT + "/server-rs/proto/Protocol.proto", SrcAssets + "/Plugins/Assembly-CSharp-firstpass/Protocol",
                               ROOT + "/build/work/proto/Protocol.proto", protoDir);     // client_proto: enums nested back as in the original classes
-            Pipe.Log("protocol: Protocol.cs from server/proto_cs/Protocol.proto");
+            Pipe.Log("protocol: Protocol.cs from server-rs/proto/Protocol.proto");
             return gen;
         }
 

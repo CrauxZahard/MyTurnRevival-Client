@@ -38,7 +38,7 @@ The rip gives every class of the original 2.1 client as a **stub**: names, field
   - The old in-app hot update (`CheckDownloadMgr`, `UpgradeScene` downloads, OBB) is replaced by the shell: those
     steps succeed immediately.
 - Unity API differences 2018 -> 6: use the current API with the same behaviour (e.g. `UnityWebRequest` result checks).
-- Protocol classes (`Protocol.*`) are protoc C# output of `server/proto_cs/Protocol.proto` with Google.Protobuf 3.21
+- Protocol classes (`Protocol.*`) are protoc C# output of `server-rs/proto/Protocol.proto` with Google.Protobuf 3.21
   (same names as the original: `request1002`, `AddField`, enum values without prefix).
 
 ## Status

@@ -28,7 +28,7 @@ Then, in this order:
 
 | Step | Command / action | Gives |
 |---|---|---|
-| 1. Tools | Unity 6000.3.29f1 with Android Build Support (incl. OpenJDK, SDK/NDK) and Windows Build Support (IL2CPP); Node 24 (`cd server && npm ci`); Visual Studio C++ build tools (IL2CPP on Windows) | |
+| 1. Tools | Unity 6000.3.29f1 with Android Build Support (incl. OpenJDK, SDK/NDK) and Windows Build Support (IL2CPP); Rust (stable, `cargo`; `cd server-rs && cargo build --release`); Visual Studio C++ build tools (IL2CPP on Windows) | |
 | 2. Both repositories, side by side | `git clone https://github.com/Eclip5eLP/MyTurnRevival-Client` and the private `https://github.com/Eclip5eLP/MyTurnRevival` into the same parent folder | several tools read `../MyTurnRevival` (older APKs, the 2.1 binary dump) |
 | 3. Original APKs | `tools\pipeline.ps1 fetch` then `tools\pipeline.ps1 unpack` | `original/`, `raw/`, `build/extracted/2.1` (configs) |
 | 4. The rip | `tools\pipeline.ps1 rip` (downloads the pinned AssetRipper) and `tools\pipeline.ps1 ripextra` | `build/work/rip/cn21`, `build/work/rip/live_extra` |
@@ -106,7 +106,7 @@ live APK, or TCP to a local server.
 | `native/Assets/Editor/NativeBuild.cs` | the build: content, shell, splash, icons, app identity |
 | `config.json` (repo root) | CDN/server/download URLs: defaults for `tools/native_build.ps1` and `NativeBuild` (baked into the shell/content); `-Cdn`/`-Server` override |
 | `content/` (rest) | config patches, language texts, English pictures, notices |
-| `server/` | the game server (shared with the old APK) |
+| `server-rs/` | the game server (Rust; shared with the old APK) |
 | `native/Assets/Editor/Pipeline/` | the import and content tools (C#, run by `tools/pipeline.ps1`); `tools/native_build.ps1` drives the builds |
 
 ## Building
@@ -144,7 +144,7 @@ new app: bump `Boot.ShellVersion`, build with `--shell` and ship the apps; conte
 - The emulator's network corrupts big downloads from `10.0.2.2` now and then (bytes dropped). Use `adb reverse tcp:10824
   tcp:10824` and `-cdn http://127.0.0.1:10824/native/` for the CDN.
 - Test hooks (any build): `-autoLogin`, `-autoClick`, `-shot` (see `Entry.cs`).
-- Server tests: `cd server && npx tsx tools/test_<area>.ts` (e.g. `test_link_window.ts`).
+- Server tests: `cd server-rs && cargo test` (e.g. `cargo test tests_link` for the link window).
 
 ## How to change things
 
@@ -161,7 +161,7 @@ login screen). A module is a `[RevivalModule]` class, see [MODULES.md](MODULES.m
 
 ### A new server message (revival ids 9100-9199)
 - Server: define the proto inline (`protobuf.parse(PROTO, root)`), `on(91NN, handler)`, `s.send(91NN, body, {uid})`
-  (`linkwindow.ts`, `rankedmode.ts`). Document it in [SERVER_API.md](SERVER_API.md).
+  (`linkwindow.rs`, `rankedmode.rs`). Document it in [SERVER_API.md](SERVER_API.md).
 - Client: encode with `PbWriter` and send with `RevivalMsgs.Send(91NN, body, ...)`; receive with a `[RevivalMsg(91NN)]` method
   that reads a `PbMsg` (`RankedMode.cs`).
 
@@ -193,7 +193,7 @@ heroes. Which lines: [VOICE_EN.md](VOICE_EN.md).
 - Device key = `uuid || phoneUuid` (`SystemInfo.deviceUniqueIdentifier`, a hash of Android's ANDROID_ID, which depends on
   the signing key: the port must be signed with the live APK's key to keep accounts).
 - Link Account: Settings (`UISettingsLayer`, `LinkAccount.cs`, messages 9110-9113) and the login screen (`LoginLayer` account
-  button -> `PreLink.cs` -> `preLink`/`preLinkState`). Rules: `server/src/link.ts`, `linkwindow.ts`.
+  button -> `PreLink.cs` -> `preLink`/`preLinkState`). Rules: `server-rs/src/link.rs`, `linkwindow.rs`.
 
 ## Checking against 2.1
 

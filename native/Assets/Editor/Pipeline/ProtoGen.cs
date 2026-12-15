@@ -1,4 +1,4 @@
-// The client's view of server/proto_cs/Protocol.proto, for protoc's C# output in the native port, and the protoc run.
+// The client's view of server-rs/proto/Protocol.proto, for protoc's C# output in the native port, and the protoc run.
 //
 // Protocol.proto (generated for the server) flattens enums nested in a message: the original C# has
 // `CallUpAward.Types.AwardState`, the .proto has a top-level `enum CallUpAward_AwardState`, and the field that uses it may be
@@ -28,7 +28,7 @@ namespace Revival.Pipeline
             string rip = ImportIo.Full(Pipe.Arg("rip", root + "/build/work/rip/cn21/ExportedProject"));
             string outDir = ImportIo.Full(Pipe.Arg("out", root + "/native/Assets/Game/Generated/Protocol"));
             Directory.CreateDirectory(outDir);
-            Generate(root + "/server/proto_cs/Protocol.proto", rip + "/Assets/Plugins/Assembly-CSharp-firstpass/Protocol",
+            Generate(root + "/server-rs/proto/Protocol.proto", rip + "/Assets/Plugins/Assembly-CSharp-firstpass/Protocol",
                      root + "/build/work/proto/Protocol.proto", outDir);
         }
 

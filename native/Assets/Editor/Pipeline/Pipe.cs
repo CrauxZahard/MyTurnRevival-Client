@@ -14,7 +14,7 @@ namespace Revival.Pipeline
 {
     public static class Pipe
     {
-        /// <summary>The repository root (the folder that holds native/, server/, content/, build/).</summary>
+        /// <summary>The repository root (the folder that holds native/, server-rs/, content/, build/).</summary>
         public static string Root { get; } = Path.GetFullPath(Path.Combine(Application.dataPath, "..", ".."));
         /// <summary>The Unity project: &lt;Root&gt;/native.</summary>
         public static string Native => Path.Combine(Root, "native");

@@ -7,8 +7,8 @@ shut down. This repository has everything needed to build the revival's game cli
 - the native Unity project (`native/`): one project that builds both the Android and the Windows client,
 - the revival's game content: translations, config changes, English images (`content/`),
 - the revival's content (`content/`): translations, config patches and images the native import applies,
-- a **local test server** to run the client against (`server/`, see `docs/TEST_SERVER.md`),
-- the protocol schema the client speaks (`server/proto_cs/Protocol.proto`),
+- a **local test server** to run the client against (`server-rs/`, see `docs/TEST_SERVER.md`),
+- the protocol schema the client speaks (`server-rs/proto/Protocol.proto`),
 - notes for a **native Windows version** (`docs/WINDOWS_PORT.md`).
 
 A `release` build talks to the public revival server (`myturn.eclip5e.com`); a `dev` build talks to the test server on
@@ -24,7 +24,7 @@ tools\pipeline.ps1 fetch                                   # the original APKs -
 tools\pipeline.ps1 unpack                                  # unpack the APKs and dump their configs
 tools\pipeline.ps1 rip                                     # AssetRipper export -> build\work\rip
 tools\native_build.ps1 -Version 3.1.0-1 -Import -Shell -Dev   # Android + Windows, one project (native/)
-cd server && npm ci && npm start                            # local test server (docs/TEST_SERVER.md)
+cd server-rs && cargo run --release                         # local test server (docs/TEST_SERVER.md)
 ```
 
 ## Documentation
@@ -47,7 +47,7 @@ cd server && npm ci && npm start                            # local test server 
 | `content/` | The revival's content: `cfg_patches/` (config tables), `lang/` (translations), `images_en/` (English images), `bundles/` (13 rule-page bundles only found in a 2020 build), UI text and layout data |
 | `lists/` | The 2.1 client's list of all 3,642 asset bundles |
 | `tools/` | Python tools used by the builds (unpacking, Unity asset dumping, bundle editing, IL2CPP disassembly) |
-| `server/` | Local test server (Node.js/TypeScript); `server/proto_cs/Protocol.proto` = all network messages, generated from the client's own protobuf classes |
+| `server-rs/` | The game server (Rust); `server-rs/proto/Protocol.proto` = all network messages, generated from the client's own protobuf classes |
 | `config.json` | Deployment URLs (CDN links, game server, download page) in one place — edit here to use your own CDN/server; the build tools and server read it (command-line flags / `MT_*` env vars override) |
 
 Everything generated lives in `build/` (not in git).

@@ -1,6 +1,6 @@
 // Give the game's fonts empty zero-width glyphs for the name-badge characters. Port of tools/native_fonts.py.
 //
-// The server marks staff (and other badge) names with U+2063 + one key character (server/src/names.ts; the client side is
+// The server marks staff (and other badge) names with U+2063 + one key character (server-rs/src/names.rs; the client side is
 // native/Assets/Game/Revival/NameBadges.cs). The game's fonts have none of these characters, so Unity draws them with an OS
 // fallback font: on Windows the invisible separator came out as a dashed box. With an empty glyph of advance 0 in the font
 // itself, every Text and InputField shows a marked name as the plain name.

@@ -21,12 +21,12 @@ tools\native_build.ps1 -Version 3.1.0-<n> -Shell -Server https://myturn.eclip5e.
 
 ## 2. Server (live)
 
-Deploy `server/` with these changes since the last deploy (the live-server session):
+Deploy `server-rs/` (`cargo build --release`) with these changes since the last deploy (the live-server session):
 
-- `linkwindow.ts`, `usercenter.ts`, `accounts.ts`: `preLink` / `preLinkState` (the login screen's Link Account button).
+- `linkwindow.rs`, `usercenter.rs`, `accounts.rs`: `preLink` / `preLinkState` (the login screen's Link Account button).
   Without them the button only says "Something went wrong".
-- `download.ts`: `/usercenter/download/<name>.zip` for the Windows game (besides `.apk`).
-- Run `npx tsx tools/test_link_window.ts` (from `server/`) before deploying.
+- `download.rs`: `/usercenter/download/<name>.zip` for the Windows game (besides `.apk`).
+- Run `cargo test` (from `server-rs/`) before deploying; `tests_link.rs` covers the link window.
 
 ## 3. Content (`https://myturn.eclip5e.com/native/`)
 

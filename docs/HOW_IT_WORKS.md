@@ -41,15 +41,15 @@ message AddField { int64 uid = 1; int32 pyrid = 2; int32 errcode = 3; int32 secr
 ```
 `cmdid` = message number; `lv2Msg` = `Protocol.requestNNNN` (client → server) or `Protocol.responseNNNN` (server → client,
 replies echo the request's `uid`; pushes use their own). `iszip` = LZ4-compressed `lv2Msg`, `secretkey` = its unpacked length.
-All message schemas: `server/proto_cs/Protocol.proto` (generated from the client's own C# protobuf classes, so it matches exactly). The
-id → name map is in the C# `Protocol` classes (`server/src/proto.ts`).
+All message schemas: `server-rs/proto/Protocol.proto` (generated from the client's own C# protobuf classes, so it matches exactly). The
+id → name map is in the C# `Protocol` classes (`server-rs/src/proto.rs`).
 
 Examples: `request1001`/`response1001` handshake, `request1002`/`response1002` player login (returns the whole player record),
 `request1112`/`response1112` battle events. Battles are run by the server: the client sends its actions (play a card, end turn,
 choose) as events and receives the resulting event stream (damage, states, new cards, turns), which it only animates.
 
 ## What the revival changes
-- **Server**: a new server replaces Feiyu's login, game and CDN servers. A local copy for development is in `server/`
+- **Server**: a new server replaces Feiyu's login, game and CDN servers. A local copy for development is in `server-rs/`
   (`docs/TEST_SERVER.md`).
 - **Client** (`native/`): a Unity 6 port of the 2.1 client, one project for Android and Windows. The revival's behaviour changes are made in source with `// REVIVAL:` comments (`native/PORTING.md`). The old patched-APK client has been removed.
 - **Content** (`content/`, applied by `Revival.Pipeline.Import` (native/Assets/Editor/Pipeline)): English translation of the whole game (`lang/`), config changes

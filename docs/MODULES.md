@@ -57,7 +57,7 @@ Names are the prefab names (`UI_Common_Setting_Prefab`, `UI_Battle_ResultLayer_P
 
 ## Name badges: `Revival.Game.NameBadges`
 
-The server appends a mark to a badge wearer's name (U+2063 + one key character, `server/src/names.ts`). The fonts draw the
+The server appends a mark to a badge wearer's name (U+2063 + one key character, `server-rs/src/names.rs`). The fonts draw the
 mark as nothing; `StaffBadges.cs` finds the labels and `NameBadges` shows the icon. Built in: developer U+200B, moderator
 U+200C, tester U+200D, official U+2060. Free keys for new badges: U+2061, U+2062, U+2064, U+206A to U+206F (only these are in
 the fonts).
@@ -69,7 +69,7 @@ NameBadges.Strip(name);      // name without marks
 NameBadges.BadgeOf(name);    // "developer", "halloween", ... or null
 ```
 
-The server side of a new badge: give `names.ts` the key character for it (who wears it is the server's decision).
+The server side of a new badge: give `names.rs` the key character for it (who wears it is the server's decision).
 
 ## Messages
 
