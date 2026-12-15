@@ -5,7 +5,9 @@ use crate::game::{on, SendOpts};
 use crate::jx::*;
 use crate::names::shown_name;
 use crate::peak_state::new_peak_msg;
-use crate::players::{all_players, load_player, save_player};
+use crate::players::{board_version, load_player, player_views, save_player};
+use std::collections::HashMap;
+use std::rc::Rc;
 use crate::social_store::{save_store, store};
 use serde_json::{json, Value};
 
@@ -13,7 +15,7 @@ pub fn register() {
     on(1441, |s, _req, hdr| {
         let Some(mut p) = load_player(s.user_id.get()) else { return s.send_with(1441, json!({}), SendOpts::err(hdr, 1)) };
         let uid = p.gi("userId");
-        let body = json!({ "newArena": new_arena_msg(&mut p), "rankOrder": leaderboard(STANDARD).iter().position(|r| r.gi("userId") == uid).map(|i| i as i64 + 1).unwrap_or(0),
+        let body = json!({ "newArena": new_arena_msg(&mut p), "rankOrder": leaderboard_position(STANDARD, uid),
             "rank": ranking_msg(&mut p, RANKED), "standard": ranking_msg(&mut p, STANDARD), "newPeak": new_peak_msg(&mut p) });
         s.reply(1441, body, hdr);
         save_player(&p);
@@ -26,7 +28,7 @@ pub fn register() {
         let ranks: Vec<Value> = list.iter().take(200).enumerate().map(|(i, r)| { let mut r = r.clone(); r.put("order", i as i64 + 1); r }).collect();
         let uid = s.user_id.get();
         let mine = ranks.iter().find(|r| r.gi("userId") == uid).cloned()
-            .unwrap_or_else(|| json!({ "order": 0, "userId": uid, "nickname": "", "signature": "", "avatar": "", "rank": 0, "score": 0, "ty": if mode == RANKED { 5 } else { 7 }, "star": 0 }));
+            .unwrap_or_else(|| json!({ "order": 0, "userId": uid, "nickname": "", "signature": "", "avatar": "", "rank": tier_points(0), "score": 0, "ty": if mode == RANKED { 5 } else { 7 }, "star": 0 }));
         let months: Vec<String> = season_list(mode).iter().map(|m| month_label(m)).collect();
         s.reply(1442, json!({ "ranks": ranks, "selfRank": mine, "months": months, "battleType": mode }), hdr);
     });
@@ -44,7 +46,7 @@ pub fn register() {
             let raw = req.gt("month");
             let asked = if raw == ALL_OPTION { ALL_TIME.to_string() } else { raw.trim_end_matches('/').to_string() };
             let month = if months.contains(&asked) { asked } else { ALL_TIME.to_string() };
-            let ranks: Vec<Value> = card_board(card_id, &month).into_iter().take(200).enumerate().map(|(i, mut r)| { r.put("ty", rank_type); r.put("order", i as i64 + 1); r }).collect();
+            let ranks: Vec<Value> = card_board(card_id, &month).iter().take(200).enumerate().map(|(i, r)| { let mut r = r.clone(); r.put("ty", rank_type); r.put("order", i as i64 + 1); r }).collect();
             let mine = ranks.iter().find(|r| r.gi("userId") == uid).cloned();
             let own = p.as_mut().map(|p| card_wins(p, card_id, &month)).unwrap_or(0);
             let mine = mine.unwrap_or_else(|| json!({ "order": 0, "userId": uid, "nickname": nick, "signature": sig, "avatar": avatar, "rank": 0, "score": own, "ty": rank_type, "star": own }));
@@ -58,7 +60,7 @@ pub fn register() {
         let past = season != season_key_now();
         let score = if past { 0 } else { rec.as_ref().map(|r| r.gi("score")).unwrap_or(0) };
         let stars = p.as_mut().map(|p| arena_of(p).gi("stars")).unwrap_or(0);
-        let mine = mine.unwrap_or_else(|| json!({ "order": 0, "userId": uid, "nickname": nick, "signature": sig, "avatar": avatar, "rank": score, "score": score, "ty": rank_type, "star": stars }));
+        let mine = mine.unwrap_or_else(|| json!({ "order": 0, "userId": uid, "nickname": nick, "signature": sig, "avatar": avatar, "rank": tier_points(score), "score": score, "ty": rank_type, "star": stars }));
         let months: Vec<String> = if mode != 0 { season_list(mode).iter().map(|m| month_label(m)).collect() } else { vec![] };
         let next = p.as_mut().map(|p| ranking_msg(p, if mode != 0 { mode } else { STANDARD }).gi("nextSeasonEndTime")).unwrap_or(0);
         s.reply(3000, json!({ "rankType": rank_type, "ranks": ranks, "selfRank": mine, "months": months, "nextRefreshTime": next }), hdr);
@@ -106,14 +108,49 @@ pub fn register() {
 fn row_of(p: &mut Value, mode: i64) -> Value {
     let rec = rank_of(p, mode);
     let name = shown_name(p.gi("userId"), &p.gt("nickname"), Some(p));
-    json!({ "userId": p.g("userId"), "nickname": name, "signature": p.g("signature"), "avatar": p.g("avatar"), "rank": rec.g("score"), "score": rec.g("score"),
+    json!({ "userId": p.g("userId"), "nickname": name, "signature": p.g("signature"), "avatar": p.g("avatar"), "rank": tier_points(rec.gi("score")), "score": rec.g("score"),
         "ty": if mode == RANKED { 5 } else { 7 }, "star": arena_of(p).g("stars") })
 }
 fn by_score(a: &Value, b: &Value) -> std::cmp::Ordering { b.gf("score").partial_cmp(&a.gf("score")).unwrap().then(b.gf("star").partial_cmp(&a.gf("star")).unwrap()) }
 
+/// NewArenaRank.rank: the points the client picks the tier icon from. UILobbyArenaNormalRankItem only sets the icon when rank >= 1, and
+/// the list reuses its rows, so a player at 0 points (not played since the season reset) showed the icon of whoever that row showed
+/// before (live report 2026-12-13). 0 and 1 are the same lowest tier, and the score column shows `score`, so 1 is sent instead of 0.
+fn tier_points(score: i64) -> i64 { score.max(1) }
+
+// Boards are built from the in-memory player views (players.rs player_views, no disk reads) and kept until a view changes (board_version),
+// the season / month changes (part of the key) or 30 s pass (names carry staff badges from outside the save, names.rs caches those for
+// 30 s too). The rows are shared: callers must not change them.
+struct Board { ver: u64, at: std::time::Instant, rows: Rc<Vec<Value>>, pos: Option<Rc<HashMap<i64, i64>>> }
+thread_local! { static BOARDS: std::cell::RefCell<HashMap<String, Board>> = std::cell::RefCell::new(HashMap::new()); }
+fn with_board<R>(key: &str, build: impl FnOnce() -> Vec<Value>, f: impl FnOnce(&mut Board) -> R) -> R {
+    let ver = board_version();
+    let fresh = BOARDS.with(|b| b.borrow().get(key).map(|e| e.ver == ver && e.at.elapsed().as_secs() <= 30).unwrap_or(false));
+    if !fresh {
+        let rows = Rc::new(build());
+        BOARDS.with(|b| { let mut b = b.borrow_mut(); if b.len() > 500 { b.clear(); } b.insert(key.to_string(), Board { ver, at: std::time::Instant::now(), rows, pos: None }); });
+    }
+    BOARDS.with(|b| f(b.borrow_mut().get_mut(key).unwrap()))
+}
+fn cached_board(key: &str, build: impl FnOnce() -> Vec<Value>) -> Rc<Vec<Value>> { with_board(key, build, |e| e.rows.clone()) }
+
+/// A player's place on the current board of a mode (1 = first), 0 if not on it.
+pub fn leaderboard_position(mode: i64, uid: i64) -> i64 {
+    with_board(&format!("lb:{mode}:{}", season_key_now()), || build_leaderboard(mode), |e| {
+        let rows = e.rows.clone();
+        let pos = e.pos.get_or_insert_with(|| {
+            let mut m = HashMap::new();
+            for (i, r) in rows.iter().enumerate() { m.entry(r.gi("userId")).or_insert(i as i64 + 1); }
+            Rc::new(m)
+        });
+        pos.get(&uid).copied().unwrap_or(0)
+    })
+}
+
 /// All players by score (desc) for a mode, as Protocol.NewArenaRank without order.
-pub fn leaderboard(mode: i64) -> Vec<Value> {
-    let mut v: Vec<Value> = all_players().into_iter().map(|mut p| row_of(&mut p, mode)).filter(|r| r.gf("score") > 0.0 || r.gf("star") > 0.0).collect();
+pub fn leaderboard(mode: i64) -> Rc<Vec<Value>> { cached_board(&format!("lb:{mode}:{}", season_key_now()), || build_leaderboard(mode)) }
+fn build_leaderboard(mode: i64) -> Vec<Value> {
+    let mut v: Vec<Value> = player_views().into_iter().map(|mut p| row_of(&mut p, mode)).filter(|r| r.gf("score") > 0.0 || r.gf("star") > 0.0).collect();
     v.sort_by(by_score);
     v
 }
@@ -131,13 +168,13 @@ fn archive_seasons(mode: i64) {
     let prev = prev_season(&now);
     if !a.borrow().g(&mode.to_string()).g(&prev).is_null() { return; }
     let mut rows: Vec<Value> = vec![];
-    for mut p in all_players() {
+    for mut p in player_views() {
         let Some(rec) = p.g("arena").g("modes").g(&mode.to_string()).as_object().map(|o| Value::Object(o.clone())) else { continue };
         let score = if rec.gs("season") == prev { rec.gi("score") }
             else if rec.gs("season") == now && (if rec.has("lastSeason") { rec.gs("lastSeason").to_string() } else { prev_season(rec.gs("season")) }) == prev { rec.gi("lastMonthScore") } else { 0 };
         if score <= 0 { continue; }
         let name = shown_name(p.gi("userId"), &p.gt("nickname"), Some(&p));
-        rows.push(json!({ "userId": p.g("userId"), "nickname": name, "signature": p.g("signature"), "avatar": p.g("avatar"), "rank": score, "score": score,
+        rows.push(json!({ "userId": p.g("userId"), "nickname": name, "signature": p.g("signature"), "avatar": p.g("avatar"), "rank": tier_points(score), "score": score,
             "ty": if mode == RANKED { 5 } else { 7 }, "star": arena_of(&mut p).g("stars") }));
     }
     rows.sort_by(by_score);
@@ -146,10 +183,10 @@ fn archive_seasons(mode: i64) {
     save_store("rank_history");
 }
 /// The board of a season (YYYYMM): live for the current one, the saved final board for a past one.
-pub(crate) fn season_board(mode: i64, season: &str) -> Vec<Value> {
+pub(crate) fn season_board(mode: i64, season: &str) -> Rc<Vec<Value>> {
     archive_seasons(mode);
     if season == season_key_now() { return leaderboard(mode); }
-    archive().borrow().g(&mode.to_string()).g(season).as_array().cloned().unwrap_or_default()
+    Rc::new(archive().borrow().g(&mode.to_string()).g(season).as_array().cloned().unwrap_or_default())
 }
 /// Seasons offered in the dropdown: the current one first, then the saved ones, newest first.
 pub(crate) fn season_list(mode: i64) -> Vec<String> {
@@ -193,8 +230,9 @@ fn card_wins(p: &mut Value, card_id: i64, month: &str) -> i64 {
     months.gi(month)
 }
 
-fn card_board(card_id: i64, month: &str) -> Vec<Value> {
-    let mut rows: Vec<(Value, i64)> = all_players().into_iter().map(|mut p| {
+pub(crate) fn card_board(card_id: i64, month: &str) -> Rc<Vec<Value>> { cached_board(&format!("card:{card_id}:{month}:{}", this_month()), || build_card_board(card_id, month)) }
+fn build_card_board(card_id: i64, month: &str) -> Vec<Value> {
+    let mut rows: Vec<(Value, i64)> = player_views().into_iter().map(|mut p| {
         let w = card_wins(&mut p, card_id, month);
         let name = shown_name(p.gi("userId"), &p.gt("nickname"), Some(&p));
         (json!({ "userId": p.g("userId"), "nickname": name, "signature": p.g("signature"), "avatar": p.g("avatar"), "rank": 0, "score": w, "star": w }), card_star(&mut p, card_id))

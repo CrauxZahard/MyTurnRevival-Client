@@ -54,6 +54,8 @@ impl Engine {
                 let st = &mut self.states[ex];
                 match st.seq.iter_mut().find(|x| x.key == e.key && x.per_stack == e.per_stack) { Some(old) => old.value += e.value, None => st.seq.push(e.clone()) }
             }
+            let stages = self.cast_stages();
+            { let st = &mut self.states[ex]; st.origin_stages = stages; st.origin_by = installer.clone(); }
             let d = cfg.gf("duration");
             if d > self.states[ex].now_duration { self.states[ex].now_duration = d; }
             if let Some(sh) = entries.iter().find(|e| e.key == "LE18") { self.credit_add(owner, 2, sh.value.max(0.0)); }
@@ -88,8 +90,8 @@ impl Engine {
         }
         if let Some(ex) = existing { let rest: Vec<usize> = self.states_of(owner).into_iter().filter(|s| *s != ex).collect(); *self.states_mut(owner).unwrap() = rest; }
         let uid = self.uid("s");
-        let mut st = BState { uid, cfg_id, cfg: cfg.clone(), owner, installer, now_stack: if limit > 0.0 { limit.min(stacks) } else { stacks }, now_duration: cfg.gf("duration"),
-            temps: HashMap::default(), seq: vec![], disable: 0.0 };
+        let mut st = BState { uid, cfg_id, cfg: cfg.clone(), owner, installer: installer.clone(), now_stack: if limit > 0.0 { limit.min(stacks) } else { stacks }, now_duration: cfg.gf("duration"),
+            temps: HashMap::default(), seq: vec![], disable: 0.0, origin_stages: self.cast_stages(), origin_by: installer.clone() };
         st.seq.extend(entries.iter().cloned());
         if let Some(sh) = entries.iter().find(|e| e.key == "LE18") { self.credit_add(owner, 2, sh.value.max(0.0)); }
         st.temps.insert("trigLeft".into(), V::Num(cfg.gf("trig_times")));
@@ -163,6 +165,7 @@ impl Engine {
     /// The modifier stages of a heal: for the played card's own effect (its hero heals) only the general one (_0) and the card's types;
     /// otherwise the stage letters as given.
     pub fn own_stages(&self, flags: &str) -> Vec<i32> {
+        if flags.trim() == "NONE" { return vec![]; }
         if let Some(card) = self.own_card() {
             let mut v = vec![0];
             v.extend(card_types(&self.card_cfg(card)).into_iter().filter(|t| *t > 0.0).map(|t| t as i32));
@@ -211,11 +214,16 @@ impl Engine {
     pub fn stage_set(&self, flags: &str) -> Vec<i32> {
         let f = flags.trim();
         if f.is_empty() || f == "all" { return (0..=8).collect(); }
+        if f == "NONE" { return vec![]; } // the script worked the modifiers out itself (judge*): none here
         f.chars().map(|ch| ch as i32 - 65).filter(|n| (0..=8).contains(n)).collect()
     }
 
     /// damageCal(kind, target, value, atkFlags, stageFlags). Returns [damage dealt], Shield-absorbed part included (after Block).
-    pub fn damage(&mut self, _kind: f64, target: usize, value: f64, atk_flags: &str, stage_flags: &str) -> SResult<Vec<f64>> {
+    pub fn damage(&mut self, kind: f64, target: usize, value: f64, atk_flags: &str, stage_flags: &str) -> SResult<Vec<f64>> {
+        self.damage_by(kind, target, value, atk_flags, stage_flags, None)
+    }
+    /// `credit_to`: a delayed hit (delayDamage) counts for its installer's result-screen stats, not for the acting hero.
+    pub fn damage_by(&mut self, _kind: f64, target: usize, value: f64, atk_flags: &str, stage_flags: &str, credit_to: Option<&str>) -> SResult<Vec<f64>> {
         if !self.live(target) { return Ok(vec![0.0]); }
         if self.untouchable(Obj::Cell(target)) { return Ok(vec![0.0]); }
         let atk = self.ctx.atk_cell;
@@ -256,7 +264,14 @@ impl Engine {
         if atk_flags.contains('F') && !pierce { self.fire("immune", &[Obj::Cell(target)], FireOpts::default())?; }
         if self.mid_damage > 0.0 && !pierce { self.fire("shield", &[Obj::Cell(target)], FireOpts::default())?; }
         let dmg = self.mid_damage.ceil().max(0.0);
-        if let Some(a) = atk {
+        let credited = credit_to.and_then(|id| self.credit_by_id(id));
+        if let (Some((is_cell, i)), Some(id)) = (credited, credit_to) {
+            // a delayed hit (delayDamage): its installer's, if it hit the other team (items: the team's)
+            let by = self.teams.iter().flat_map(|t| self.teams_a[*t].cells.iter().copied()).find(|c| self.cells[*c].cellid == id);
+            let hostile = match by { Some(b) => self.cells[b].team != self.cells[target].team, None => id != self.teams_a[self.cells[target].team].teamid };
+            if hostile { if is_cell { self.cells[i].stats.dam += dmg; } else { self.teams_a[i].item_stats.dam += dmg; } }
+            if let Some(b) = by { self.cells[b].last_damage = dealt; }
+        } else if let Some(a) = atk {
             // lastDamage is what the attack scripts total as the hit: the hit before Block and Shield
             self.cells[a].last_damage = dealt;
             if self.cells[a].team != self.cells[target].team { self.cells[a].stats.dam += dmg; }
@@ -354,13 +369,97 @@ impl Engine {
         let mut r = 1.0;
         for n in &stages { r *= (1.0 + self.state_sum(Obj::Cell(target), &format!("LE11_{n}"))).max(0.0); }
         v = if r < 1.0 { (v * r + 1e-9).floor() } else { (v * r - 1e-9).ceil() };
+        vec![self.apply_heal(target, v, None)]
+    }
+    /// HP back (capped at max HP), counted for `credit` (else the acting hero, see credit_target), shown to the client.
+    fn apply_heal(&mut self, target: usize, v: f64, credit: Option<(bool, usize)>) -> f64 {
         let max = self.hp_max(target);
         let amount = (max - self.cells[target].hp_now).min(v).max(0.0);
         self.cells[target].hp_now += amount;
-        self.credit_add(Obj::Cell(target), 1, amount);
+        let (is_cell, i) = credit.unwrap_or_else(|| self.credit_target(Obj::Cell(target)));
+        if is_cell { self.cells[i].stats.heal += amount; } else { self.teams_a[i].item_stats.heal += amount; }
         let now = self.cells[target].hp_now;
         self.emit_attr(1, Some(target), now, amount, &[]);
-        vec![amount]
+        amount
+    }
+    /// Result-screen stats owner of a cell id or team id (items): (is_cell, index).
+    fn credit_by_id(&self, id: &str) -> Option<(bool, usize)> {
+        if id.is_empty() { return None; }
+        for &t in &self.teams {
+            if self.teams_a[t].teamid == id { return Some((false, t)); }
+            if let Some(c) = self.teams_a[t].cells.iter().copied().find(|c| self.cells[*c].cellid == id) { return Some((true, c)); }
+        }
+        None
+    }
+    /// The card-kind stages of what is being played: [0, ...the card's kinds] (items count as gear, 8), else [0].
+    pub fn cast_stages(&self) -> Vec<i32> {
+        let Some(card) = self.ctx.now_skill else { return vec![0] };
+        if let Some(o) = self.cards[card].owner_cell { if Some(o) != self.ctx.atk_cell { return vec![0]; } }
+        let mut out = vec![0];
+        for t in card_types(&self.card_cfg(card)) {
+            let t = if t == 9.0 { 8 } else { t as i32 };
+            if t > 0 && t <= 8 && !out.contains(&t) { out.push(t); }
+        }
+        out
+    }
+    /// One side of a hit, heal or Shield, worked out the way damage() / heal() do it, for scripts that need the number before it lands
+    /// (judgeDamage / judgeTaken / judgeHealing / judgeReceived; docs/MODIFIER_AUDIT.md). `keys`: the families of that side; `stages`: the
+    /// ones the script names. When `o` is the hero playing the current card, that card's own bonuses count at those stages too. Each factor
+    /// is at least 0; the product rounds up when it raises the value and, when it lowers it, down ('' as toInt), up ('CEIL') or up to at
+    /// least 1 ('MIN1'). `derived`: a value made from a hit just dealt skips the all-in-one bonuses (the hit had them).
+    pub fn judge(&self, o: usize, value: f64, keys: &[&str], stages: &[i32], round: &str, derived: bool) -> f64 {
+        let card = self.ctx.now_skill.filter(|_| self.ctx.atk_cell == Some(o)).filter(|c| self.cards[*c].owner_cell == Some(o));
+        let mut m = 1.0;
+        for n in stages {
+            for key in keys {
+                let k = format!("{key}_{n}");
+                let mut s = self.state_sum(Obj::Cell(o), &k) + card.map(|c| self.card_sum(c, &k)).unwrap_or(0.0);
+                if derived { s -= self.all_in_one_sum(o, &k); }
+                m *= (1.0 + s).max(0.0);
+            }
+        }
+        if m >= 1.0 || round == "CEIL" { return (value * m - 1e-9).ceil(); }
+        if round == "MIN1" { return (value * m - 1e-9).ceil().max(1.0); }
+        (value * m + 1e-9).floor()
+    }
+    /// The part of `key` (e.g. LE9_3) on `o` that comes from all-in-one states: ones raising damage, healing and Shield of the same card
+    /// kind together (Orb of Destruction, Rune Pupil, ...). Found by what they carry, so new gear is covered.
+    fn all_in_one_sum(&self, o: usize, key: &str) -> f64 {
+        let Some(k) = key.split('_').nth(1) else { return 0.0 };
+        if k == "0" { return 0.0; } // card-kind stages only
+        let mut s = 0.0;
+        let team = self.cells[o].team;
+        for list in [&self.cells[o].states, &self.teams_a[team].states] {
+            for &si in list {
+                let st = &self.states[si];
+                if st.disable != 0.0 { continue; }
+                let has = |f: &str| { let want = format!("{f}_{k}"); st.seq.iter().any(|e| e.key == want) };
+                if !(has("LE5") && has("LE9") && has("LE31")) { continue; }
+                for e in &st.seq { if e.key == key { s += if e.per_stack { e.value * st.now_stack } else { e.value }; } }
+            }
+        }
+        s
+    }
+    /// Damage a state stored when its card was played, landing now: the caster's side was worked out then (judgeDamage), so only the
+    /// receiver's (LE7, at the stages of the card that installed it) applies. Not a direct hit; a Shield takes it. It counts for the hero
+    /// who installed it.
+    pub fn delay_damage(&mut self, target: usize, value: f64, st: Option<usize>) -> SResult<Vec<f64>> {
+        let stages = st.map(|s| self.states[s].origin_stages.clone()).unwrap_or_else(|| vec![0]);
+        let by = st.map(|s| self.states[s].origin_by.clone()).filter(|b| !b.is_empty());
+        let mut flags: String = stages.iter().map(|n| (65 + *n as u8) as char).collect();
+        if flags.is_empty() { flags = "NONE".into(); }
+        self.damage_by(0.0, target, value, "C", &flags, by.as_deref())
+    }
+    /// Healing a state stored when its card was played, landing now: the receiver's LE11 at the stages of the card that installed it,
+    /// counted for the healer.
+    pub fn delay_heal(&mut self, target: usize, value: f64, st: Option<usize>) -> Vec<f64> {
+        if !self.live(target) { return vec![0.0]; }
+        let stages = st.map(|s| self.states[s].origin_stages.clone()).unwrap_or_else(|| vec![0]);
+        let mut r = 1.0;
+        for n in stages { r *= (1.0 + self.state_sum(Obj::Cell(target), &format!("LE11_{n}"))).max(0.0); }
+        let v = if r < 1.0 { (value * r + 1e-9).floor() } else { (value * r - 1e-9).ceil() };
+        let credit = st.and_then(|s| self.credit_by_id(&self.states[s].origin_by));
+        vec![self.apply_heal(target, v, credit)]
     }
     /// A fallen hero's cards leave the library.
     fn drop_dead_cards(&mut self, c: usize) {
@@ -388,11 +487,13 @@ impl Engine {
         if gain > 0.0 { self.add_anger(c, gain, true); }
     }
     /// noFx: the event carries no effect row (skeffcfgid 0).
-    pub fn add_anger(&mut self, c: usize, d: f64, no_fx: bool) {
+    pub fn add_anger(&mut self, c: usize, d: f64, no_fx: bool) { self.add_anger_rated(c, d, no_fx, true) }
+    /// rated false: delayed energy (delayAnger), whose script applied the rate when the energy was stored.
+    pub fn add_anger_rated(&mut self, c: usize, d: f64, no_fx: bool, rated: bool) {
         if !self.live(c) { return; }
         let mut d = d;
         // LE15 is an energy-gain rate: Hollow (state 57) installs -1, i.e. -100%.
-        if d > 0.0 { d = jsround(d * (1.0 + self.state_sum(Obj::Cell(c), "LE15")).max(0.0)); }
+        if d > 0.0 && rated { d = jsround(d * (1.0 + self.state_sum(Obj::Cell(c), "LE15")).max(0.0)); }
         if d == 0.0 { return; }
         let v = self.cells[c].anger_max.min(self.cells[c].anger + d).max(0.0);
         let delta = v - self.cells[c].anger;

@@ -45,22 +45,32 @@ pub fn buy_collectible(p: &mut Value, item_id: i64, consume: i64, itype: i64) ->
 /// Put flash card `itemid` (0 = the base frame) on card `target` of kind itype (1 hero, 2 gear, 3 battle item).
 pub fn use_flash_card(p: &mut Value, target: i64, itemid: i64, itype: i64) -> bool {
     let has_role = itype == 1 && p.ga("roles").iter().any(|r| r.gi("rolecfgid") == target);
-    let has_equip = itype == 2 && p.ga("equips").iter().any(|e| e.gi("equipId") == target);
-    // A battle item is a bag item whose Cfg_Item para1 is its card; the target may be either.
-    let bag = if itype == 3 {
+    // Merry's Clay is gear (equip 109801, bag item 120471 of type 5), but its frames say cardType 3 (battle item): a frame like that goes
+    // on the gear, which is where the client reads gear frames at login (Protocol.Equip.flashCard).
+    let gear: Option<i64> = match itype {
+        2 => p.ga("equips").iter().find(|e| e.gi("equipId") == target).map(|e| e.gi("equipId")),
+        3 => { let para = row("Cfg_Item_Json", target).gi("para1"); p.ga("equips").iter().find(|e| e.gi("equipId") == target || e.gi("equipId") == para).map(|e| e.gi("equipId")) }
+        _ => None,
+    };
+    // A battle item is a bag item (Anger Spirit 120505) whose Cfg_Item para1 is its card (109945); the bag list shows its frame by the bag
+    // item id. The target may be either. Cfg_FlashCard names the bag item for those (100 of the 104 item frames).
+    let bag = if itype == 3 && gear.is_none() {
         if have(p, target) > 0 { target } else { p.ga("items").iter().find(|i| i.gi("itemnum") > 0 && row("Cfg_Item_Json", i.gi("itemid")).gi("para1") == target).map(|i| i.gi("itemid")).unwrap_or(0) }
     } else { 0 };
-    let card = if itype == 3 { if bag == target { let c = row("Cfg_Item_Json", bag).gi("para1"); if c != 0 { c } else { target } } else { target } } else { target };
-    let missing = match itype { 1 => !has_role, 2 => !has_equip, 3 => bag == 0, _ => true };
+    let card = match gear { Some(g) => g, None => if bag != 0 && bag == target { let c = row("Cfg_Item_Json", bag).gi("para1"); if c != 0 { c } else { target } } else { target } };
+    let missing = match itype { 1 => !has_role, 2 => gear.is_none(), 3 => gear.is_none() && bag == 0, _ => true };
     if missing { return false; }
     if itemid != 0 {
         let fc = row("Cfg_FlashCard_Json", row("Cfg_Item_Json", itemid).gi("para1"));
-        if type_of(itemid) != 16 || have(p, itemid) <= 0 || fc.is_null() || fc.gi("cardId") != card || fc.gi("cardType") != itype { return false; }
+        if type_of(itemid) != 16 || have(p, itemid) <= 0 || fc.is_null() || (fc.gi("cardId") != card && fc.gi("cardId") != if bag != 0 { bag } else { card }) || fc.gi("cardType") != itype { return false; }
     }
     if has_role {
         if let Some(r) = p.get_mut("roles").and_then(|r| r.as_array_mut()).and_then(|rs| rs.iter_mut().find(|r| r.gi("rolecfgid") == target)) { r.put("flashCard", itemid); }
-    } else if has_equip {
-        if let Some(e) = p.get_mut("equips").and_then(|r| r.as_array_mut()).and_then(|es| es.iter_mut().find(|e| e.gi("equipId") == target)) { e.put("flashCard", itemid); }
+    } else if let Some(g) = gear {
+        if let Some(e) = p.get_mut("equips").and_then(|r| r.as_array_mut()).and_then(|es| es.iter_mut().find(|e| e.gi("equipId") == g)) { e.put("flashCard", itemid); }
+        // the old place: a gear frame kept in flashCards under the gear's bag item
+        let stale: Vec<String> = p.go("flashCards").map(|m| m.keys().filter(|k| row("Cfg_Item_Json", k.parse().unwrap_or(0)).gi("para1") == g).cloned().collect()).unwrap_or_default();
+        if let Some(m) = p.get_mut("flashCards").and_then(|m| m.as_object_mut()) { for k in stale { m.shift_remove(&k); } }
     } else {
         p.obj_mut("flashCards").put(&bag.to_string(), itemid);
     }

@@ -156,12 +156,25 @@ pub fn add_cheese(g: &mut Value, uid: i64, amount: i64, t: i64) {
         if c.gi("fullAt") == 0 && c.gi("cheese") >= c.gi("target") { c.put("fullAt", t); }
     }
 }
+/// The guild a chest of this type and period was claimed in by the player, or None (saves from before `claimed` too). `claims` only holds
+/// the latest claim: last week's chest (claimable 7 days longer) and this week's took turns being "not claimed" (live 2026-12-14).
+fn claimed_in(p: &mut Value, ty: &str, period: &str) -> Option<i64> {
+    let pgx = pg(p);
+    if pgx.g("claimed").is_object() {
+        let v = pgx.g("claimed").g(&format!("{ty}:{period}"));
+        return if v.is_null() { None } else { Some(int(v)) };
+    }
+    // a save from before `claimed`: only the latest claim is known, and the exploit took turns between two chests, so every period up to
+    // it counts as claimed (a chest skipped back then cannot be claimed late; it expires within 7 days anyway)
+    let last = pgx.g("claims").gs(ty);
+    if !last.is_empty() && key_start(period) <= key_start(last) { Some(pgx.g("claims").gi(&format!("{ty}Guild"))) } else { None }
+}
 /// 0 filling, 1 claimable, 2 claimed, 3 not for you, 4 expired.
 fn chest_state(g: &Value, p: &mut Value, ty: &str, c: &Value, t: i64) -> i64 {
     let uid = p.gi("userId");
-    let cl = pg(p).g("claims").clone();
-    let claimed = cl.gs(ty) == c.gs("period");
-    if claimed && cl.gi(&format!("{ty}Guild")) == g.gi("id") { return 2; }
+    let where_ = claimed_in(p, ty, c.gs("period"));
+    let claimed = where_.is_some();
+    if claimed && where_ == Some(g.gi("id")) { return 2; }
     if c.gi("fullAt") == 0 { return if t >= period_end(ty, c.gs("period")) { 4 } else { 0 }; }
     if t >= period_end(ty, c.gs("period")) + CLAIM_DAYS * DAY { return 4; }
     if claimed || c.g("by").gi(&uid.to_string()) <= 0 { return 3; }
@@ -211,7 +224,7 @@ pub fn claim_chest(p: &mut Value, type_num: i64, period: &str, t: i64) -> Result
         0 => return Err("not_full".into()),
         2 => return Err("claimed".into()),
         4 => return Err("expired".into()),
-        3 => return Err(if pg(p).g("claims").gs(ty) == c.gs("period") { "claimed_elsewhere" } else { "no_cheese" }.into()),
+        3 => return Err(if claimed_in(p, ty, c.gs("period")).is_some() { "claimed_elsewhere" } else { "no_cheese" }.into()),
         _ => {}
     }
     let cfg = guild_cfg();
@@ -219,9 +232,24 @@ pub fn claim_chest(p: &mut Value, type_num: i64, period: &str, t: i64) -> Result
     let mut items: Vec<ItemGrant> = cfg.ga("rewards").iter().map(ItemGrant::from_value).collect();
     if rand::thread_rng().gen::<f64>() < cfg.gf("cosmeticChance") { if let Some(cos) = random_cosmetic(p) { items.push(cos); } }
     let gid = g.gi("id");
-    let claims = pg(p).obj_mut("claims");
-    claims.put(ty, c.gs("period"));
-    claims.put(&format!("{ty}Guild"), gid);
+    if !pg(p).g("claimed").is_object() { // first claim since `claimed` exists: write down what the old fields imply, for both types
+        let mut known: Vec<(String, i64)> = vec![];
+        for t2 in ["week", "month"] {
+            for x in g.g("chests").g(t2).as_array().cloned().unwrap_or_default() {
+                if let Some(w) = claimed_in(p, t2, x.gs("period")) { known.push((format!("{t2}:{}", x.gs("period")), w)); }
+            }
+            let last = pg(p).g("claims").gs(t2).to_string();
+            if !last.is_empty() { let w = pg(p).g("claims").gi(&format!("{t2}Guild")); known.push((format!("{t2}:{last}"), w)); }
+        }
+        let m = pg(p).obj_mut("claimed");
+        for (k, w) in known { m.put(&k, w); }
+    }
+    let pgx = pg(p);
+    { let claims = pgx.obj_mut("claims"); claims.put(ty, c.gs("period")); claims.put(&format!("{ty}Guild"), gid); }
+    pgx.obj_mut("claimed").put(&format!("{ty}:{}", c.gs("period")), gid);
+    // drop claims older than any chest that can still be claimed (a month and its 7 claim days at most)
+    let stale: Vec<String> = pgx.g("claimed").as_object().map(|o| o.keys().filter(|k| key_start(&k[k.find(':').map(|i| i + 1).unwrap_or(0)..]) < t - 70 * DAY).cloned().collect()).unwrap_or_default();
+    if let Some(m) = pgx.obj_mut("claimed").as_object_mut() { for k in stale { m.shift_remove(&k); } }
     Ok(items)
 }
 

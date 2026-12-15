@@ -136,7 +136,8 @@ fn summon_history_pages_of_fifty() {
 fn flash_card_frames() {
     use crate::collects::use_flash_card;
     let mk = || json!({ "roles": [{ "roleuid": "r1", "rolecfgid": 110007, "rolelv": 1, "skin": 0, "skins": [] }], "equips": [{ "equipId": 109970, "equipLv": 1 }],
-        "items": [{ "itemid": 122007, "itemnum": 1 }, { "itemid": 122092, "itemnum": 1 }, { "itemid": 122148, "itemnum": 1 }, { "itemid": 120471, "itemnum": 22 }] });
+        "items": [{ "itemid": 122007, "itemnum": 1 }, { "itemid": 122092, "itemnum": 1 }, { "itemid": 122148, "itemnum": 1 }, { "itemid": 120471, "itemnum": 22 },
+        { "itemid": 120505, "itemnum": 1 }, { "itemid": 122128, "itemnum": 1 }] });
     let mut p = mk();
     assert!(use_flash_card(&mut p, 110007, 122007, 1) && p["roles"][0].gi("flashCard") == 122007, "hero frame");
     assert!(use_flash_card(&mut p, 109970, 122092, 2) && p["equips"][0].gi("flashCard") == 122092, "gear frame");
@@ -148,6 +149,33 @@ fn flash_card_frames() {
     p["items"].as_array_mut().unwrap().retain(|i| i.gi("itemid") != 120471);
     assert!(!use_flash_card(&mut p, 109801, 122148, 3), "item frame refused without the item");
     assert!(!use_flash_card(&mut mk(), 110007, 122092, 1), "frame for another card refused (gear frame on a hero)");
+
+    // a frame naming the bag item (Anger Spirit 120505, 122128): accepted with the bag item or its card (109945) as the target
+    let mut p = mk();
+    assert!(use_flash_card(&mut p, 120505, 122128, 3) && p.g("flashCards").gi("120505") == 122128, "frame naming the bag item (120505, 122128)");
+    let mut p = mk();
+    assert!(use_flash_card(&mut p, 109945, 122128, 3) && p.g("flashCards").gi("120505") == 122128, "frame naming the bag item, target the card (109945, 122128)");
+    assert!(!use_flash_card(&mut mk(), 120471, 122128, 3), "Anger Spirit frame refused on Merry's Clay");
+
+    // Merry's Clay is gear (equip 109801, bag item 120471) whose frames say cardType 3: on a player who owns the gear the frame goes on
+    // the gear (the client reads gear frames from Protocol.Equip at login; kept in flashCards it vanished on relogin, 2026-12-14)
+    use crate::players::equips_of;
+    let with_gear = || { let mut q = mk(); q["equips"].as_array_mut().unwrap().push(json!({ "equipId": 109801, "equipLv": 1 })); q };
+    let shown = |p: &Value| equips_of(p).iter().find(|e| e.gi("equipId") == 109801).map(|e| e.gi("flashCard")).unwrap_or(-1);
+    for t in [120471, 109801] {
+        let mut p = with_gear();
+        assert!(use_flash_card(&mut p, t, 122148, 3) && p["equips"][1].gi("flashCard") == 122148 && p.g("flashCards").g("120471").is_null() && shown(&p) == 122148, "Merry's Clay frame via {t} goes on gear 109801");
+    }
+    let mut p = with_gear();
+    p["flashCards"] = json!({ "120471": 122148 });
+    assert_eq!(shown(&p), 122148, "frame saved the old way (flashCards[120471]) shows on the gear at login");
+    assert!(use_flash_card(&mut p, 109801, 0, 3) && p["equips"][1].gi("flashCard") == 0 && p.g("flashCards").g("120471").is_null() && shown(&p) == 0, "taking it off clears the old place too");
+    let mut p = with_gear();
+    p["items"].as_array_mut().unwrap().retain(|i| i.gi("itemid") != 120471);
+    assert!(use_flash_card(&mut p, 109801, 122148, 3) && p["equips"][1].gi("flashCard") == 122148, "gear frame works without the bag item");
+    assert!(!use_flash_card(&mut with_gear(), 109801, 122128, 3), "Anger Spirit frame refused on Merry's Clay gear");
+    let mut p = with_gear();
+    assert!(use_flash_card(&mut p, 120505, 122128, 3) && p.g("flashCards").gi("120505") == 122128, "Anger Spirit still stored as an item frame with gear around");
 }
 
 // Home character: owned-hero list, default choice and the 9102 validation (nothing is saved).

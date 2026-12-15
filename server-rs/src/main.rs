@@ -94,6 +94,10 @@ mod tests_engine_8;
 #[cfg(test)]
 mod tests_engine_9;
 #[cfg(test)]
+mod tests_modifiers;
+#[cfg(test)]
+mod tests_scale;
+#[cfg(test)]
 mod tests_talents;
 #[cfg(test)]
 mod tests_logic_1;
@@ -268,6 +272,9 @@ fn main() {
             return;
         }
         register_all();
+        social_store::start_flusher();
+        // Leaderboard views of every player (players.rs), built before players connect instead of during the first leaderboard request.
+        { let t = std::time::Instant::now(); let n = players::player_count(); winfo!("player views: {n} players in {} ms", t.elapsed().as_millis()); }
         usercenter::start_usercenter();
         game::start_game().await;
         ws::start_ws().await;

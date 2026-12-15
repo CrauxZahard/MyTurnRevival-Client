@@ -18,7 +18,7 @@ use crate::jx::*;
 use crate::link::penumbra_user;
 use crate::mail::send_mail_default;
 use crate::names::{badge_of, forget_badge, set_staff_badge_lookup, BADGES};
-use crate::players::{all_players, archive_player, load_player, save_player};
+use crate::players::{all_players, archive_player, load_player, player_count, save_player};
 use crate::social::social_summary;
 use crate::util::*;
 use crate::{winfo, wwarn};
@@ -300,7 +300,7 @@ fn route(key: &str, c: &Ctx) -> Option<Value> {
             let acc = account_stats();
             json!({ "online": sessions().iter().filter(|s| s.user_id.get() != 0).count(), "accounts": acc.g("accounts"), "devices": acc.g("devices"), "linked": acc.g("linked"), "sessions": acc.g("sessions"),
                 "maintenance": maintenance(), "bans": st(|s| s.g("bans").as_object().map(|o| o.len()).unwrap_or(0)), "battles": list_battles().len(),
-                "uptime": START.elapsed().as_secs(), "downloads": downloads_value(), "appUpdate": app_update_state(), "saves": all_players().len() })
+                "uptime": START.elapsed().as_secs(), "downloads": downloads_value(), "appUpdate": app_update_state(), "saves": player_count() })
         }
         // battles in progress with the players' nicknames (AI opponents are 0)
         "GET /api/battles" => json!(list_battles().into_iter().map(|mut b| {

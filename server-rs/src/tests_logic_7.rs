@@ -211,3 +211,36 @@ fn guild_rules() {
     let _ = G::leave_guild(&mut solo);
     assert!(G::guild_by_id(sgid).is_none(), "empty guild is gone");
 }
+
+// Last week's chest (claimable 7 more days) and this week's: each once, never in turns (live 2026-12-14: 2,719 claims by one player).
+#[test]
+fn weekly_chests_are_claimed_once_each() {
+    crate::guild::register();
+    static CH: AtomicI64 = AtomicI64::new(0);
+    let t = now();
+    let (this_week, last_week) = (G::week_key(t), G::week_key(t - 7 * 86400));
+    let mk = || {
+        let mut owner = player(10, 500);
+        let (gid, _) = G::create_guild(&mut owner, &settings(&format!("CH{}", CH.fetch_add(1, Ordering::SeqCst))), t).unwrap();
+        let mut g = guild(gid);
+        G::add_cheese(&mut g, owner.gi("userId"), 999_999, t); // fills this week's chest
+        g.obj_mut("chests").arr_mut("week").insert(0, json!({ "period": last_week, "cheese": 999, "target": 600, "fullAt": 1, "by": { owner.gi("userId").to_string(): 5 } }));
+        crate::guild::put_guild_for_test(&g);
+        (owner, gid)
+    };
+    let (mut owner, _) = mk();
+    let errs: Vec<String> = [&last_week, &this_week, &last_week, &this_week, &last_week].iter().map(|p| err(G::claim_chest(&mut owner, 1, p, t))).collect();
+    assert_eq!(errs, ["", "", "claimed", "claimed", "claimed"], "two weekly chests, each once: {errs:?}");
+    // a save from before the fix (only the latest claim known): every week up to it counts as claimed
+    let (mut o2, g2) = mk();
+    G::pg(&mut o2)["claims"] = json!({ "week": this_week, "weekGuild": g2 });
+    assert_eq!(err(G::claim_chest(&mut o2, 1, &last_week, t)), "claimed", "old save at this week: last week counts as claimed");
+    let (mut o3, g3) = mk();
+    G::pg(&mut o3)["claims"] = json!({ "week": last_week, "weekGuild": g3 });
+    let got = [err(G::claim_chest(&mut o3, 1, &this_week, t)), err(G::claim_chest(&mut o3, 1, &last_week, t)), err(G::claim_chest(&mut o3, 1, &this_week, t))];
+    assert_eq!(got, ["", "claimed", "claimed"], "old save at last week: this week once, then neither");
+    // a reload keeps it (the claim history is in the save)
+    save_player(&owner);
+    let mut back = load_player(owner.gi("userId")).unwrap();
+    assert_eq!([err(G::claim_chest(&mut back, 1, &last_week, t)), err(G::claim_chest(&mut back, 1, &this_week, t))], ["claimed", "claimed"], "after a reload");
+}

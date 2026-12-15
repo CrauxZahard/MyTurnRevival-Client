@@ -5,7 +5,7 @@ use crate::game::{on, SendOpts};
 use crate::jx::*;
 use crate::names::{clean_name, shown_name};
 use crate::peak_state::{day_key, next_refresh};
-use crate::players::{add_item, all_players, load_player, save_player};
+use crate::players::{add_item, load_player, player_views, save_player};
 use serde_json::{json, Value};
 
 const ITEM_CRYSTAL: i64 = 120601;
@@ -61,7 +61,7 @@ pub fn register() {
 
     on(1012, |s, req, hdr| {
         let key = req.gt("uuid");
-        let p = if key.is_empty() { None } else { all_players().into_iter().find(|x| x.gs("uuid") == key || x.gt("userId") == key) };
+        let p = if key.is_empty() { None } else { player_views().into_iter().find(|x| x.gs("uuid") == key || x.gt("userId") == key) };
         let role = p.map(|mut p| json!({ "userId": p.g("userId"), "level": p.g("playerLv"), "userName": shown_name(p.gi("userId"), p.gs("nickname"), Some(&p)),
             "avatar": p.g("avatar"), "cardsLevel": 0, "starts": arena_of(&mut p).gi("stars") }));
         s.reply(1012, match role { Some(r) => json!({ "role": r }), None => json!({}) }, hdr);

@@ -1160,6 +1160,11 @@ fn keep_for_tv(b: &Battle) {
     if b.battle_type == 4 || b.battle_type == TRIAL { let _ = std::fs::remove_file(from); return; }
     let to = tv_dir().join(format!("{}.json", b.battle_id));
     if let Err(e) = std::fs::rename(&from, &to) { wwarn!("battle {}: not kept for TV ({})", b.battle_id, e); return; }
+    // Old replays go at most once an hour: the folder holds a week of battles, and listing and checking all of them at every battle end
+    // grew with the number of battles.
+    thread_local! { static LAST_SWEEP: std::cell::Cell<Option<std::time::Instant>> = const { std::cell::Cell::new(None) }; }
+    if LAST_SWEEP.with(|t| t.get()).map(|t| t.elapsed().as_secs() < 3600).unwrap_or(false) { return; }
+    LAST_SWEEP.with(|t| t.set(Some(std::time::Instant::now())));
     let old = std::time::SystemTime::now() - std::time::Duration::from_secs((TV_DAYS * 86400) as u64);
     if let Ok(rd) = std::fs::read_dir(tv_dir()) {
         for f in rd.flatten() { if f.metadata().and_then(|m| m.modified()).map(|m| m < old).unwrap_or(false) { let _ = std::fs::remove_file(f.path()); } }

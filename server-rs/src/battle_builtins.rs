@@ -406,6 +406,28 @@ impl Engine {
                 x = if m < 1.0 { (x * m + 1e-9).floor() } else { (x * m - 1e-9).ceil() };
                 V::List(vec![V::Num(x.max(0.0))])
             }
+            // One side of a hit / heal for scripts that need the number first (Engine::judge). Arguments: the hero whose modifiers count, the
+            // value, the stage letters, then optional CEIL / MIN1 and DERIVED. The final damageCal / healCal of such a value passes NONE.
+            "judgeDamage" | "judgeTaken" | "judgeHealing" | "judgeReceived" => {
+                let keys: &[&str] = match name { "judgeDamage" => &["LE5", "LE34", "LE35"], "judgeTaken" => &["LE7"], "judgeHealing" => &["LE9", "LE35"], _ => &["LE11"] };
+                let Some(o) = a(&args, 0).cell() else { return Ok(V::Num(num(&a(&args, 1)))) };
+                let marks: Vec<String> = args.iter().skip(3).map(sym_name).collect();
+                let stg = a(&args, 2);
+                let stages = self.stage_set(&if stg.is_undef() { String::new() } else { sym_name(&stg) });
+                let round = marks.iter().find(|m| *m == "CEIL" || *m == "MIN1").cloned().unwrap_or_default();
+                V::Num(self.judge(o, num(&a(&args, 1)), keys, &stages, &round, marks.iter().any(|m| m == "DERIVED")))
+            }
+            // A stored hit / heal landing (its state passed along: its card's stages, its installer's stats).
+            "delayDamage" => match a(&args, 0).cell() {
+                Some(t) => V::List(self.delay_damage(t, num(&a(&args, 1)), a(&args, 2).state().or(ctx.now_state))?.into_iter().map(V::Num).collect()),
+                None => V::List(vec![V::Num(0.0)]),
+            },
+            "delayHeal" => match a(&args, 0).cell() {
+                Some(t) => V::List(self.delay_heal(t, num(&a(&args, 1)), a(&args, 2).state().or(ctx.now_state)).into_iter().map(V::Num).collect()),
+                None => V::List(vec![V::Num(0.0)]),
+            },
+            // Stored energy landing: the script applied the energy rate when it stored it.
+            "delayAnger" => { if let Some(c) = a(&args, 0).cell() { self.add_anger_rated(c, num(&a(&args, 1)), false, false); } V::Undef }
             "revive" => { if let Some(c) = a(&args, 0).cell() { self.revive(c)?; } V::Undef }
             "addCellAnger" | "changeCurAnger" => { if let Some(c) = a(&args, 0).cell() { self.add_anger(c, num(&a(&args, 1)), false); } V::Undef }
             "changeCurMP" => {

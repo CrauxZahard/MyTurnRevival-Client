@@ -25,12 +25,57 @@ pub fn store(name: &str, init: fn() -> Value) -> Rc<RefCell<Value>> {
     rc
 }
 
-pub fn save_store(name: &str) {
-    let Some(s) = STORES.with(|m| m.borrow().get(name).cloned()) else { return };
+fn write_store(name: &str) -> bool {
+    let Some(s) = STORES.with(|m| m.borrow().get(name).cloned()) else { return true };
     let f = file_of(name);
     if let Some(d) = f.parent() { let _ = std::fs::create_dir_all(d); }
     let tmp = format!("{}.tmp", f.display());
-    if std::fs::write(&tmp, s.borrow().to_string()).is_ok() { let _ = std::fs::rename(&tmp, &f); }
+    std::fs::write(&tmp, s.borrow().to_string()).is_ok() && std::fs::rename(&tmp, &f).is_ok()
+}
+
+// Coalesced: circle.json alone is MBs (a week of battles) and was rewritten at every battle end, post and like. Once the server runs
+// `start_flusher`, changes within WRITE_DELAY_MS go out as one write; `flush_stores` writes at once (shutdown, tests). Without the flusher
+// (unit tests) every save_store writes at once.
+const WRITE_DELAY_MS: u64 = 500;
+thread_local! {
+    static PENDING: RefCell<std::collections::BTreeSet<String>> = RefCell::new(std::collections::BTreeSet::new());
+    static FLUSHER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+pub fn save_store(name: &str) {
+    if FLUSHER.with(|f| f.get()) { PENDING.with(|p| p.borrow_mut().insert(name.to_string())); } else { write_store(name); }
+}
+/// Tests: coalesce the writes without the server's timer (flush_stores writes them).
+#[cfg(test)]
+pub fn coalesce_for_test() { FLUSHER.with(|f| f.set(true)); }
+/// Write every store with unsaved changes now.
+pub fn flush_stores() {
+    let names: Vec<String> = PENDING.with(|p| std::mem::take(&mut *p.borrow_mut())).into_iter().collect();
+    for n in names {
+        if !write_store(&n) { crate::wwarn!("store write failed: {n}"); PENDING.with(|p| p.borrow_mut().insert(n)); } // kept: tried again with the next tick or at shutdown
+    }
+}
+/// The server's timer for the coalesced writes, and the stop on SIGTERM / SIGINT (docker stop / deploy): write the pending stores and exit.
+/// Player saves and battle records are written at once anyway.
+pub fn start_flusher() {
+    FLUSHER.with(|f| f.set(true));
+    crate::util::spawn(async {
+        let mut tick = tokio::time::interval(std::time::Duration::from_millis(WRITE_DELAY_MS));
+        loop { tick.tick().await; flush_stores(); }
+    });
+    crate::util::spawn(async {
+        #[cfg(unix)]
+        {
+            use tokio::signal::unix::{signal, SignalKind};
+            if let (Ok(mut term), Ok(mut int)) = (signal(SignalKind::terminate()), signal(SignalKind::interrupt())) {
+                tokio::select! { _ = term.recv() => {}, _ = int.recv() => {} }
+            } else { return; }
+        }
+        #[cfg(not(unix))]
+        { if tokio::signal::ctrl_c().await.is_err() { return; } }
+        crate::winfo!("signal: saving and stopping");
+        flush_stores();
+        std::process::exit(0);
+    });
 }
 
 /// Trim, drop control characters, cap the length (in UTF-16 units like JS). Empty = rejected by callers.

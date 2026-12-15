@@ -170,6 +170,56 @@ pub fn all_players() -> Vec<Value> {
     }).collect()
 }
 
+// ---- board views
+// Leaderboards (ranking.rs), the profile lookup by uuid and the website's counts read every player. Reading every save for that blocks
+// everyone meanwhile, so the server keeps a small copy of each player in memory with only what those read: built from disk once,
+// refreshed by every save_player. Views are copies: changing one never changes a save.
+const VIEW_KEYS: [&str; 12] = ["userId", "uuid", "nickname", "signature", "avatar", "playerLv", "arena", "cards", "cardStars", "cardStarFix", "badge", "tester"];
+type Views = std::collections::BTreeMap<i64, (Value, u64)>; // the view and a hash of its JSON: tells a changed view from an unchanged one
+thread_local! {
+    static VIEWS: RefCell<Option<Views>> = const { RefCell::new(None) };
+    static VIEW_VERSION: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+fn view_of(p: &Value) -> (Value, u64) {
+    let mut o = Obj::new();
+    for k in VIEW_KEYS { if let Some(v) = p.get(k) { o.insert(k.to_string(), v.clone()); } }
+    let v = Value::Object(o);
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    v.to_string().hash(&mut h);
+    (v, h.finish())
+}
+fn with_views<R>(f: impl FnOnce(&mut Views) -> R) -> R {
+    VIEWS.with(|c| {
+        if c.borrow().is_none() {
+            let mut m = Views::new();
+            for p in all_players() { let id = p.gi("userId"); m.insert(id, view_of(&p)); }
+            *c.borrow_mut() = Some(m);
+            VIEW_VERSION.with(|v| v.set(v.get() + 1));
+        }
+        f(c.borrow_mut().as_mut().unwrap())
+    })
+}
+fn note_view(p: &Value) {
+    if VIEWS.with(|c| c.borrow().is_none()) { return; } // built from disk on first use
+    let (v, h) = view_of(p);
+    let uid = p.gi("userId");
+    let changed = VIEWS.with(|c| {
+        let mut c = c.borrow_mut();
+        let m = c.as_mut().unwrap();
+        if m.get(&uid).map(|x| x.1) == Some(h) { return false; } // nothing a board shows changed (most saves)
+        m.insert(uid, (v, h));
+        true
+    });
+    if changed { VIEW_VERSION.with(|x| x.set(x.get() + 1)); }
+}
+/// Every stored player with only the fields boards read (VIEW_KEYS), in user id order. Copies: a caller may change them.
+pub fn player_views() -> Vec<Value> { with_views(|m| m.values().map(|x| x.0.clone()).collect()) }
+/// Number of stored players.
+pub fn player_count() -> usize { with_views(|m| m.len()) }
+/// Changes whenever a view changes: leaderboard caches compare it.
+pub fn board_version() -> u64 { with_views(|_| ()); VIEW_VERSION.with(|v| v.get()) }
+
 thread_local! { static SAVE_HOOKS: RefCell<Vec<fn(&Value)>> = RefCell::new(vec![]); }
 /// Run after every save (career pushes changed Chronicles progress to the player's client).
 pub fn add_save_hook(h: fn(&Value)) { SAVE_HOOKS.with(|x| x.borrow_mut().push(h)); }
@@ -202,7 +252,7 @@ pub fn save_player(p: &Value) {
     let on_disk = std::fs::metadata(&f).ok().map(|m| (m.len(), m.modified().ok()));
     let unchanged = CACHE.with(|c| c.borrow().get(&uid).map(|e| Some((e.0, e.1)) == on_disk && same(&e.2, p)).unwrap_or(false));
     if !unchanged {
-        let text = serde_json::to_string_pretty(p).unwrap_or_default();
+        let text = serde_json::to_string(p).unwrap_or_default(); // compact: a third smaller and faster than indented
         let tmp = PathBuf::from(format!("{}.tmp", f.display()));
         if let Err(e) = std::fs::write(&tmp, text) { panic!("save {}: {e}", f.display()); }
         // The .bak is the previous version, kept as insurance: refreshing it every few seconds is as good as on every write
@@ -214,6 +264,7 @@ pub fn save_player(p: &Value) {
         }
         if let Err(e) = std::fs::rename(&tmp, &f) { panic!("save {}: {e}", f.display()); }
         if let Ok(m) = std::fs::metadata(&f) { cache_put(uid, m.len(), m.modified().ok(), p.clone()); }
+        note_view(p);
     }
     let hooks: Vec<fn(&Value)> = SAVE_HOOKS.with(|x| x.borrow().clone());
     let _t2 = Timer::new(2);
@@ -230,6 +281,7 @@ pub fn archive_player(user_id: i64) -> Option<PathBuf> {
     let _ = std::fs::create_dir_all(&out);
     let to = out.join(format!("{user_id}-{}.json", now_ms()));
     std::fs::rename(&f, &to).ok()?;
+    if VIEWS.with(|c| c.borrow_mut().as_mut().map(|m| m.remove(&user_id).is_some()).unwrap_or(false)) { VIEW_VERSION.with(|x| x.set(x.get() + 1)); }
     let bak = PathBuf::from(format!("{}.bak", f.display()));
     if bak.exists() { let _ = std::fs::rename(&bak, format!("{}.bak", to.display())); }
     Some(to)
@@ -330,9 +382,20 @@ pub fn talents_of(r: &Value) -> Vec<Value> {
     }).collect()
 }
 
-/// Protocol.Equip list of a player.
+/// Protocol.Equip list of a player. A gear frame kept in flashCards under the gear's bag item (Merry's Clay 120471, before 2026-12-14
+/// use_flash_card put those there) counts for the gear until the frame is changed again.
 pub fn equips_of(p: &Value) -> Vec<Value> {
-    p.ga("equips").iter().map(|e| json!({ "equipId": e.g("equipId"), "equipLv": e.g("equipLv"), "flashCard": e.gi("flashCard") })).collect()
+    let mut old: std::collections::HashMap<i64, i64> = std::collections::HashMap::new();
+    if let Some(m) = p.go("flashCards") {
+        for (k, v) in m {
+            let r = row("Cfg_Item_Json", k.parse().unwrap_or(0));
+            if r.gi("itemType") == 5 && int(v) != 0 { old.insert(r.gi("para1"), int(v)); }
+        }
+    }
+    p.ga("equips").iter().map(|e| {
+        let own = e.gi("flashCard");
+        json!({ "equipId": e.g("equipId"), "equipLv": e.g("equipLv"), "flashCard": if own != 0 { own } else { old.get(&e.gi("equipId")).copied().unwrap_or(0) } })
+    }).collect()
 }
 
 /// Add (or remove, n < 0) bag items; returns the new count.

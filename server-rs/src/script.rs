@@ -335,6 +335,7 @@ fn name_args(name: &str) -> &'static [i32] {
         "getStateSum" | "getStateMulti" | "lastingEffect" => &[1],
         "damageCal" => &[3, 4],
         "healCal" => &[3],
+        "judgeDamage" | "judgeTaken" | "judgeHealing" | "judgeReceived" => &[2, 3, 4, 5],
         "addState" => &[-1],
         _ => &[],
     }

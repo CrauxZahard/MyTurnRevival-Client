@@ -42,6 +42,12 @@ pub fn entry(key: &str, value: f64, per_stack: bool) -> StateEntry { StateEntry 
 pub struct BState {
     pub uid: String, pub cfg_id: i64, pub cfg: Rc<Value>, pub owner: Obj, pub installer: String, pub now_stack: f64, pub now_duration: f64,
     pub temps: HashMap<String, V>, pub seq: Vec<StateEntry>, pub disable: f64,
+    /// The card-kind stages of the card that installed it ([0, ...kinds], else [0]): a delayed hit or heal it carries is received at
+    /// those stages when it lands (delayDamage / delayHeal).
+    pub origin_stages: Vec<i32>,
+    /// Who installed it last (cell id, or team id for items): a delayed hit or heal it carries counts for them on the result screen.
+    /// Unlike `installer` (the first installer) it follows the latest stack.
+    pub origin_by: String,
 }
 pub struct BCard {
     pub uid: String, pub skill_id: i64, pub team: usize, pub owner_cell: Option<usize>, pub states: Vec<usize>, pub temps: HashMap<String, V>, pub level: i64,
