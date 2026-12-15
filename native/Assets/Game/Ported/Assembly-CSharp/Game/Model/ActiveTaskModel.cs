@@ -1,5 +1,5 @@
 // Ported from the 2.1 arm64 build (Game.Model.ActiveTaskModel incl. <>c and <>c__DisplayClass14/15/19/20/21/22/30/52_0).
-// All methods ported. Revival: none (SDKManager.AddSDKEvents / DoPay are left to SDKManager, which handles the no-SDK case).
+// All methods ported. Revival: bottomless reward count follows cheese gains (MonitorActiveTaskEvent). (SDKManager.AddSDKEvents / DoPay are left to SDKManager, which handles the no-SDK case).
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -630,11 +630,41 @@ namespace Game.Model
 			ItemModel.Item item = Singleton<ItemModel>.Ref().ParseItem(award.Bagitem);
 			if (item.cfg.itemType == 9)
 			{
+				// REVIVAL: cheese past the last level also earns bottomless rewards (every cheeseNumForExtraReward). The server only
+				// sent the count at login (Active.extraAwardNum) and after a claim (2072), so a reward earned in a battle or task
+				// could not be claimed until a relogin (live report 2026-12-13). Count the steps crossed, as the server does.
+				int before = curActive != null ? curActive.allExp : 0;
 				UpdateActiveData(item.num);
+				if (curActive != null)
+				{
+					curActive.extraAwardNum += Mathf.Max(0, ExtraStepsAt(item.num) - ExtraStepsAt(before));
+				}
 				UITools.DispatchMessage("ActiveTaskController.OnRefreshTotalExp", Array.Empty<object>());
 				UITools.DispatchMessage("ActiveTaskController.OnRedPointRefresh", Array.Empty<object>());
 				UITools.DispatchMessage("MainUIController.RefreshWarOrderEvent", Array.Empty<object>());
 			}
+		}
+
+		// REVIVAL: bottomless rewards earned by this much cheese (server/src/active.ts extraAvailable, before claims).
+		private int ExtraStepsAt(int exp)
+		{
+			Cfg_ActiveLevel_JsonReader reader = Singleton<CfgMgr>.Ref().GetFile("Cfg_ActiveLevel_Json.json") as Cfg_ActiveLevel_JsonReader;
+			if (reader == null || reader.DataInFile.Count == 0)
+			{
+				return 0;
+			}
+			int top = 0;
+			foreach (Cfg_ActiveLevel_JsonData row in reader.DataInFile.Values)
+			{
+				top = Mathf.Max(top, row.needActiveExp);
+			}
+			int step = 0;
+			int.TryParse(LoadConfigMgr.GetGlobalConfig("cheeseNumForExtraReward")?.value, out step);
+			if (step <= 0)
+			{
+				step = 500;
+			}
+			return exp > top ? (exp - top) / step : 0;
 		}
 
 		public int GetRedPointNum(int level = -1)
