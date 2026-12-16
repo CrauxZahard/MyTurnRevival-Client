@@ -1,11 +1,13 @@
-// REVIVAL: the "Battle map" entry on the Cosmetics page and its popup: a picture of each battle map, the chosen one marked.
-// The choice (BattleMaps) applies from the next battle.
+// REVIVAL: the "Battle map" tab on the Cosmetics page: the battle maps as tiles, like the card backs, the chosen one
+// highlighted. The choice (BattleMaps) applies from the next battle.
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Revival.Game.Core;
 using UnityEngine;
 using UnityEngine.UI;
-using AssetBundleManager = global::Game.Manager.AssetBundleManager;
+using ToggleButton = global::Tools.ToggleButton;
+using UICardBackItem = global::Game.UI.Logic.UICardBackItem;
 
 namespace Revival.Game.Battle
 {
@@ -13,17 +15,14 @@ namespace Revival.Game.Battle
     public sealed class BattleMapPicker : RevivalModule
     {
         const string Screen = "UI_Lobby_MyCollecting_Prefab";   // Collection -> Cosmetics
-        const string ButtonName = "RevivalBattleMapButton";
-        const string PopupName = "RevivalBattleMaps";
-        const string PopupSprite = "Assets/HotRes/UI/UI_Common/UI_Common_Popup01.png";
-        const string CloseSprite = "Assets/HotRes/UI/UI_Common/UI_Common_Window/UI_Common_NewCloseBTN.png";
+        const string TabName = "RevivalBattleMapTab";
+        const string MapsName = "RevivalBattleMaps";
+        const string EmojiTab = "Toggle_1";
 
-        const float CardW = 232f, CardH = 131f, Gap = 14f;
-        static readonly Color Brown = new Color(0.42f, 0.24f, 0.12f, 1f);
-        static readonly Color Gold = new Color(1f, 0.76f, 0.16f, 1f);
+        const float TileW = 280f, TileH = 200f, Gap = 14f, PictureW = 264f, PictureH = 148.5f;
+        const int PerRow = 3;
 
-        GameObject _popup;
-        Font _font;
+        GameObject _maps;
         readonly List<RenderTexture> _pictures = new List<RenderTexture>();
         readonly Dictionary<string, GameObject> _marks = new Dictionary<string, GameObject>();
 
@@ -35,108 +34,170 @@ namespace Revival.Game.Battle
         public override void OnInit()
         {
             RevivalHooks.On(RevivalHooks.LayerEnter, Screen, OnScreen);
-            RevivalHooks.On(RevivalHooks.LayerExit, Screen, (name, go) => Close());
-            RevivalHooks.On(RevivalHooks.LayerDestroy, Screen, (name, go) => Close());
+            RevivalHooks.On(RevivalHooks.LayerExit, Screen, (name, go) => Clear());
+            RevivalHooks.On(RevivalHooks.LayerDestroy, Screen, (name, go) => Clear());
         }
 
         public override void Reset()
         {
-            Close();
+            Clear();
         }
 
-        // A fourth entry under the dialog's tabs (Card backs, Emotes, Monuments), drawn like them. It opens the popup
-        // instead of switching the list, so it is not part of their toggle group.
+        // A fourth tab in the dialog's own toggle group (Card backs, Emotes, Monuments), a copy of the last one. The dialog
+        // knows nothing about it, so picking it hides the dialog's lists and picking another tab brings the right one back.
         void OnScreen(string name, GameObject screen)
         {
             Transform panel = screen.transform.Find("Panel/Background");
-            var tabs = panel != null ? panel.Find("ToggleGroup") as RectTransform : null;
-            if (tabs == null || tabs.childCount == 0)
+            Transform tabs = panel != null ? panel.Find("ToggleGroup") : null;
+            Transform list = panel != null ? panel.Find("List") : null;
+            if (tabs == null || list == null || tabs.childCount == 0)
             {
                 RevivalUI.Log("BattleMapPicker", "no tabs on " + name);
                 return;
             }
-            if (panel.Find(ButtonName) != null)
+            if (tabs.Find(TabName) != null)
             {
                 return;
             }
-            var last = (RectTransform)tabs.GetChild(tabs.childCount - 1);
-            var look = last.Find("Background");
-            var title = last.GetComponentInChildren<Text>(true);
-            if (look == null || title == null)
+            ToggleButton[] others = tabs.GetComponentsInChildren<ToggleButton>(true);
+            if (others.Length == 0)
             {
                 RevivalUI.Log("BattleMapPicker", "the tabs of " + name + " changed");
                 return;
             }
-            _font = title.font;
 
-            RectTransform rt = Box(panel, ButtonName, tabs.anchorMin, Vector2.zero, last.rect.size);
-            rt.pivot = tabs.pivot;
-            rt.anchoredPosition = tabs.anchoredPosition - new Vector2(0f, tabs.childCount * last.rect.height);
-
-            GameObject back = UnityEngine.Object.Instantiate(look.gameObject, rt, false);
-            var chosen = back.transform.Find("Checkmark");
-            if (chosen != null)
+            var last = (RectTransform)tabs.GetChild(tabs.childCount - 1);
+            GameObject copy = UnityEngine.Object.Instantiate(last.gameObject, tabs, false);
+            copy.name = TabName;
+            // the column does not arrange new children itself
+            ((RectTransform)copy.transform).anchoredPosition = last.anchoredPosition - new Vector2(0f, last.rect.height);
+            Remove(copy.transform, "RedPoint");
+            Text label = copy.GetComponentsInChildren<Text>(true).FirstOrDefault();
+            if (label != null)
             {
-                chosen.gameObject.SetActive(false);
+                Strip(label.gameObject);   // the translator would put the copied tab's word back
+                label.text = "Battle map";
             }
-
-            Text label = UnityEngine.Object.Instantiate(title.gameObject, rt, false).GetComponent<Text>();
-            foreach (var other in label.GetComponents<MonoBehaviour>())
+            var tab = copy.GetComponent<ToggleButton>();
+            tab.onValueChanged = new ToggleButton.ToggleEvent();   // drops the dialog's handler copied with the tab
+            tab.isOn = false;
+            tab.onValueChanged.AddListener(on =>
             {
-                if (!(other is Graphic))
+                if (on)
                 {
-                    UnityEngine.Object.DestroyImmediate(other);   // the translator would put the copied tab's word back
+                    RevivalUI.PlayClick();
+                    Show(list);
                 }
+            });
+            foreach (ToggleButton other in others)
+            {
+                bool emoji = other.name == EmojiTab;
+                other.onValueChanged.AddListener(on =>
+                {
+                    if (on)
+                    {
+                        Hide(list, emoji);
+                    }
+                });
             }
-            label.text = "Battle map";
-            label.raycastTarget = false;
-
-            Press(rt.gameObject, back.GetComponent<Image>(), Open);
         }
 
-        void Open()
+        static void SetActive(Transform list, string child, bool active)
         {
-            if (_popup != null)
+            Transform t = list.Find(child);
+            if (t != null)
+            {
+                t.gameObject.SetActive(active);
+            }
+        }
+
+        void Show(Transform list)
+        {
+            if (_maps != null)
             {
                 return;
             }
-            _popup = RevivalUI.Layer(PopupName, 0.6f);
-            if (_popup == null)
+            // a card back tile of this dialog is the model for ours: same frame, highlight and name
+            UICardBackItem model = list.GetComponentsInChildren<UICardBackItem>(true).FirstOrDefault();
+            if (model == null)
             {
+                RevivalUI.Log("BattleMapPicker", "no card back tile to copy");
                 return;
             }
-            // the backdrop is a sibling of the panel: a tap on the panel must not close the popup
-            var middle = new Vector2(0.5f, 0.5f);
-            RectTransform back = Box(_popup.transform, "Backdrop", middle, Vector2.zero, new Vector2(4000f, 3000f));
-            Press(back.gameObject, Picture(back.gameObject, null, Color.clear), Close);
+            SetActive(list, "Vertical Scroll View", false);
+            SetActive(list, "EmojiPanel", false);
 
-            BattleMap[] maps = BattleMaps.All;
-            float width = maps.Length * CardW + (maps.Length + 1) * Gap + 20f;
-            RectTransform panel = Box(_popup.transform, "Panel", middle, Vector2.zero, new Vector2(width, 300f));
-            Picture(panel.gameObject, Sprite(PopupSprite), Color.white);
-            Label(panel, "Battle Map", 30, Brown, new Vector2(0f, 108f), new Vector2(500f, 50f));
+            var maps = new GameObject(MapsName, typeof(RectTransform));
+            maps.layer = list.gameObject.layer;
+            var rt = (RectTransform)maps.transform;
+            rt.SetParent(list, false);
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = rt.offsetMax = Vector2.zero;
+            _maps = maps;
 
-            RectTransform close = Box(panel, "Close", new Vector2(1f, 1f), new Vector2(22f, 18f), new Vector2(74f, 63f));
-            Press(close.gameObject, Picture(close.gameObject, Sprite(CloseSprite), Color.white), Close);
-
-            for (int i = 0; i < maps.Length; i++)
+            // built while inactive: the copied game scripts must not wake up before they are removed
+            maps.SetActive(false);
+            for (int i = 0; i < BattleMaps.All.Length; i++)
             {
-                Card(panel, maps[i], (i - (maps.Length - 1) / 2f) * (CardW + Gap));
+                Tile(rt, model.gameObject, BattleMaps.All[i], i);
             }
+            maps.SetActive(true);
             Mark();
         }
 
-        void Card(Transform panel, BattleMap map, float x)
+        void Hide(Transform list, bool emoji)
         {
-            var middle = new Vector2(0.5f, 0.5f);
-            // the gold frame behind the chosen card
-            RectTransform mark = Box(panel, "Mark " + map.Id, middle, new Vector2(x, 0f), new Vector2(CardW + 10f, CardH + 10f));
-            Picture(mark.gameObject, null, Gold).raycastTarget = false;
-            _marks[map.Id] = mark.gameObject;
+            if (_maps == null)
+            {
+                return;
+            }
+            Clear();
+            SetActive(list, "Vertical Scroll View", !emoji);
+            SetActive(list, "EmojiPanel", emoji);
+        }
 
-            RectTransform card = Box(panel, map.Id, middle, new Vector2(x, 0f), new Vector2(CardW, CardH));
-            var picture = card.gameObject.AddComponent<RawImage>();
+        void Tile(RectTransform maps, GameObject model, BattleMap map, int index)
+        {
+            GameObject tile = UnityEngine.Object.Instantiate(model, maps, false);
+            tile.name = map.Id;
+            tile.SetActive(true);
+            Strip(tile);
+            foreach (string extra in new[] { "Icon", "Disabled", "Locked", "ActivateTips", "NewRoot" })
+            {
+                Remove(tile.transform, extra);
+            }
+
+            var rt = (RectTransform)tile.transform;
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0f, 1f);
+            rt.anchoredPosition = new Vector2(20f + index % PerRow * (TileW + Gap), -16f - index / PerRow * (TileH + Gap));
+            rt.sizeDelta = new Vector2(TileW, TileH);
+
+            var highlight = tile.transform.Find("Highlight") as RectTransform;
+            if (highlight != null)
+            {
+                highlight.sizeDelta = new Vector2(TileW + 24f, TileH + 24f);
+                _marks[map.Id] = highlight.gameObject;
+            }
+
+            Text title = tile.GetComponentsInChildren<Text>(true).FirstOrDefault();
+            if (title != null)
+            {
+                title.rectTransform.sizeDelta = new Vector2(2f * PictureW, title.rectTransform.sizeDelta.y);   // drawn at half scale
+                title.text = map.Title;
+            }
+
+            var frame = new GameObject("Picture", typeof(RectTransform));
+            frame.layer = tile.layer;
+            var pt = (RectTransform)frame.transform;
+            pt.SetParent(rt, false);
+            pt.SetAsFirstSibling();   // under the highlight
+            pt.anchorMin = pt.anchorMax = pt.pivot = new Vector2(0.5f, 1f);
+            pt.anchoredPosition = new Vector2(0f, -8f);
+            pt.sizeDelta = new Vector2(PictureW, PictureH);
+            var picture = frame.AddComponent<RawImage>();
             picture.color = Color.black;
+            picture.raycastTarget = false;
             try
             {
                 GameObject board = BattleMaps.Spawn(map, null);
@@ -152,13 +213,15 @@ namespace Revival.Game.Battle
             {
                 RevivalUI.Log("BattleMapPicker", "preview " + map.Id + ": " + e.Message);
             }
+
             string id = map.Id;
-            Press(card.gameObject, picture, () =>
+            tile.AddComponent<Button>().targetGraphic = tile.GetComponent<Image>();
+            RevivalUI.OnClick(tile, () =>
             {
+                RevivalUI.PlayClick();
                 BattleMaps.Select(id);
                 Mark();
             });
-            Label(panel, map.Title, 24, Brown, new Vector2(x, -CardH / 2f - 30f), new Vector2(CardW, 36f));
         }
 
         void Mark()
@@ -170,12 +233,13 @@ namespace Revival.Game.Battle
             }
         }
 
-        void Close()
+        void Clear()
         {
-            if (_popup != null)
+            if (_maps != null)
             {
-                UnityEngine.Object.Destroy(_popup);
-                _popup = null;
+                _maps.SetActive(false);
+                UnityEngine.Object.Destroy(_maps);
+                _maps = null;
             }
             _marks.Clear();
             foreach (RenderTexture picture in _pictures)
@@ -186,59 +250,25 @@ namespace Revival.Game.Battle
             _pictures.Clear();
         }
 
-        // ------------------------------------------------------------------------------------------------- UI helpers
-        static RectTransform Box(Transform parent, string name, Vector2 anchor, Vector2 position, Vector2 size)
+        // Removes a copied object's scripts, keeping what draws it. Last added first: later ones may require earlier ones.
+        static void Strip(GameObject go)
         {
-            var go = new GameObject(name, typeof(RectTransform));
-            go.layer = parent.gameObject.layer;
-            var rt = (RectTransform)go.transform;
-            rt.SetParent(parent, false);
-            rt.anchorMin = rt.anchorMax = rt.pivot = anchor;
-            rt.anchoredPosition = position;
-            rt.sizeDelta = size;
-            return rt;
-        }
-
-        static Image Picture(GameObject go, Sprite sprite, Color color)
-        {
-            Image image = go.AddComponent<Image>();
-            image.sprite = sprite;
-            image.color = color;
-            return image;
-        }
-
-        static void Press(GameObject go, Graphic graphic, Action action)
-        {
-            Button button = go.AddComponent<Button>();
-            button.targetGraphic = graphic;
-            RevivalUI.OnClick(go, () =>
+            MonoBehaviour[] scripts = go.GetComponents<MonoBehaviour>();
+            for (int i = scripts.Length - 1; i >= 0; i--)
             {
-                RevivalUI.PlayClick();
-                action();
-            });
-        }
-
-        void Label(Transform parent, string str, int size, Color color, Vector2 position, Vector2 box)
-        {
-            RectTransform rt = Box(parent, "Label", new Vector2(0.5f, 0.5f), position, box);
-            Text text = rt.gameObject.AddComponent<Text>();
-            text.font = _font != null ? _font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            text.fontSize = size;
-            text.color = color;
-            text.alignment = TextAnchor.MiddleCenter;
-            text.raycastTarget = false;
-            text.text = str;
-        }
-
-        static Sprite Sprite(string path)
-        {
-            try
-            {
-                return AssetBundleManager.Instance.LuaLoadSprite(path);
+                if (!(scripts[i] is Graphic))
+                {
+                    UnityEngine.Object.DestroyImmediate(scripts[i]);
+                }
             }
-            catch (Exception)
+        }
+
+        static void Remove(Transform parent, string child)
+        {
+            Transform t = parent.Find(child);
+            if (t != null)
             {
-                return null;
+                UnityEngine.Object.DestroyImmediate(t.gameObject);
             }
         }
     }
