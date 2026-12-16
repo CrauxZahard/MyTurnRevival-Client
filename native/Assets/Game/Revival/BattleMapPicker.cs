@@ -58,7 +58,7 @@ namespace Revival.Game.Battle
             {
                 _font = any.font;
             }
-            RectTransform rt = Box(parent, ButtonName, new Vector2(1f, 1f), new Vector2(-30f, -96f), new Vector2(150f, 56f));
+            RectTransform rt = Box(parent, ButtonName, new Vector2(1f, 1f), new Vector2(-10f, -96f), new Vector2(150f, 56f));
             Press(rt.gameObject, Picture(rt.gameObject, Sprite(YellowSprite), Color.white), Open);
             Label(rt, "Map", 28, Brown, new Vector2(0f, 2f), new Vector2(150f, 56f));
         }
