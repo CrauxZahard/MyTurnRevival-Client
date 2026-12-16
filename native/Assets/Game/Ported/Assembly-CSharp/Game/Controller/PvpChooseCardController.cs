@@ -1,5 +1,5 @@
 // Ported from the 2.1 arm64 build (Game.Controller.PvpChooseCardController incl. <>c__DisplayClass11_0, 18_0, 20_0).
-// All methods ported. Revival: none needed.
+// All methods ported. Revival: AwaitMyChoice (the hand stays locked while my choice is open).
 using System;
 using System.Collections.Generic;
 using Game.Model;
@@ -26,6 +26,21 @@ namespace Game.Controller
 		private bool _isShowChooseLayer;
 
 		private bool _isPlaying;
+
+		/// <summary>REVIVAL: my "Choose" arrived and is not made yet. The card that opened it unlocked the hand again as soon as it was
+		/// taken out of it, before the choice was on screen, and so did every refused card: cards could be dropped underneath the open
+		/// choice, the server refused them all and each one still cost Mana on the client (live report 2026-12-16).</summary>
+		public bool AwaitingMyChoice { get; private set; }
+
+		public void AwaitMyChoice()
+		{
+			AwaitingMyChoice = true;
+		}
+
+		public void EndAwaitMyChoice()
+		{
+			AwaitingMyChoice = false;
+		}
 
 		public PvpChooseCardController()
 		{
@@ -404,6 +419,7 @@ namespace Game.Controller
 		{
 			if (eType != TeamType.Other)
 			{
+				EndAwaitMyChoice();
 				Singleton<PvpCardController>.Ref().UnLockTouchDrag();
 				_canTouchUI = true;
 			}
@@ -455,6 +471,7 @@ namespace Game.Controller
 
 		public void Clear()
 		{
+			EndAwaitMyChoice();
 			_canTouchUI = true;
 			_isShowChooseLayer = false;
 			_isPlaying = false;
