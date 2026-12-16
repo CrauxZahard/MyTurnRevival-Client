@@ -260,7 +260,10 @@ def compile_code(folder: str) -> bytes:
         if fs:
             print(f'  {folder}: {len(fs)} {what} source file(s): {", ".join(sorted(fs)[:5])}')
     rsp = out / 'Game.rsp'
-    rsp.write_text('\n'.join([f'-out:"{(out / "Game.dll").as_posix()}"', *keep, *(f'"{f}"' for f in now)]) + '\n', encoding='utf-8')
+    # no folder names of this machine in the DLL (the path of the debug file, caller file paths)
+    nomap = [l for l in keep if not l.lower().startswith(('-pathmap:', '/pathmap:'))]
+    maps = [f'-pathmap:"{native}"=.,"{out}"=.', f'-pdb:"{out / "Game.pdb"}"']
+    rsp.write_text('\n'.join([f'-out:"{(out / "Game.dll").as_posix()}"', *nomap, *maps, *(f'"{f}"' for f in now)]) + '\n', encoding='utf-8')
     version = (native / 'ProjectSettings' / 'ProjectVersion.txt').read_text(encoding='utf-8').split('m_EditorVersion: ')[1].split()[0]
     data = next((d / version / 'Editor' / 'Data' for d in (Path('E:/Programs/Unity/Editors'), Path('C:/Program Files/Unity/Hub/Editor')) if (d / version).is_dir()), None)
     if data is None:
