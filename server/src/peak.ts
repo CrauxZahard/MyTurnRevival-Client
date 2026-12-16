@@ -26,6 +26,7 @@
 // PeakStage.left is always the receiving player (UIPeakStage1View.RefreshCardStatusWhenTeamFull counts left as "mine").
 // Pool: 12 heroes (3 rows), 9 gear (3 x 3), 5 items (1 row of 5) (PeakModel.GetPeakCard); each side drafts 4 heroes of different
 // colours (UIPeakStage1View.RefreshHeroCardsWithSameType), 4 gear and 2 items, picking alternately (20 picks).
+import { purchase } from './admin.ts';
 import { on, type Session } from './game.ts';
 import { log } from './log.ts';
 import { table, globalStr, globalInts } from './cfg.ts';
@@ -480,6 +481,7 @@ export function registerPeak() {
       kind = 'ticket';
     }
     if (!paid) return fail();
+    purchase(p.userId, `draft entry ${kind} x${multiple}`, { [paid.originAward.bagitem.itemid]: -paid.originAward.bagitem.itemnum });
     peakOf(p).run = { kind, multiple: kind === 'ticket' ? 1 : multiple, results: [], startedAt: Date.now() };
     savePlayer(p);
     log.game(`#${s.id} draft run bought by ${p.userId}: ${kind} x${multiple}`);

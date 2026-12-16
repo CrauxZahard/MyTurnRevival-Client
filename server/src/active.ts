@@ -5,6 +5,7 @@
 //   Revival rules: every player owns the Gold Pass, always (Active.pState = 1; the client reads pState > 0 as "has gold pass").
 //   Seasons: the 12 themed seasons (10-21) take turns by calendar month, forever; the season's XP starts over each month.
 //   Cheese income: Cfg_GlobalConfig cheeseBattleBonus per won battle, up to cheeseWeeklyLimit per week.
+import { purchase } from './admin.ts';
 import { on } from './game.ts';
 import { table, globalStr } from './cfg.ts';
 import { loadPlayer, savePlayer, addItem, type PlayerRecord } from './players.ts';
@@ -265,6 +266,7 @@ export function registerActive() {
     }
     const left = addItem(p, 120601, -price);
     addItem(p, ITEM_CHEESE, need);
+    purchase(p.userId, 'pass levels', { 120601: price }, [{ itemId: ITEM_CHEESE, num: need }]);
     savePlayer(p);
     s.send(2070, { active: activeMsg(p), consumeAwards: { originAward: { bagitem: { itemid: 120601, itemnum: price, flashCard: 0 } },
       realAward: { bagitem: { itemid: 120601, itemnum: left, flashCard: 0 } } } }, { uid: hdr.uid });
@@ -286,6 +288,7 @@ export function registerActive() {
     if (!p || (p.items.find((i) => i.itemid === 120601)?.itemnum ?? 0) < price) return s.send(1743, {}, { uid: hdr.uid, errcode: 1 });
     const left = addItem(p, 120601, -price);
     const [cheese] = grant(p, [{ itemId: ITEM_CHEESE, num }]);
+    purchase(p.userId, 'cheese', { 120601: price }, [{ itemId: ITEM_CHEESE, num }]);
     savePlayer(p);
     s.send(1743, { cost: { originAward: { bagitem: { itemid: 120601, itemnum: price, flashCard: 0 } },
       realAward: { bagitem: { itemid: 120601, itemnum: left, flashCard: 0 } } }, cheese }, { uid: hdr.uid });

@@ -5,6 +5,7 @@
 //   1012 {uuid}   account behind a JP SDK link (SdkAccountLinkTipsDialog): RoleBaseInfo, or no role
 //   1603 {}       questionnaire: a success makes the client open the dead Chinese survey URL, so it is always "already claimed"
 //   2301 {systemID}  feature-unlock animation finished (2.1 has no Cfg_SystemOpen, never sent); 1921 {} friend, dead code
+import { purchase } from './admin.ts';
 import { on } from './game.ts';
 import { globalStr } from './cfg.ts';
 import { loadPlayer, savePlayer, addItem, playerViews, type PlayerRecord } from './players.ts';
@@ -34,6 +35,7 @@ export function rename(p: PlayerRecord, raw: string): { err: number } | { name: 
   const price = first ? 0 : Number(globalStr('renamedCost')) || 100;
   if (price && (p.items.find((i) => i.itemid === ITEM_CRYSTAL)?.itemnum ?? 0) < price) return { err: 145102 };
   const left = price ? addItem(p, ITEM_CRYSTAL, -price) : 0;
+  if (price) purchase(p.userId, 'rename', { [ITEM_CRYSTAL]: price });
   p.nickname = name;
   r.renames = (r.renames ?? 0) + 1;
   r.renameDay = dayKey();

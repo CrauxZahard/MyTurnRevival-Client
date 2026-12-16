@@ -195,18 +195,42 @@ function checkStale(p: PlayerRecord) {
   loadedAt.set(p, now + 1);
 }
 
+// The text of recently written saves, so loading one does not read the file again (reading the save on every request was
+// ~30% of the server's time under load, tools/load_test.ts). An entry is used only while the file still has the size and
+// modification time it had when written, so a save changed on disk by hand is read from the file. Every load still parses
+// its own copy (checkStale above relies on that). Least recently used entries go first.
+const TEXT_CACHE_MAX = Number(process.env.MT_SAVE_CACHE ?? 1000);
+const texts = new Map<number, { text: string; size: number; mtimeMs: number }>();
+function cachedText(userId: number, f: string): string | undefined {
+  const c = texts.get(userId);
+  if (!c) return undefined;
+  const st = fs.statSync(f, { throwIfNoEntry: false });
+  texts.delete(userId);
+  if (!st || st.size !== c.size || st.mtimeMs !== c.mtimeMs) return undefined;
+  texts.set(userId, c); // most recently used
+  return c.text;
+}
+function rememberText(userId: number, f: string, text: string) {
+  texts.delete(userId);
+  if (TEXT_CACHE_MAX <= 0) return;
+  const st = fs.statSync(f);
+  texts.set(userId, { text, size: st.size, mtimeMs: st.mtimeMs });
+  if (texts.size > TEXT_CACHE_MAX) texts.delete(texts.keys().next().value!);
+}
+
 export function loadPlayer(userId: number): PlayerRecord | null {
   if (!Number.isInteger(userId) || userId <= 0) return null;
   const f = file(userId);
   let text: string;
   try {
-    text = fs.readFileSync(f, 'utf8');
+    text = cachedText(userId, f) ?? fs.readFileSync(f, 'utf8');
   } catch {
     return null; // no save yet
   }
   try {
     return loaded(JSON.parse(text));
   } catch {
+    texts.delete(userId);
     try {
       return JSON.parse(fs.readFileSync(`${f}.bak`, 'utf8'));
     } catch {
@@ -278,13 +302,24 @@ export const boardVersion = () => (viewMap(), viewVersion);
 /** Run after every save (career.ts pushes changed Chronicles progress to the player's client). */
 export const saveHooks: ((p: PlayerRecord) => void)[] = [];
 
+const BAK_EVERY_MS = 60_000;
+const bakAt = new Map<number, number>(); // userId -> when its .bak was last refreshed
+
 export function savePlayer(p: PlayerRecord) {
   checkStale(p);
   const f = file(p.userId);
   const tmp = `${f}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(p)); // compact: a third smaller and faster than indented
-  if (fs.existsSync(f)) fs.copyFileSync(f, `${f}.bak`);
+  const text = JSON.stringify(p); // compact: a third smaller and faster than indented
+  fs.writeFileSync(tmp, text);
+  // The previous save as .bak, refreshed at most once a minute per player (copying it on every save was ~13% of the time under
+  // load): a damaged save falls back to one at most about a minute older. A player's first save of the run always copies.
+  const now = Date.now();
+  if (now - (bakAt.get(p.userId) ?? 0) >= BAK_EVERY_MS && fs.existsSync(f)) {
+    fs.copyFileSync(f, `${f}.bak`);
+    bakAt.set(p.userId, now);
+  }
   fs.renameSync(tmp, f);
+  rememberText(p.userId, f, text);
   noteView(p);
   for (const h of saveHooks) {
     try { h(p); } catch (e) { log.warn(`save hook: ${(e as Error).message}`); }
@@ -300,6 +335,8 @@ export function archivePlayer(userId: number): string | null {
   const to = path.join(out, `${userId}-${Date.now()}.json`);
   fs.renameSync(f, to);
   if (fs.existsSync(`${f}.bak`)) fs.renameSync(`${f}.bak`, `${to}.bak`);
+  texts.delete(userId);
+  bakAt.delete(userId);
   if (views?.delete(userId)) viewVersion++;
   return to;
 }

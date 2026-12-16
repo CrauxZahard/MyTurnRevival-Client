@@ -28,6 +28,11 @@ function run(skill: number, pick: number, emblem: boolean) {
   if (emblem) e.addState(card, 46, 1); // what the Emblem's hand script puts on the first Skill card
   e.useCard(A, card.uid, alch.cellid);
   const offer = A.selectLib1;
+  // what the chooser's client gets: it adds up the card's own LE35_0 / LE35_7 entries for the number it shows
+  const shown = e.takeEvents().filter((x) => x.type === 'ShowChooseCardEvent').pop()!.body.cards as { uid: string; states: { owner: string; seqtype: string[]; seqvalue: number[] }[] }[];
+  const bonus = shown.map((c) => c.states.reduce((t, x) => t + x.seqtype.reduce((u, k, i) => u + (/^LE35_[07]$/.test(k) ? x.seqvalue[i] : 0), 0), 0));
+  check(`${skill} options ${emblem ? 'with' : 'without'} the Emblem show a bonus of ${bonus}`, shown.length === 2 && bonus.every((x) => x === (emblem ? 0.5 : 0)));
+  check(`  the engine's options stay without states`, offer.every((c) => c.states.every((x) => x.seq.every((q) => q.key !== 'LE35_7'))));
   e.choose(A, [offer[pick].uid]);
   const heal = A.cells.reduce((s, c) => s + c.hpNow - 100, 0);
   const shield = A.cells.reduce((s, c) => s + (c.states.find((x) => x.cfgId === 19)?.seq.find((q) => q.key === 'LE18')?.value ?? 0), 0);

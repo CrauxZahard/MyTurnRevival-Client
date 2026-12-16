@@ -85,6 +85,17 @@ export function event(type: string, userId: number, data: Record<string, unknown
   }
 }
 
+/**
+ * A purchase or other spending in the event log (type "purchase"): what (a short label), cost {itemId: amount paid} and, where
+ * the spending buys something, items [{itemId, num}] as granted (before duplicate conversion). Shop purchases were not logged
+ * at all, so after the guild chest exploit (2026-12-14) nobody could tell what a player had bought.
+ */
+export function purchase(userId: number, what: string, cost: Record<string, number>, items: { itemId: number; num: number }[] = []) {
+  const paid = Object.fromEntries(Object.entries(cost).filter(([, v]) => v > 0));
+  if (!Object.keys(paid).length && !items.length) return;
+  event('purchase', userId, { what, cost: paid, ...(items.length ? { items } : {}) });
+}
+
 export const maintenance = () => st().maintenance;
 /** True when this user may not play right now (maintenance without whitelist). */
 export const blockedByMaintenance = (userId: number) => st().maintenance.on && !st().maintenance.whitelist.includes(userId);

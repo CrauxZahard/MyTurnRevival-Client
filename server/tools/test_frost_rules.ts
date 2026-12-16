@@ -63,5 +63,31 @@ ok = ok && !left.includes(100110) && left.includes(100120) && stacks() === 0;
   console.log(`talent: attack ${n}, bolt ${bolt}, then attack ${hits[2]}, attack ${hits[3]}, bolt ${hits[4]}, bolt ${hits[5]}, attack ${hits[6]}; Frost gone: ${after}`);
   ok = ok && kit && hits.join() === [n, bolt, 2 * n, 2 * n, 2 * bolt, 2 * bolt, 2 * n].join() && after === n;
 }
+// 4. Only the card's own damage doubles: Laevateinn (104860) freezes its target, then triggers every Scarlet Mark (104821,
+//    damage = its stacks). The mark on the target was doubled as Frost damage too (live report 2026-12-14). Its card hit still
+//    doubles when the target already had Frost.
+{
+  const t1 = new BTeam('E', false, 'E'), t2 = new BTeam('F', true, 'F');
+  const wings = mk(t1, 1, 110048), x = mk(t2, 1, 110001, 1000), y = mk(t2, 2, 110002, 1000);
+  t1.cells.push(wings);
+  t2.cells.push(x, y);
+  const g = new Engine('fr3', [t1, t2], { seed: 1 });
+  g.start();
+  const marks = (n: number) => { for (const c of [x, y]) { c.states = c.states.filter((s) => Number(s.cfg.state_id) !== 104821); g.addState(c, 104821, n); } };
+  const play = () => {
+    const hx = x.hpNow, hy = y.hpNow;
+    const card = new BCard('l' + Math.random(), 104860, t1, wings);
+    g.withCtx({ atkTeam: t1, atkCell: wings, nowSkill: card, skillTarget: x, nowState: null, effRow: 0 }, () => g.runEffect(104860, {}, { target: x }));
+    return [hx - x.hpNow, hy - y.hpNow];
+  };
+  const [hit] = play(); // no marks, no Frost before: the plain card hit
+  x.states = x.states.filter((s) => Number(s.cfg.state_id) !== 11);
+  marks(4);
+  const [fresh, other] = play(); // target not frozen yet: hit + its mark once; the other marked enemy: its mark
+  marks(4);
+  const [frozen, other2] = play(); // target frozen from the last one: hit doubled, mark not
+  console.log(`Laevateinn: hit ${hit}; with 4 marks: target ${fresh}, other ${other}; target already frozen: ${frozen}, other ${other2}`);
+  ok = ok && fresh === hit + 4 && other === 4 && frozen === 2 * hit + 4 && other2 === 4;
+}
 console.log(ok ? 'OK' : 'FAIL');
 process.exit(ok ? 0 : 1);

@@ -893,8 +893,12 @@ export class Engine {
     // Only direct hits ('F'): Frostfire Shot's talent (100331) triggers the target's Burn after its hit, which is Burn damage.
     // Items (team-owned, no hero: atkCell is null while they run) count too: Frost-Fire Flask (109957, 8 Frost damage) did not
     // double on a frozen enemy (live report 2026-12-12). A counter it triggers runs with its own hero as atkCell, so stays out.
+    // Only the card's damage, which the scripts tag with the general modifier stage ('ABCDEFGHI' / 'all'): Laevateinn (104860 /
+    // 104861) freezes its target and then triggers every Scarlet Mark ('AF', 'DEF': damage = the mark's stacks), and the mark
+    // on the frozen target was doubled too (live report 2026-12-14: "the mark damage triggers twice").
     const frostCard = card ?? (!atk && this.ctx.nowSkill && !this.ctx.nowSkill.ownerCell ? this.ctx.nowSkill : null);
-    const frost = frostCard && v > 0 && atkFlags.includes('F') && seq(frostCard.cfg.keyWords).map(num).includes(KEYWORD_FROST)
+    const frost = frostCard && v > 0 && atkFlags.includes('F') && this.stageSet(stageFlags).includes(0)
+      && seq(frostCard.cfg.keyWords).map(num).includes(KEYWORD_FROST)
       && target.states.some((st) => !st.disable && st.seq.some((e) => e.key === 'LE113' && e.value > 0));
     if (frost) v *= 2;
     this.midDamage = v;
@@ -1144,9 +1148,26 @@ export class Engine {
       this.choose(t, []); // AI: random pick
       return;
     }
-    const show = { teamid: t.teamid, ty, kind, num: pending.num, cards: offer.map((c) => this.bCard(c, 0)) };
+    const show = { teamid: t.teamid, ty, kind, num: pending.num, cards: offer.map((c) => this.optionCard(c)) };
     this.pendingChoice = { ...pending, show }; // `show`: sent again to the chooser after a reconnect (battle.ts sendReconnect)
     this.emit('ShowChooseCardEvent', show);
+  }
+
+  /**
+   * An offered card as the chooser sees it. A "Choose" option (skill_type 7) is part of the card that offers it and takes that
+   * card's bonuses when it is played (BCard.parent, cardSum). The client works out the number on a card from the card's own states,
+   * so the option showed the plain value (Healing Spray with the Crusader Emblem: "Deal 10 damage", then 15; live report
+   * 2026-12-16). The bonus entries that count for the option go along with it; display only, the engine's card stays as it is.
+   */
+  private optionCard(c: BCard) {
+    const msg = this.bCard(c, 0), by = this.ctx.nowSkill;
+    if (!by || by === c || by.ownerCell !== c.ownerCell || num(c.cfg.skill_type) !== 7) return msg;
+    const counts = (key: string) => /^LE(5|9|31|34|35)_(0|7)$/.test(key);
+    for (const s of by.states.filter((x) => !x.disable && x.seq.some((e) => counts(e.key)))) {
+      const seq = s.seq.filter((e) => counts(e.key));
+      msg.states.push({ ...this.bStateMsg(s), owner: c.uid, seqtype: seq.map((e) => e.key), seqvalue: seq.map((e) => e.value) });
+    }
+    return msg;
   }
 
   /** ChooseCardEvent (or a timeout/AI with no uids = random pick). */

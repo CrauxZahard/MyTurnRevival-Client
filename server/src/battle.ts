@@ -104,6 +104,8 @@ interface BattleRec {
   /** Hero levels give HP / Attack (since 2026-12-07). Unset = an older battle: rebuilt (restart, replay) with the level 1 stats it was
    *  played with. */
   lvStats?: true;
+  /** PvP AIs carry no gear twice (since 2026-12-15, aiGear). Unset = an older battle: rebuilt with the gear it was played with. */
+  aiGear?: true;
   /** Ranked Standard (rankedmode.ts): the result moves the Standard rank. Unset = casual. */
   ranked?: boolean;
   /** Tutorial level (Cfg_NewerLevel id, tutorial.ts): battle type 4, levelId for the scripts, its draw counts and turn time. */
@@ -254,14 +256,34 @@ export function pickNpc(strength: number): Record<string, unknown> {
   return band[Math.floor(Math.random() * band.length)];
 }
 
+/** True while rebuild() sets up a battle from before aiGear (BattleRec.aiGear). */
+let oldAiGear = false;
+let aiGearPool: number[] | undefined;
+/**
+ * The gear of an AI's four heroes. 41 of the 4554 PvP AIs carry the same gear twice in the 2.1 table (live report 2026-12-15: 823
+ * with two Merry's Clays), which a player's deck cannot: the second one becomes another gear PvP AIs use. Always the same one for
+ * the same AI, since a restart and Battle TV rebuild the team from its id. Scripted NPCs (levels, dummies, bosses) keep theirs.
+ */
+export function aiGear(npc: Record<string, unknown>): number[] {
+  const gear = [0, 1, 2, 3].map((i) => Number(npc[`equip${i}`]) || 0);
+  if (oldAiGear || npc.matchNpc !== 1 || npc.isPvpAI !== 1) return gear;
+  return gear.map((id, i) => {
+    if (!id || gear.indexOf(id) === i) return id;
+    aiGearPool ??= [...new Set(Object.values(table('Cfg_ArenaNPC_Json')).filter((r) => r.matchNpc === 1 && r.isPvpAI === 1)
+      .flatMap((r) => [0, 1, 2, 3].map((k) => Number(r[`equip${k}`]) || 0)))].filter(Boolean).sort((a, b) => a - b);
+    const free = aiGearPool.filter((x) => !gear.includes(x));
+    return gear[i] = free[(Number(npc.id) * 7 + i) % free.length] ?? id;
+  });
+}
+
 function npcTeam(npc: Record<string, unknown>, deck?: Deck): BTeam {
   const t = new BTeam(String(npc.id), true, String(npc.name_language ?? ''), Number(npc.triggerevent) || 0);
   if (deck) return deckTeam(t, deck);
+  const gear = aiGear(npc);
   for (let i = 0; i < 4; i++) {
     const heroId = Number(npc[`heroId${i}`]);
     if (!heroId) continue;
-    const c = makeCell(t, i + 1, heroId, Number(npc[`heroLv${i}`]) || 1, `${t.teamid}_${heroId}`, Number(npc[`heroSkin${i}`]) || 0,
-      Number(npc[`equip${i}`]) || 0);
+    const c = makeCell(t, i + 1, heroId, Number(npc[`heroLv${i}`]) || 1, `${t.teamid}_${heroId}`, Number(npc[`heroSkin${i}`]) || 0, gear[i]);
     c.equipLv = Number(npc[`equipLv${i}`]) || 1;
     t.cells.push(c);
   }
@@ -626,7 +648,7 @@ export function startBattle(players: Session[], battleType: number, trial?: Tria
   // has no cards, and the client's exchange dialog waits for both sides' opening hands (live report 2026-12-06: stuck in it)
   const mulligan = MULLIGAN && !opts.tutorial && !trial;
   const rec: BattleRec = { battleId, battleType, seed: engine.rngState, teams: teams.map((t) => specs.get(t)!), mulligan, drawInit,
-    actions: [], lvStats: true, ...(opts.ranked ? { ranked: true } : {}), ...(opts.tutorial ? { tutorial: opts.tutorial } : {}), ...(trial ? { trial } : {}), ...(opts.boss ? { boss: opts.boss, bossImmune: BOSS_IMMUNE } : {}) };
+    actions: [], lvStats: true, aiGear: true, ...(opts.ranked ? { ranked: true } : {}), ...(opts.tutorial ? { tutorial: opts.tutorial } : {}), ...(trial ? { trial } : {}), ...(opts.boss ? { boss: opts.boss, bossImmune: BOSS_IMMUNE } : {}) };
   const sessions = new Map<BTeam, Session>();
   for (const s of players) {
     const t = teams.find((x) => meta.get(x)?.userId === s.userId);
@@ -698,8 +720,10 @@ function sceneLoaded(b: Battle, userId: number) {
  * PvpCardModel.ParseInitFinishCardData on it).
  */
 const MULLIGAN = !process.env.MT_NO_MULLIGAN;
-const MULLIGAN_SECS = 30; // from the reconnect-1111: dialog fly-in + choosing
+const MULLIGAN_SECS = Number(process.env.MT_MULLIGAN_SECS ?? 30); // from the reconnect-1111: dialog fly-in + choosing (env: tests)
 const MULLIGAN_SLACK = 15;
+/** A player back during the exchange gets at least this long to choose (from the reconnect's 1111). */
+const MULLIGAN_RECONNECT_SECS = 20;
 /** response1111.pid (which 2.1 ignores) for a state before the first turn: the port keeps the hand locked until the TurnEvent
  * (BattleReconnectController.BeforeFirstTurn). Else the player going first could play at once, before the swap was shown. */
 const BEFORE_FIRST_TURN = 1;
@@ -1210,6 +1234,17 @@ function sendReconnect(s: Session, b: Battle, uid: unknown = 0) {
   // never finished and the player started with an empty hand (its 5 cards stayed in the offer) and lost the first turn.
   if (b.started && b.inits) {
     const offer = !b.initDone?.has(me);
+    // Back after the deadline (or just before it): the dialog came up with the old deadline, its timer had run out, so it
+    // confirmed at once on its own and the dialog stayed up with no cards and a dead Confirm button (live report 2026-12-14:
+    // reconnect 40 s into the exchange). Give the returning player time again and move the fallback with it.
+    if (offer) {
+      const now = Math.floor(Date.now() / 1000);
+      if ((b.initDeadline ?? 0) < now + MULLIGAN_RECONNECT_SECS) {
+        b.initDeadline = now + MULLIGAN_RECONNECT_SECS;
+        clearTimeout(b.turnTimer);
+        b.turnTimer = setTimeout(() => finishMulligan(b), config.autoplay ? 4000 : (MULLIGAN_RECONNECT_SECS + MULLIGAN_SLACK) * 1000);
+      }
+    }
     s.send(1111, {
       pid: BEFORE_FIRST_TURN, teams: e.teams.map((x) => bTeam(b, x, offer, me)), battleId: b.battleId, reconnect: 2, roundIdx: 0,
       teamid: e.teams[0].teamid, roundEndTime: b.initDeadline ?? 0, battleType: b.battleType, levelId: b.rec.tutorial ?? 0,
@@ -1296,6 +1331,7 @@ function joinQueue(s: Session, battleType: number) {
 export function rebuild(rec: BattleRec): Battle {
   const meta = new Map<BTeam, TeamMeta>();
   oldStats = !rec.lvStats;
+  oldAiGear = !rec.aiGear;
   let teams: BTeam[];
   try {
   teams = rec.teams.map((spec) => {
@@ -1316,6 +1352,7 @@ export function rebuild(rec: BattleRec): Battle {
   if (rec.boss) bossTeams(teams, rec.boss);
   } finally {
     oldStats = false;
+    oldAiGear = false;
   }
   const engine = new Engine(rec.battleId, teams, { seed: rec.seed, ...tutorialOpts(rec.tutorial, teams), ...modeOpts(rec.battleType), ...aiOpts(rec.tutorial), ...(rec.boss ? bossOpts(teams, rec.bossImmune ?? [3, 11]) : {}) });
   const b: Battle = { battleId: rec.battleId, battleType: rec.battleType, engine, sessions: new Map(), ready: new Set(), started: false,
@@ -1637,6 +1674,10 @@ export function registerBattle() {
             e.emitCards(me, [card], 1);
             e.emitLib(me);
           }
+          // It also took the card's cost off its own count of the Mana (ClientMananow, which decides what can be played; the
+          // number on screen is another one), and only a Mana event sets that right: after a few refused cards every card said
+          // "Not enough Mana!" at 9/10 (live report 2026-12-16: 1 + 3 + 1 + 3 + 1 refused while a choice was open).
+          e.emitMp(me);
         }
       } else if (ev.type === 'EndRoundEvent') {
         act(b, { op: 'endTurn', t: ti(b, me) });

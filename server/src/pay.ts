@@ -6,7 +6,7 @@
 // Trust: the order must come from the IP of the player's current game connection (no token reaches the Java layer).
 //   Crystal packs (module 0/1) are not sold (crystals for crystals); the Gold Pass (recharge 10) is owned by everyone.
 import { table } from './cfg.ts';
-import { event } from './admin.ts';
+import { event, purchase } from './admin.ts';
 import { log } from './log.ts';
 import { sessionOf } from './game.ts';
 import { loadPlayer, savePlayer, addItem, type PlayerRecord } from './players.ts';
@@ -87,6 +87,7 @@ export function payWithCrystals(order: Record<string, unknown>, ip: string): Rec
   what.mark?.();
   const awards = grant(p, what.items);
   event('crystals', userId, { delta: -price, reason: `recharge ${rechargeId}` });
+  purchase(userId, `recharge ${rechargeId} (shop ${shopId})`, { [ITEM_CRYSTAL]: price }, what.items);
   savePlayer(p);
   log.game(`pay ${userId} recharge ${rechargeId} (shop ${shopId}): ${price} crystals -> ${what.items.map((i) => `${i.itemId}x${i.num}`).join(' ')}`);
   // Client side of a purchase (absolute totals, so repeats are harmless):

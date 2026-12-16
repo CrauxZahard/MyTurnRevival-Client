@@ -1,6 +1,7 @@
 // M4 hero / gear level-up (request1301 {roleuid}, request1303 {equipId}).
 //   Cfg_HeroLvUp row heroId*100+lv: consumeNum1 x consumeId1 (the hero's card copies) + consumeNum2 x consumeId2 (gold) to go
 //   from lv to lv+1; -1 = max level. levelUpAward is paid on reaching the next level. Cfg_EquipLvUp (equipId*100+lv) likewise.
+import { purchase } from './admin.ts';
 import { on } from './game.ts';
 import { table } from './cfg.ts';
 import { loadPlayer, savePlayer, addItem, rolesOf, equipsOf, type PlayerRecord } from './players.ts';
@@ -8,6 +9,9 @@ import { resolveAward, grant } from './awards.ts';
 import { taskProgress } from './tasks.ts';
 import { n } from './util.ts';
 
+
+type Cost = { originAward: { bagitem: { itemid: number; itemnum: number } } };
+const costOf = (c: Cost[]) => Object.fromEntries(c.map((x) => [x.originAward.bagitem.itemid, x.originAward.bagitem.itemnum]));
 
 /** Pay a level-up row's costs; null when not affordable or at max level. */
 function pay(p: PlayerRecord, row: Record<string, unknown> | undefined) {
@@ -42,6 +46,7 @@ export function registerUpgrade() {
     const cost = p && row ? pay(p, row) : null;
     if (!p || !role || !cost) return s.send(1301, {}, { uid: hdr.uid, errcode: 1 });
     role.rolelv++;
+    purchase(p.userId, `hero ${role.rolecfgid} to level ${role.rolelv}`, costOf(cost));
     taskProgress(p, 21, 1); // upgrade cards N times
     const awards = grant(p, resolveAward(n(row!.levelUpAward)));
     savePlayer(p);
@@ -55,6 +60,7 @@ export function registerUpgrade() {
     const cost = p && row ? pay(p, row) : null;
     if (!p || !eq || !cost) return s.send(1303, {}, { uid: hdr.uid, errcode: 1 });
     eq.equipLv++;
+    purchase(p.userId, `gear ${eq.equipId} to level ${eq.equipLv}`, costOf(cost));
     taskProgress(p, 21, 1);
     savePlayer(p);
     s.send(1303, { equip: equipsOf(p).find((e) => e.equipId === eq.equipId), awards: cost }, { uid: hdr.uid });
@@ -96,6 +102,7 @@ export function convertOverflow(p: PlayerRecord, itemId: number) {
   const gain = Math.floor(have * rate);
   const left = addItem(p, itemId, -have);
   const total = addItem(p, to, gain);
+  purchase(p.userId, 'convert spare copies', { [itemId]: have }, [{ itemId: to, num: gain }]);
   const bag = (itemid: number, itemnum: number) => ({ bagitem: { itemid, itemnum, flashCard: 0 } });
   return { originAward: bag(itemId, have), realAward: bag(itemId, left), toOriginAward: bag(to, gain), toRealAward: bag(to, total) };
 }

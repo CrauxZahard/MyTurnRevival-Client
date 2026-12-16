@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { config } from './config.ts';
 import { on } from './game.ts';
-import { event } from './admin.ts';
+import { event, purchase } from './admin.ts';
 import { glowsparActive } from './glowspar.ts';
 import { log } from './log.ts';
 import { table, globalStr } from './cfg.ts';
@@ -172,6 +172,7 @@ export function draw(p: PlayerRecord, shopId: number, type: number) {
   };
   pay(keyId, keysUsed);
   pay(priceId, priceNum);
+  purchase(p.userId, `summon ${shopId} x${count}`, keyId === priceId ? { [keyId]: keysUsed + priceNum } : { [keyId]: keysUsed, [priceId]: priceNum });
 
   const poolType = n(pool.cardPoolType);
   const pityMax = n(Object.values(table('Cfg_CardPoolType_Json')).find((r) => n(r.cardPoolType) === poolType)?.ensureGoldDrawNum) || 0;
@@ -388,7 +389,9 @@ export function buyGeneral(p: PlayerRecord, shopId: number, pickId = 0) {
   const left = addItem(p, slot.priceItem, -price);
   slot.buyTimes++;
   if (n(table('Cfg_Shop_Json')[shopId]?.shopType) === 1) careerEvent(p, 34); // career "buy in the card shop"
-  const awards = grant(p, picked ? [{ itemId: picked.itemId, num: picked.num * slot.num }] : [{ itemId: slot.itemId, num: slot.num }]);
+  const got = picked ? [{ itemId: picked.itemId, num: picked.num * slot.num }] : [{ itemId: slot.itemId, num: slot.num }];
+  const awards = grant(p, got);
+  purchase(p.userId, `shop ${shopId}`, { [slot.priceItem]: price }, got);
   return { slot, awards, itemId: picked?.itemId ?? slot.itemId, cost: { originAward: { bagitem: { itemid: slot.priceItem, itemnum: price, flashCard: 0 } },
     realAward: { bagitem: { itemid: slot.priceItem, itemnum: left, flashCard: 0 } } } };
 }
@@ -505,6 +508,7 @@ function buyDiscount(p: PlayerRecord, id: number) {
   bought[id] = (bought[id] ?? 0) + 1;
   if (id === 1) (p as PlayerRecord & { mysteryDay?: string }).mysteryDay = new Date().toISOString().slice(0, 10);
   const items = String(row.award ?? '').split(';').map(Number).filter(Boolean).flatMap((a) => resolveAward(a));
+  purchase(p.userId, `gift pack ${id}`, { [priceItem]: price }, items);
   return { shopData: { shopId: id, buyCount: bought[id], endTime: 0 }, awards: grant(p, items).map((award) => ({ awardId: 0, award })), cost };
 }
 
@@ -544,6 +548,7 @@ function buyLimited(p: PlayerRecord, id: number) {
   s.limited[id] = (s.limited[id] ?? 0) + 1;
   const items = String(row.award ?? '').split(';').map(Number).filter(Boolean).flatMap((a) => resolveAward(a));
   const awards = grant(p, items).map((award) => ({ awardId: 0, award }));
+  purchase(p.userId, `limited offer ${id}`, { [priceItem]: price }, items);
   return { shopData: { shopId: id, buyCount: s.limited[id], endTime: offer.endTime }, awards,
     cost: [{ originAward: { bagitem: { itemid: priceItem, itemnum: price, flashCard: 0 } }, realAward: { bagitem: { itemid: priceItem, itemnum: left, flashCard: 0 } } }] };
 }
@@ -588,6 +593,7 @@ export function registerShop() {
     if (!p || !gold || !price || have < price) return s.send(1740, {}, { uid: hdr.uid, errcode: 1 });
     const left = addItem(p, ITEM_CRYSTAL, -price);
     const [award] = grant(p, [{ itemId: 120600, num: gold }]);
+    purchase(p.userId, 'gold', { [ITEM_CRYSTAL]: price }, [{ itemId: 120600, num: gold }]);
     savePlayer(p);
     s.send(1740, { cost: { originAward: { bagitem: { itemid: ITEM_CRYSTAL, itemnum: price, flashCard: 0 } },
       realAward: { bagitem: { itemid: ITEM_CRYSTAL, itemnum: left, flashCard: 0 } } }, award }, { uid: hdr.uid });

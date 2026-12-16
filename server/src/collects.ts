@@ -8,6 +8,7 @@
 //   1611 {itemId, consume, itype}  buy a collectible in the Collection (UIBuyOptionsLayer; flash cards also from card details)
 //   1612 {target, itemid, itype}   put a flash card (animated card frame) on a hero / gear / battle-item card
 // Only owned items (bag) or the free defaults (Cfg_GlobalConfig defaultEmoji) are accepted; anything else is refused.
+import { purchase } from './admin.ts';
 import { pstatsOf } from './pstats.ts';
 import { on } from './game.ts';
 import { table, globalInts } from './cfg.ts';
@@ -49,6 +50,7 @@ export function buyCollectible(p: PlayerRecord, itemId: number, consume: number,
   if (have(p, res) < price) return { err: 2 };
   const left = addItem(p, res, -price);
   const award = grant(p, [{ itemId, num: 1 }])[0];
+  purchase(p.userId, `collection ${t}`, { [res]: price }, [{ itemId, num: 1 }]);
   return { cost: { originAward: { bagitem: { itemid: res, itemnum: price, flashCard: 0 } }, realAward: { bagitem: { itemid: res, itemnum: left, flashCard: 0 } } }, award };
 }
 
