@@ -5,6 +5,7 @@ using System.Linq;
 using Revival.Game.Battle;
 using UnityEditor;
 using UnityEngine;
+using Object = UnityEngine.Object;
 
 namespace Revival.Pipeline
 {
@@ -42,8 +43,59 @@ namespace Revival.Pipeline
                 else PlayerPrefs.DeleteKey(BattleMaps.PrefsKey);
                 PlayerPrefs.Save();
             }
+            Previews();
             Pipe.Log("battle map checks: passed");
         }
+
+        // Each board through the preview camera (saved to build/work/preview_<id>.png to look at). The Christmas Stage is a
+        // painting carried onto its meshes, so from the battle camera it must come out as the painting again.
+        static void Previews()
+        {
+            foreach (BattleMap m in BattleMaps.All)
+            {
+                GameObject board = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(Real(m.ScenePath)));
+                if (m.CurtainPath.Length > 0)
+                    Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(Real(m.CurtainPath)))
+                        .transform.SetParent(board.transform.Find("Location"), false);
+                Texture2D shot = Read(BattleMapPreview.Render(board, 1672, 941));
+                File.WriteAllBytes(Pipe.Build + "/work/preview_" + m.Id + ".png", shot.EncodeToPNG());
+                if (board != null) Pipe.Fail("battle maps: the preview left the board behind");
+                if (m.Id == "christmas_stage") IsThePainting(shot);
+                Object.DestroyImmediate(shot);
+            }
+        }
+
+        static void IsThePainting(Texture2D shot)
+        {
+            var plate = new Texture2D(2, 2);
+            plate.LoadImage(File.ReadAllBytes(Pipe.Content + "/native/battlegrounds/christmas_stage/plate.png"));
+            // the 16:9 painting sits 280 / 170 pixels inside the plate (stage.py PAD_X, PAD_Y)
+            Color[] want = plate.GetPixels(280, 170, shot.width, shot.height);
+            Color[] got = shot.GetPixels();
+            double diff = 0;
+            for (int i = 0; i < got.Length; i++)
+                diff += Mathf.Abs(got[i].r - want[i].r) + Mathf.Abs(got[i].g - want[i].g) + Mathf.Abs(got[i].b - want[i].b);
+            diff = diff / (got.Length * 3) * 255;
+            Object.DestroyImmediate(plate);
+            Pipe.Log($"battle maps: Christmas Stage preview differs from the painting by {diff:0.00} levels");
+            if (diff > 6) Pipe.Fail($"battle maps: the Christmas Stage preview is not the painting ({diff:0.0} levels)");
+        }
+
+        static Texture2D Read(RenderTexture rt)
+        {
+            RenderTexture before = RenderTexture.active;
+            RenderTexture.active = rt;
+            var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+            tex.Apply();
+            RenderTexture.active = before;
+            rt.Release();
+            Object.DestroyImmediate(rt);
+            return tex;
+        }
+
+        // the table's paths are written as the game asks for them; the project folder is lower-case "hotres"
+        static string Real(string path) => path.Replace("Assets/HotRes/", "Assets/hotres/");
 
         static void Exists(string path)
         {
