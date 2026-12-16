@@ -27,7 +27,9 @@ holds (compared by look, see looks_different) is left alone.
 New pictures (any size): content/native/pictures/<folder>/<Name>.png becomes Assets/HotRes/SglPic/<folder>/<Name>.png in a bundle of
 its own (tools/native_pictures.py), listed in the bundle index and the file lists. A changed one is made anew.
 
-Not for: replacing an original picture by one of another size, 3D / textures of a scene, prefabs, a new Lua file in a new slot (Module.lua's list changes
+Battle maps of our own: content/native/maps/<Name>/ (tools/native_maps.py): an original map repainted, with props hidden or moved.
+
+Not for: replacing an original picture by one of another size, new 3D models, other prefabs, a new Lua file in a new slot (Module.lua's list changes
 are fine: Module.lua is a content/lua script), the global 2.1 Lua. Those need tools/native_build.py.
 
   python -I tools/native_fast_update.py --version 3.1.0-p1.90              patch both platforms, list what changed
@@ -54,6 +56,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'cdn'))
 sys.path.insert(0, str(ROOT / 'tools'))
+import native_maps  # noqa: E402
 import native_pictures  # noqa: E402
 import build as cdn_build  # noqa: E402  (LUA_SLOTS, cfg_sources, patch_cfg_table)
 
@@ -270,7 +273,7 @@ def compile_code(folder: str) -> bytes:
     return (out / 'Game.dll').read_bytes()
 
 
-def update_platform(folder: str, version: str, dry: bool, dll=None) -> list:
+def update_platform(folder: str, version: str, dry: bool, dll=None, take=None) -> list:
     root = CDN / folder
     ab = root / 'Assetbundles' / 'Android'
     changed = []
@@ -289,16 +292,27 @@ def update_platform(folder: str, version: str, dry: bool, dll=None) -> list:
     own = own_pictures(ab)
     for bundle, png in own.items():
         print(f'  {folder}: {bundle} <- {png.relative_to(native_pictures.SRC).as_posix()} ({"changed" if (ab / bundle).exists() else "new"})')
+    maps = {b: src for b, src in native_maps.maps().items() if not (ab / b).exists() or native_maps.built_from(ab / b) != native_maps.source_hash(src)}
+    for b, src in maps.items():
+        print(f'  {folder}: {b} <- maps/{src.name} ({"changed" if (ab / b).exists() else "new"})')
+    taken = {}
+    if take:
+        src, names = take
+        for b in names:
+            data = (src / folder / 'Assetbundles' / 'Android' / b).read_bytes()
+            if data != (ab / b).read_bytes():
+                taken[b] = data
+                print(f'  {folder}: {b} <- {src} ({len(data)} B)')
     if dll is not None:
         old, new = code_version((ab / 'Game.dll.bytes').read_bytes()), code_version(dll)
         print(f'  {folder}: Game.dll {old} -> {new} ({len(dll)} B)')
         if old == new:
             sys.exit(f'Entry.GameCodeVersion is still {new}: raise it, so the log tells the two apart')
-    if not plan and not images and not own and dll is None:
+    if not plan and not images and not own and not maps and not taken and dll is None:
         print(f'  {folder}: nothing changed')
         return []
     if dry:
-        return list(plan) + list(images) + list(own) + (['Game.dll.bytes'] if dll is not None else [])
+        return list(plan) + list(images) + list(own) + list(maps) + list(taken) + (['Game.dll.bytes'] if dll is not None else [])
     uf = (ab / 'updateFiles').read_text(encoding='utf-8').split('\n')
     snap = (root / 'snapshot.txt').read_text(encoding='utf-8').split('\n')
     for bundle, (env, ch) in plan.items():
@@ -320,9 +334,17 @@ def update_platform(folder: str, version: str, dry: bool, dll=None) -> list:
         hot = hot_picture(png)  # the Unity project gets the same picture (next full build)
         if hot and hot.read_bytes() != png.read_bytes():
             hot.write_bytes(png.read_bytes())
-    if own:
+    for b, data in taken.items():
+        (ab / b).write_bytes(data)
+        set_line(uf, b, data)
+        if any(l.startswith(b + '|') for l in snap):
+            set_line(snap, b, data)
+        changed.append(f'Assetbundles/Android/{b}')
+    if own or maps:
         files = {b: native_pictures.bundle(ab, b, png, folder.startswith('Standalone')) for b, png in own.items()}
-        files.update(native_pictures.add_to_index(ab, list(own)))
+        files.update({b: native_maps.bundle(ab, src) for b, src in maps.items()})
+        files.update(native_pictures.add_to_index(ab, list(files), {b: native_maps.assets(files[b]) for b in maps},
+                                                  {b: native_maps.bundle_name(json.loads((src / 'map.json').read_text(encoding='utf-8'))['base']) for b, src in maps.items()}))
         for name, data in files.items():
             (ab / name).parent.mkdir(parents=True, exist_ok=True)
             (ab / name).write_bytes(data)
@@ -398,6 +420,8 @@ def main():
     ap.add_argument('--upload', action='store_true')
     ap.add_argument('--code', action='store_true', help='also compile and ship Game.dll (C# changes)')
     ap.add_argument('--cdn', help='content folder to patch (default native/Build/cdn/native; for tests)')
+    ap.add_argument('--take', nargs='+', metavar=('FOLDER', 'BUNDLE'), help='also ship these bundles (prefabs) as a Unity content build made them: its '
+                    'content folder (native_build.py output, kept aside), then bundle names like assets/hotres/ui/ui_lobby.bundle')
     a = ap.parse_args()
     if a.cdn:
         global CDN
@@ -405,7 +429,7 @@ def main():
     folders = [PLATFORMS[p.strip()] for p in a.platforms.split(',')]
     dlls = {f: compile_code(f) for f in folders} if a.code else {}   # all first: a compile error leaves everything untouched
     for folder in folders:
-        changed = update_platform(folder, a.version, a.dry_run, dlls.get(folder))
+        changed = update_platform(folder, a.version, a.dry_run, dlls.get(folder), (Path(a.take[0]), a.take[1:]) if a.take else None)
         if changed and not a.dry_run and a.upload:
             upload(folder, changed)
             check(folder, changed)

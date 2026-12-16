@@ -125,6 +125,10 @@ def main():
         else:
             unity('content', target, '-executeMethod', 'NativeBuild.BuildContent', '-contentVersion', a.version,
                   '-gameServer', a.server or server)
+    if (ROOT / 'content' / 'native' / 'maps').is_dir():
+        # the battle maps of our own are made from the built originals (tools/native_maps.py), not by Unity
+        subprocess.run([sys.executable, '-I', str(ROOT / 'tools' / 'native_fast_update.py'), '--version', a.version, '--platforms', ','.join(plats)], check=True,
+                       creationflags=NO_WINDOW, stdout=sys.stdout, stderr=sys.stderr)
     print('done: native/Build/cdn/native/<Platform>/' + (' + native/Build/shell/<Platform>/' if a.shell else ''))
 
 

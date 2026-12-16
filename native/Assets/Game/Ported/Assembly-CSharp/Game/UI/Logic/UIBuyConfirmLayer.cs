@@ -34,6 +34,7 @@ namespace Game.UI.Logic
 			{ ItemType.Emotion, 1f },
 			{ ItemType.BlindBox, 0.75f },
 			{ ItemType.Monument, 0.8f },
+			{ ItemType.Map, 1f }, // REVIVAL
 			{ ItemType.FlashCard, 1f },
 			{ ItemType.Skin, 0.54f },
 			{ ItemType.Avatar, 0.9f },
@@ -64,7 +65,7 @@ namespace Game.UI.Logic
 			{
 				RelatedIcon.sprite = UITools.LoadObject<Sprite>(_buyInfoModel.ExtensionField);
 			}
-			SmallBackground.SetActive(type == ItemType.Emotion || type == ItemType.Monument || type == ItemType.Avatar || type == ItemType.AvatarFrame || type == ItemType.BlindBox);
+			SmallBackground.SetActive(type == ItemType.Map || type == ItemType.Emotion || type == ItemType.Monument || type == ItemType.Avatar || type == ItemType.AvatarFrame || type == ItemType.BlindBox);
 			BigBackground.SetActive(type == ItemType.Skin);
 			SkinStyle.SetActive(type == ItemType.Skin);
 			TrialButton.SetActive(type == ItemType.Hero || type == ItemType.Skin);

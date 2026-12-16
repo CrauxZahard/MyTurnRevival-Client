@@ -100,13 +100,15 @@ def bundle(content: Path, name: str, png: Path, windows: bool) -> bytes:
     return env.file.save(packer='lz4')
 
 
-def add_to_index(content: Path, names: list) -> dict:
-    """{file: new content} of the bundle manifest ("Android") and assetmap.tsv with the bundles `names` listed."""
+def add_to_index(content: Path, names: list, files: dict | None = None, like: dict | None = None) -> dict:
+    """{file: new content} of the bundle manifest ("Android") and assetmap.tsv with the bundles `names` listed.
+    files: {bundle: its asset paths}, default the one picture it is named after; like: {bundle: the one whose dependencies it shares}."""
     import UnityPy
     out = {}
     lines = (content / 'assetmap.tsv').read_text(encoding='utf-8').splitlines()
     have = set(lines)
-    new = [l for l in (f'{n[:-len(".bundle")]}.png\t{n}' for n in names) if l not in have]
+    files, like = files or {}, like or {}
+    new = [l for l in (f'{a}\t{n}' for n in names for a in dict.fromkeys(files.get(n) or [n[:-len('.bundle')] + '.png'])) if l not in have]
     if new:
         out['assetmap.tsv'] = '\r\n'.join([*lines, *new, '']).encode('utf-8') if b'\r\n' in (content / 'assetmap.tsv').read_bytes()[:400] \
             else '\n'.join([*lines, *new, '']).encode('utf-8')
@@ -117,10 +119,11 @@ def add_to_index(content: Path, names: list) -> dict:
     add = [n for n in names if n not in known]
     if add:
         i = max(k for k, _ in t['AssetBundleNames']) + 1
+        deps = {n: dict(t['AssetBundleInfos'])[k]['AssetBundleDependencies'] for k, n in t['AssetBundleNames'] if n in like.values()}
         for n in add:
             h = hashlib.md5(('revival-bundle:' + n).encode()).digest()
             t['AssetBundleNames'].append((i, n))
-            t['AssetBundleInfos'].append((i, {'AssetBundleHash': {f'bytes[{k}]': b for k, b in enumerate(h)}, 'AssetBundleDependencies': []}))
+            t['AssetBundleInfos'].append((i, {'AssetBundleHash': {f'bytes[{k}]': b for k, b in enumerate(h)}, 'AssetBundleDependencies': list(deps[like[n]]) if n in like else []}))
             i += 1
         obj.save_typetree(t)
         out['Android'] = env.file.save(packer='lz4')

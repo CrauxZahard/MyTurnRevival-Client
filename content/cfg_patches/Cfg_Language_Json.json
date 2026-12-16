@@ -1620,5 +1620,21 @@
   "en": "Assets/HotRes/SglPic/SglPic_Event/SglPic_Event_Floor_0021.png",
   "ja": "Assets/HotRes/SglPic/SglPic_Event/SglPic_Event_Floor_0021.png",
   "de": "Assets/HotRes/SglPic/SglPic_Event/SglPic_Event_Floor_0021.png"
+ },
+ "itemName_map_3": {
+  "id": "itemName_map_3",
+  "zh": "夏日海滩",
+  "zht": "夏日海灘",
+  "en": "Summer Beach",
+  "ja": "サマービーチ",
+  "de": "Sommerstrand"
+ },
+ "itemDesc_map_3": {
+  "id": "itemDesc_map_3",
+  "zh": "阳光、沙滩与海浪。可在商店购买。",
+  "zht": "陽光、沙灘與海浪。可在商店購買。",
+  "en": "Sun, sand and surf. Sold in the shop.",
+  "ja": "太陽と砂浜と波の音。ショップで購入できます。",
+  "de": "Sonne, Sand und Wellen. Erhältlich im Shop."
  }
 }

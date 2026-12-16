@@ -1,0 +1,14 @@
+{
+ "_comment": "Rows of our own (tools/content_maps.py).",
+ "3": {
+  "id": 3,
+  "isActive": 0,
+  "scene_path": "Assets/HotRes/Battleground/Battleground_SummerBeach/Battleground_SummerBeach.prefab",
+  "sceneCurtain_path": "Assets/HotRes/Battleground/Battleground_SummerBeach/Curtain/Battleground_SummerBeachCurtain.prefab",
+  "audio_id": [
+   "Battle01",
+   "Battle02",
+   "Battle03"
+  ]
+ }
+}

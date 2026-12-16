@@ -2003,5 +2003,27 @@
   "dropWeightPara2": 0,
   "peakRandom": 0,
   "beginDate": 0
+ },
+ "128003": {
+  "itemId": 128003,
+  "itemName_language": "itemName_map_3",
+  "itemName_gm": "夏日海滩",
+  "itemDesc_language": "itemDesc_map_3",
+  "itemUnlock_language": "itemDesc_map_3",
+  "itemType_gm": 7,
+  "icon": "Assets/HotRes/SglPic/SglPic_Map/SglPic_Map_003_Icon.png",
+  "icon2": "Assets/HotRes/SglPic/SglPic_Map/SglPic_Map_003.png",
+  "avatarIcon": "",
+  "itemType": 19,
+  "para1": 3,
+  "para2": 0,
+  "para3": 0,
+  "overflowLimit": 1,
+  "overflowChangeItem": 120600,
+  "overflowChangeItemNum": 2500.0,
+  "dropWeightPara": 0,
+  "dropWeightPara2": 0,
+  "peakRandom": 0,
+  "beginDate": 0
  }
 }

@@ -5123,5 +5123,33 @@
   "buyCooldown": 0,
   "beginDate": 1628632800,
   "endDate": 1629410400
+ },
+ "9001": {
+  "id": 9001,
+  "name_language": "",
+  "desc_language": "",
+  "icon_language": "",
+  "discountType": 3,
+  "showMultiple": 0,
+  "position": 9,
+  "showPriority": 100,
+  "buyLimit": 1,
+  "needCardTotalLevel": 0,
+  "needNotOwnItem": 0,
+  "needCareerChapter": 0,
+  "needUnLoginDays": 0,
+  "lastTime": 0,
+  "buyType": 7,
+  "buyParam": 5000,
+  "award": "80000005",
+  "nextDiscountId": 0,
+  "needBoughtDiscountId": 0,
+  "needTotalRecharge": 0,
+  "priority": 0,
+  "canRefresh": 0,
+  "notBuyCooldown": 0,
+  "buyCooldown": 0,
+  "beginDate": 0,
+  "endDate": 0
  }
 }

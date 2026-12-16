@@ -74,6 +74,11 @@ namespace Game.UI.Logic
 				1f
 			},
 			{
+				// REVIVAL: battle maps (their square icon)
+				ItemType.Map,
+				1f
+			},
+			{
 				ItemType.BlindBox,
 				1f
 			},
@@ -187,6 +192,8 @@ namespace Game.UI.Logic
 				return string.Format(LanguageMgr.LanguageUI("UI_Lobby_General_Shop_Prefab_16"), string.IsNullOrEmpty(text) ? string.Empty : text);
 			case ItemType.CardBack:
 				return LanguageMgr.LanguageUI("UI_Lobby_General_Shop_Prefab_18");
+			case ItemType.Map: // REVIVAL
+				return LanguageMgr.LanguageUI("UI_Common_Award_Map");
 			case ItemType.Monument:
 				return LanguageMgr.LanguageUI("UI_Lobby_General_Shop_Prefab_19");
 			case ItemType.FlashCard:
