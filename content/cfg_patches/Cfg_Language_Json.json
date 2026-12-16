@@ -1725,14 +1725,6 @@
   "ja": "7月のロイヤルパス報酬",
   "de": "Belohnung im Premium-Set, Juli"
  },
- "lockTip_none": {
-  "id": "lockTip_none",
-  "zh": "暂未开放",
-  "zht": "暫未開放",
-  "en": "Not available yet",
-  "ja": "現在は入手できません",
-  "de": "Derzeit nicht erhältlich"
- },
  "lockTip_pass_8": {
   "id": "lockTip_pass_8",
   "zh": "8月精选套餐奖励",
