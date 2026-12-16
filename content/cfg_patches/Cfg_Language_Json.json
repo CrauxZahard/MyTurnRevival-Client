@@ -1631,10 +1631,10 @@
  },
  "itemDesc_map_3": {
   "id": "itemDesc_map_3",
-  "zh": "阳光、沙滩与海浪。可在商店购买。",
-  "zht": "陽光、沙灘與海浪。可在商店購買。",
-  "en": "Sun, sand and surf. Sold in the shop.",
-  "ja": "太陽と砂浜と波の音。ショップで購入できます。",
-  "de": "Sonne, Sand und Wellen. Erhältlich im Shop."
+  "zh": "阳光、沙滩与海浪。会在商店的外观中出现，夏季全程可购。",
+  "zht": "陽光、沙灘與海浪。會在商店的外觀中出現，夏季全程可購。",
+  "en": "Sun, sand and surf. Turns up among the shop's cosmetics, and all summer long.",
+  "ja": "太陽と砂浜と波の音。ショップのコスメに登場、夏はいつでも購入できます。",
+  "de": "Sonne, Sand und Wellen. Taucht im Shop bei den Kosmetika auf, im Sommer durchgehend."
  }
 }
