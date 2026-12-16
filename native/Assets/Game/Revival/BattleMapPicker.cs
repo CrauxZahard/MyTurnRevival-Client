@@ -1,4 +1,4 @@
-// REVIVAL: the "Map" button on the team building screen and its popup: a picture of each battle map, the chosen one marked.
+// REVIVAL: the "Map" button on the "My decks" team screen and its popup: a picture of each battle map, the chosen one marked.
 // The choice (BattleMaps) applies from the next battle.
 using System;
 using System.Collections.Generic;
@@ -12,7 +12,7 @@ namespace Revival.Game.Battle
     [RevivalModule(Order = 210)]
     public sealed class BattleMapPicker : RevivalModule
     {
-        const string Screen = "UI_Lobby_LineUpMainLayer_Prefab";
+        const string Screen = "UI_Lobby_ChooseLineUp_Prefab";   // "My decks", also shown before a battle
         const string ButtonName = "RevivalBattleMapButton";
         const string PopupName = "RevivalBattleMaps";
         const string PopupSprite = "Assets/HotRes/UI/UI_Common/UI_Common_Popup01.png";
@@ -58,9 +58,9 @@ namespace Revival.Game.Battle
             {
                 _font = any.font;
             }
-            RectTransform rt = Box(parent, ButtonName, new Vector2(1f, 1f), new Vector2(-10f, -96f), new Vector2(150f, 56f));
+            RectTransform rt = Box(parent, ButtonName, new Vector2(1f, 1f), new Vector2(-6f, -96f), new Vector2(110f, 56f));
             Press(rt.gameObject, Picture(rt.gameObject, Sprite(YellowSprite), Color.white), Open);
-            Label(rt, "Map", 28, Brown, new Vector2(0f, 2f), new Vector2(150f, 56f));
+            Label(rt, "Map", 28, Brown, new Vector2(0f, 2f), new Vector2(110f, 56f));
         }
 
         void Open()
