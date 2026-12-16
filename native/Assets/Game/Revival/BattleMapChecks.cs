@@ -1,0 +1,132 @@
+// Checks of the battle map list, the saved choice and the previews (BattleMaps, BattleMapPreview). Editor only, and part of
+// the Game assembly: the editor assembly cannot use game code (the import runs with it switched off).
+//   Unity.exe -batchmode -quit -projectPath native -executeMethod Revival.Game.Battle.BattleMapChecks.Run -logFile <log>
+#if UNITY_EDITOR
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace Revival.Game.Battle
+{
+    public static class BattleMapChecks
+    {
+        [MenuItem("Revival/Checks/Battle Maps")]
+        public static void Run()
+        {
+            Equal("basic,christmas,christmas_stage", string.Join(",", BattleMaps.All.Select(m => m.Id)), "ids");
+            Equal("Basic,Christmas,Christmas Stage", string.Join(",", BattleMaps.All.Select(m => m.Title)), "titles");
+            Equal("basic", BattleMaps.Find(null).Id, "no id");
+            Equal("basic", BattleMaps.Find("battleground_magic").Id, "unknown id");
+            foreach (BattleMap m in BattleMaps.All)
+            {
+                Exists(m.ScenePath);
+                if (m.CurtainPath.Length > 0) Exists(m.CurtainPath);
+            }
+
+            bool had = PlayerPrefs.HasKey(BattleMaps.PrefsKey);
+            string before = PlayerPrefs.GetString(BattleMaps.PrefsKey);
+            try
+            {
+                PlayerPrefs.DeleteKey(BattleMaps.PrefsKey);
+                Equal("basic", BattleMaps.Selected.Id, "nothing saved");
+                BattleMaps.Select("christmas_stage");
+                Equal("christmas_stage", BattleMaps.Selected.Id, "saved");
+                BattleMaps.Select("nope");
+                Equal("basic", BattleMaps.Selected.Id, "unknown selection");
+                PlayerPrefs.SetString(BattleMaps.PrefsKey, "gone");
+                Equal("basic", BattleMaps.Selected.Id, "saved map that no longer exists");
+            }
+            finally
+            {
+                if (had) PlayerPrefs.SetString(BattleMaps.PrefsKey, before);
+                else PlayerPrefs.DeleteKey(BattleMaps.PrefsKey);
+                PlayerPrefs.Save();
+            }
+            PaintingShipsAtFullSize();
+            Previews();
+            Debug.Log("battle map checks: passed");
+        }
+
+        // Each board through the preview camera (saved to build/work/preview_<id>.png to look at). The Christmas Stage is a
+        // painting carried onto its meshes, so from the battle camera it must come out as the painting again.
+        static void Previews()
+        {
+            foreach (BattleMap m in BattleMaps.All)
+            {
+                GameObject board = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(Real(m.ScenePath)));
+                if (m.CurtainPath.Length > 0)
+                    Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(Real(m.CurtainPath)))
+                        .transform.SetParent(board.transform.Find("Location"), false);
+                Texture2D shot = Read(BattleMapPreview.Render(board, 1672, 941));
+                File.WriteAllBytes(Application.dataPath + "/../../build/work/preview_" + m.Id + ".png", shot.EncodeToPNG());
+                if (board != null) Fail("battle maps: the preview left the board behind");
+                if (m.Id == "christmas_stage") IsThePainting(shot);
+                Object.DestroyImmediate(shot);
+            }
+        }
+
+        // The build's compression pass keeps each platform's size limit, and the GPU block formats need sides that are
+        // multiples of 4: without both, the painting ships scaled down.
+        static void PaintingShipsAtFullSize()
+        {
+            const string path = "Assets/hotres/battleground/battleground_christmasstage/plate.png";
+            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+            foreach (string platform in new[] { "Standalone", "Android" })
+            {
+                TextureImporterPlatformSettings s = importer.GetPlatformTextureSettings(platform);
+                if (!s.overridden || s.maxTextureSize < 2232) Fail($"battle maps: the stage painting is limited to {s.maxTextureSize} on {platform}");
+            }
+            var plate = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if (plate.width < 2232 || plate.height < 1281 || plate.width % 4 != 0 || plate.height % 4 != 0)
+                Fail($"battle maps: the stage painting imports as {plate.width}x{plate.height} {plate.format}");
+            Debug.Log($"battle maps: stage painting {plate.width}x{plate.height} {plate.format}");
+        }
+
+        static void IsThePainting(Texture2D shot)
+        {
+            var plate = new Texture2D(2, 2);
+            plate.LoadImage(File.ReadAllBytes(Application.dataPath + "/../../content/native/battlegrounds/christmas_stage/plate.png"));
+            // the 16:9 painting sits 280 / 170 pixels inside the plate (stage.py PAD_X, PAD_Y)
+            Color[] want = plate.GetPixels(280, 170, shot.width, shot.height);
+            Color[] got = shot.GetPixels();
+            double diff = 0;
+            for (int i = 0; i < got.Length; i++)
+                diff += Mathf.Abs(got[i].r - want[i].r) + Mathf.Abs(got[i].g - want[i].g) + Mathf.Abs(got[i].b - want[i].b);
+            diff = diff / (got.Length * 3) * 255;
+            Object.DestroyImmediate(plate);
+            Debug.Log($"battle maps: Christmas Stage preview differs from the painting by {diff:0.00} levels");
+            if (diff > 6) Fail($"battle maps: the Christmas Stage preview is not the painting ({diff:0.0} levels)");
+        }
+
+        static Texture2D Read(RenderTexture rt)
+        {
+            RenderTexture before = RenderTexture.active;
+            RenderTexture.active = rt;
+            var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+            tex.Apply();
+            RenderTexture.active = before;
+            rt.Release();
+            Object.DestroyImmediate(rt);
+            return tex;
+        }
+
+        // the table's paths are written as the game asks for them; the project folder is lower-case "hotres"
+        static string Real(string path) => path.Replace("Assets/HotRes/", "Assets/hotres/");
+
+        static void Exists(string path)
+        {
+            if (!File.Exists(Application.dataPath + "/../" + path)) Fail("battle maps: no file " + path);
+        }
+
+        static void Fail(string message) => throw new System.Exception(message);
+
+        static void Equal(string want, string got, string what)
+        {
+            if (want != got) Fail($"battle maps, {what}: want '{want}', got '{got}'");
+        }
+    }
+}
+#endif
