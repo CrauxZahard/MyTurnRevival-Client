@@ -1,13 +1,14 @@
-// Checks of the battle map list and the saved choice (Revival.Game.Battle.BattleMaps):
-//   Unity.exe -batchmode -quit -projectPath native -executeMethod Revival.Pipeline.BattleMapChecks.Run -logFile <log>
+// Checks of the battle map list, the saved choice and the previews (BattleMaps, BattleMapPreview). Editor only, and part of
+// the Game assembly: the editor assembly cannot use game code (the import runs with it switched off).
+//   Unity.exe -batchmode -quit -projectPath native -executeMethod Revival.Game.Battle.BattleMapChecks.Run -logFile <log>
+#if UNITY_EDITOR
 using System.IO;
 using System.Linq;
-using Revival.Game.Battle;
 using UnityEditor;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
-namespace Revival.Pipeline
+namespace Revival.Game.Battle
 {
     public static class BattleMapChecks
     {
@@ -44,7 +45,7 @@ namespace Revival.Pipeline
                 PlayerPrefs.Save();
             }
             Previews();
-            Pipe.Log("battle map checks: passed");
+            Debug.Log("battle map checks: passed");
         }
 
         // Each board through the preview camera (saved to build/work/preview_<id>.png to look at). The Christmas Stage is a
@@ -58,8 +59,8 @@ namespace Revival.Pipeline
                     Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(Real(m.CurtainPath)))
                         .transform.SetParent(board.transform.Find("Location"), false);
                 Texture2D shot = Read(BattleMapPreview.Render(board, 1672, 941));
-                File.WriteAllBytes(Pipe.Build + "/work/preview_" + m.Id + ".png", shot.EncodeToPNG());
-                if (board != null) Pipe.Fail("battle maps: the preview left the board behind");
+                File.WriteAllBytes(Application.dataPath + "/../../build/work/preview_" + m.Id + ".png", shot.EncodeToPNG());
+                if (board != null) Fail("battle maps: the preview left the board behind");
                 if (m.Id == "christmas_stage") IsThePainting(shot);
                 Object.DestroyImmediate(shot);
             }
@@ -68,7 +69,7 @@ namespace Revival.Pipeline
         static void IsThePainting(Texture2D shot)
         {
             var plate = new Texture2D(2, 2);
-            plate.LoadImage(File.ReadAllBytes(Pipe.Content + "/native/battlegrounds/christmas_stage/plate.png"));
+            plate.LoadImage(File.ReadAllBytes(Application.dataPath + "/../../content/native/battlegrounds/christmas_stage/plate.png"));
             // the 16:9 painting sits 280 / 170 pixels inside the plate (stage.py PAD_X, PAD_Y)
             Color[] want = plate.GetPixels(280, 170, shot.width, shot.height);
             Color[] got = shot.GetPixels();
@@ -77,8 +78,8 @@ namespace Revival.Pipeline
                 diff += Mathf.Abs(got[i].r - want[i].r) + Mathf.Abs(got[i].g - want[i].g) + Mathf.Abs(got[i].b - want[i].b);
             diff = diff / (got.Length * 3) * 255;
             Object.DestroyImmediate(plate);
-            Pipe.Log($"battle maps: Christmas Stage preview differs from the painting by {diff:0.00} levels");
-            if (diff > 6) Pipe.Fail($"battle maps: the Christmas Stage preview is not the painting ({diff:0.0} levels)");
+            Debug.Log($"battle maps: Christmas Stage preview differs from the painting by {diff:0.00} levels");
+            if (diff > 6) Fail($"battle maps: the Christmas Stage preview is not the painting ({diff:0.0} levels)");
         }
 
         static Texture2D Read(RenderTexture rt)
@@ -99,12 +100,15 @@ namespace Revival.Pipeline
 
         static void Exists(string path)
         {
-            if (!File.Exists(Pipe.Native + "/" + path)) Pipe.Fail("battle maps: no file " + path);
+            if (!File.Exists(Application.dataPath + "/../" + path)) Fail("battle maps: no file " + path);
         }
+
+        static void Fail(string message) => throw new System.Exception(message);
 
         static void Equal(string want, string got, string what)
         {
-            if (want != got) Pipe.Fail($"battle maps, {what}: want '{want}', got '{got}'");
+            if (want != got) Fail($"battle maps, {what}: want '{want}', got '{got}'");
         }
     }
 }
+#endif
