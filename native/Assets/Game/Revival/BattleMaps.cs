@@ -55,7 +55,7 @@ namespace Revival.Game
 
         // ---------------------------------------------------------------- Cosmetics window
 
-        /// <summary>All maps: own ones to pick, the others locked with how to get them.</summary>
+        /// <summary>The player's own maps and the default one, as the other tabs list only what one owns.</summary>
         public static List<CollectingModel.CollectingItem> List()
         {
             var list = new List<CollectingModel.CollectingItem>();
@@ -63,10 +63,9 @@ namespace Revival.Game
             foreach (Cfg_Item_JsonData cfg in (Singleton<CfgMgr>.Ref().GetFile("Cfg_Item_Json.json") as Cfg_Item_JsonReader).DataInFile.Values)
             {
                 if (cfg.GetItemType() != ItemType.Map) continue;
-                bool mine = cfg.itemId == DefaultItem || owned.Contains(cfg.para1);
-                if (!mine && !Singleton<TimeTools>.Ref().IsEqualOrGreaterThan(cfg.beginDate)) continue;
+                if (cfg.itemId != DefaultItem && !owned.Contains(cfg.para1)) continue;
                 list.Add(new CollectingModel.CollectingItem(cfg.itemId, cfg.itemName, cfg.icon2, cfg.itemUnlock, 0, 0, 0, 0, null, cfg.itemId,
-                    cfg.itemId, 0, mine ? CollectingStatus.Activated : CollectingStatus.Locked));
+                    cfg.itemId, 0, CollectingStatus.Activated));
             }
             list.Sort(CollectingModel.Sort);
             return list;
@@ -74,8 +73,13 @@ namespace Revival.Game
 
         public const int PerLine = 3;
         const string RowName = "UIMapGroupItem"; // MyCollectingLayer.UIGroupItemName(CollectingType.Map)
-        static readonly Vector2 Cell = new Vector2(280f, 204f);
-        static readonly Vector2 Picture = new Vector2(266f, 149f);
+
+        // The card back's frame (UI_Lobby_Card_Card_back, 163 x 285) is 6 thick left and right and 9 at the top, its name strip 49 high. Those keep
+        // their size (9-slice) and only the opening grows, to 16:9 as the pictures are.
+        static readonly Vector2 Picture = new Vector2(268f, 151f);
+        static readonly Vector4 Border = new Vector4(6f, 49f, 6f, 9f); // left, bottom, right, top
+        static readonly Vector2 Cell = new Vector2(Border.x + Picture.x + Border.z, Border.w + Picture.y + Border.y);
+        static Sprite _frame;
 
         /// <summary>Adds the tab and the row prefab; before the list view is set up.</summary>
         public static void AddTab(MyCollectingLayer layer)
@@ -105,6 +109,15 @@ namespace Revival.Game
                 Vector2 grow = Cell - c.sizeDelta;
                 c.sizeDelta = Cell;
                 var cell = (UICardBackItem)item;
+                Image frame = item.GetComponent<Image>();
+                if (_frame == null || _frame.texture == null)
+                {
+                    Canvas canvas = layer.GetComponentInParent<Canvas>();
+                    _frame = Sprite.Create(frame.sprite.texture, frame.sprite.textureRect, new Vector2(0.5f, 0.5f),
+                        canvas != null ? canvas.referencePixelsPerUnit : 100f, 0, SpriteMeshType.FullRect, Border);
+                }
+                frame.sprite = _frame;
+                frame.type = Image.Type.Sliced;
                 Place(cell.Icon.rectTransform);
                 Place((RectTransform)cell.DisabledMask.transform);
                 ((RectTransform)cell.Highlight.transform).sizeDelta += grow;
@@ -131,7 +144,7 @@ namespace Revival.Game
         {
             rt.localScale = Vector3.one;
             rt.sizeDelta = Picture;
-            rt.anchoredPosition = new Vector2(0f, -7f);
+            rt.anchoredPosition = new Vector2(0f, -Border.w);
         }
     }
 }

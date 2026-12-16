@@ -24,7 +24,10 @@ removed): the texture inside its bundle is re-encoded with UnityPy in the bundle
 Windows), same mipmaps, and the png is copied over the project's picture (next full build). A picture the bundle already
 holds (compared by look, see looks_different) is left alone.
 
-Not for: new pictures, a picture of another size, prefabs, a new Lua file in a new slot (Module.lua's list changes
+New pictures (any size): content/native/pictures/<folder>/<Name>.png becomes Assets/HotRes/SglPic/<folder>/<Name>.png in a bundle of
+its own (tools/native_pictures.py), listed in the bundle index and the file lists. A changed one is made anew.
+
+Not for: replacing an original picture by one of another size, 3D / textures of a scene, prefabs, a new Lua file in a new slot (Module.lua's list changes
 are fine: Module.lua is a content/lua script), the global 2.1 Lua. Those need tools/native_build.py.
 
   python -I tools/native_fast_update.py --version 3.1.0-p1.90              patch both platforms, list what changed
@@ -50,6 +53,8 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'cdn'))
+sys.path.insert(0, str(ROOT / 'tools'))
+import native_pictures  # noqa: E402
 import build as cdn_build  # noqa: E402  (LUA_SLOTS, cfg_sources, patch_cfg_table)
 
 CDN = ROOT / 'native' / 'Build' / 'cdn' / 'native'
@@ -154,6 +159,19 @@ def image_changes(ab: Path, uf: list) -> dict:
     return out
 
 
+def own_pictures(ab: Path) -> dict:
+    """{bundle: png} for content/native/pictures that the content has not, or has as another picture."""
+    out = {}
+    for name, png in native_pictures.pictures().items():
+        if (ab / name).exists():
+            tex = next(o.read() for o in UnityPy.load(str(ab / name)).objects if o.type.name == 'Texture2D')
+            img = Image.open(png).convert('RGBA')
+            if img.size == (tex.m_Width, tex.m_Height) and not looks_different(tex.image, img):
+                continue
+        out[name] = png
+    return out
+
+
 def looks_different(cur, img) -> bool:
     """Whether the bundle's picture is another picture than the png, not the same one through a texture encoder: more
     than 0.3 % of the visible pixels off by over 60 in a colour channel (encoding the same picture: 0-0.01 %; the
@@ -202,6 +220,14 @@ def set_line(lines: list, name: str, data: bytes):
             lines[i] = f'{name}|{m}|{len(data)}|{m}'
             return
     sys.exit(f'updateFiles has no line for {name}')
+
+
+def add_line(lines: list, name: str, data: bytes):
+    """As set_line, for a file that may be new: the list is sorted by name."""
+    if not any(l.startswith(name + '|') for l in lines):
+        at = next((i for i, l in enumerate(lines) if i and (not l or l.split('|')[0] > name)), len(lines))
+        lines.insert(at, name + '|')
+    set_line(lines, name, data)
 
 
 def code_version(dll: bytes) -> str:
@@ -260,16 +286,19 @@ def update_platform(folder: str, version: str, dry: bool, dll=None) -> list:
     images = image_changes(ab, uf_names)
     for bundle, (_, _, png) in images.items():
         print(f'  {folder}: {bundle} <- images_replace/{png.name}')
+    own = own_pictures(ab)
+    for bundle, png in own.items():
+        print(f'  {folder}: {bundle} <- {png.relative_to(native_pictures.SRC).as_posix()} ({"changed" if (ab / bundle).exists() else "new"})')
     if dll is not None:
         old, new = code_version((ab / 'Game.dll.bytes').read_bytes()), code_version(dll)
         print(f'  {folder}: Game.dll {old} -> {new} ({len(dll)} B)')
         if old == new:
             sys.exit(f'Entry.GameCodeVersion is still {new}: raise it, so the log tells the two apart')
-    if not plan and not images and dll is None:
+    if not plan and not images and not own and dll is None:
         print(f'  {folder}: nothing changed')
         return []
     if dry:
-        return list(plan) + list(images) + (['Game.dll.bytes'] if dll is not None else [])
+        return list(plan) + list(images) + list(own) + (['Game.dll.bytes'] if dll is not None else [])
     uf = (ab / 'updateFiles').read_text(encoding='utf-8').split('\n')
     snap = (root / 'snapshot.txt').read_text(encoding='utf-8').split('\n')
     for bundle, (env, ch) in plan.items():
@@ -291,6 +320,19 @@ def update_platform(folder: str, version: str, dry: bool, dll=None) -> list:
         hot = hot_picture(png)  # the Unity project gets the same picture (next full build)
         if hot and hot.read_bytes() != png.read_bytes():
             hot.write_bytes(png.read_bytes())
+    if own:
+        files = {b: native_pictures.bundle(ab, b, png, folder.startswith('Standalone')) for b, png in own.items()}
+        files.update(native_pictures.add_to_index(ab, list(own)))
+        for name, data in files.items():
+            (ab / name).parent.mkdir(parents=True, exist_ok=True)
+            (ab / name).write_bytes(data)
+            add_line(uf, name, data)
+            if any(l.startswith(name + '|') for l in snap):
+                set_line(snap, name, data)
+            changed.append(f'Assetbundles/Android/{name}')
+        bm = json.loads(native_pictures.BUNDLE_MAP.read_text(encoding='utf-8'))  # and the Unity project (next full build)
+        native_pictures.install(bm)
+        native_pictures.BUNDLE_MAP.write_text(json.dumps(bm, indent=1), encoding='utf-8')
     if dll is not None:
         (ab / 'Game.dll.bytes').write_bytes(dll)
         set_line(uf, 'Game.dll.bytes', dll)

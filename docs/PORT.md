@@ -172,6 +172,8 @@ login screen, UI in Lua).
   `NativeBuild.GenLua` (or `--import`). tolua cannot export `const char` (use a string property).
 
 ### Assets
+- New pictures: `content/native/pictures/<folder>/<Name>.png` (any size), then config rows can name
+  `Assets/HotRes/SglPic/<folder>/<Name>.png`. `tools/native_fast_update.py` makes their bundles in seconds, without Unity.
 - Pictures that replace ripped ones: `content/native/sprites/<Sprite>.png` (same size, inside its atlas),
   `content/images_replace/<bundle>.png`, English versions `content/images_en/`. Then `--import`.
 - App icon: `native/Assets/Shell/Icon/` (`app_icon.png` 1024, adaptive `app_icon_foreground/background.png` 432).
