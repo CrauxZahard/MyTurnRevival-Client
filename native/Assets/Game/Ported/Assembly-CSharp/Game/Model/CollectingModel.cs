@@ -148,7 +148,7 @@ namespace Game.Model
 
 		private List<EmojiIcon> _battleEmojis = new List<EmojiIcon>();
 
-		private int[] _inUsingIDArr = new int[7];
+		private int[] _inUsingIDArr = new int[11]; // REVIVAL: 7 in 2.1; CollectingType.Map = 10
 
 		public bool ForbidEmoji;
 
@@ -178,6 +178,7 @@ namespace Game.Model
 			{
 				_collectingDic[CollectingType.Tombstone.ToString()] = tombstones;
 			}
+			_collectingDic[CollectingType.Map.ToString()] = Revival.Game.BattleMaps.List(); // REVIVAL
 		}
 
 		public void InitAvatar()
@@ -316,6 +317,7 @@ namespace Game.Model
 			{
 				_inUsingIDArr[i] = 0;
 			}
+			_inUsingIDArr[(int)CollectingType.Map] = Revival.Game.BattleMaps.DefaultItem; // REVIVAL
 			if (myCollects == null || myCollects.Count < 1)
 			{
 				return;
@@ -339,6 +341,9 @@ namespace Game.Model
 					break;
 				case 15:
 					_inUsingIDArr[2] = myCollect;
+					break;
+				case (int)ItemType.Map: // REVIVAL
+					_inUsingIDArr[(int)CollectingType.Map] = myCollect;
 					break;
 				}
 			}

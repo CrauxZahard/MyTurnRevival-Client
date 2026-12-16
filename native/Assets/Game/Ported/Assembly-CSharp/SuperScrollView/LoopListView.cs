@@ -274,6 +274,18 @@ namespace SuperScrollView
 			}
 		}
 
+		/// <summary>REVIVAL: the row prefab called so, null when there is none.</summary>
+		public GameObject ItemPrefab(string prefabName)
+		{
+			return mItemPrefabDataList.Find((ItemPrefabConfData d) => d.mItemPrefab != null && d.mItemPrefab.name == prefabName)?.mItemPrefab;
+		}
+
+		/// <summary>REVIVAL: one more row prefab (before InitListView).</summary>
+		public void AddItemPrefab(GameObject prefab, float padding, int createCount)
+		{
+			mItemPrefabDataList.Add(new ItemPrefabConfData { mItemPrefab = prefab, mPadding = padding, mInitCreateCount = createCount });
+		}
+
 		public ItemPrefabConfData GetItemPrefabConfData(string prefabName)
 		{
 			foreach (ItemPrefabConfData mItemPrefabData in mItemPrefabDataList)

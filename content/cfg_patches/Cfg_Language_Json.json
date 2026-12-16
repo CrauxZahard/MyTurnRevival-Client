@@ -1500,5 +1500,125 @@
   "zht": "Assets/HotRes/SglPic/SglPic_Event/SglPic_Event_OptionState_UnfinishedTask_0007.png",
   "en": "Assets/HotRes/SglPic/SglPic_Event/SglPic_Event_OptionState_UnfinishedTask_0007.png",
   "ja": "Assets/HotRes/SglPic/SglPic_Event/SglPic_Event_OptionState_UnfinishedTask_0007.png"
+ },
+ "itemName_map_1": {
+  "id": "itemName_map_1",
+  "zh": "默认",
+  "zht": "默認",
+  "en": "Default",
+  "ja": "デフォルト",
+  "de": "Standard"
+ },
+ "itemDesc_map_1": {
+  "id": "itemDesc_map_1",
+  "zh": "默认战场。节日期间会显示节日战场。",
+  "zht": "默認戰場。節日期間會顯示節日戰場。",
+  "en": "The default map. During a season you see the season's map.",
+  "ja": "デフォルトのマップ。シーズン中はシーズンのマップになります。",
+  "de": "Die Standardkarte. Während einer Festzeit siehst du deren Karte."
+ },
+ "itemName_map_2": {
+  "id": "itemName_map_2",
+  "zh": "圣诞节（2020）",
+  "zht": "聖誕節（2020）",
+  "en": "Christmas (2020)",
+  "ja": "クリスマス（2020）",
+  "de": "Weihnachten (2020)"
+ },
+ "itemDesc_map_2": {
+  "id": "itemDesc_map_2",
+  "zh": "来自2020年的圣诞战场。可在圣诞活动中获得。",
+  "zht": "來自2020年的聖誕戰場。可在聖誕活動中獲得。",
+  "en": "The Christmas map from 2020. Earned in the Christmas event.",
+  "ja": "2020年のクリスマスマップ。クリスマスイベントで獲得できます。",
+  "de": "Die Weihnachtskarte von 2020. Erhältlich im Weihnachtsevent."
+ },
+ "EventTask_80000001": {
+  "id": "EventTask_80000001",
+  "zh": "<color=#FFE3AE>进行<color=#FCAC13> 10 </color>场对战</color>",
+  "zht": "<color=#FFE3AE>進行<color=#FCAC13> 10 </color>場對戰</color>",
+  "en": "<color=#FFE3AE>Play<color=#FCAC13> 10 </color>matches</color>",
+  "ja": "<color=#FFE3AE><color=#FCAC13> 10 </color>回対戦する</color>",
+  "de": "<color=#FFE3AE>Spiele<color=#FCAC13> 10 </color>Spiele</color>"
+ },
+ "EventTask_80000002": {
+  "id": "EventTask_80000002",
+  "zh": "<color=#FFE3AE>赢得<color=#FCAC13> 5 </color>场对战</color>",
+  "zht": "<color=#FFE3AE>贏得<color=#FCAC13> 5 </color>場對戰</color>",
+  "en": "<color=#FFE3AE>Win<color=#FCAC13> 5 </color>matches</color>",
+  "ja": "<color=#FFE3AE><color=#FCAC13> 5 </color>回勝利する</color>",
+  "de": "<color=#FFE3AE>Gewinne<color=#FCAC13> 5 </color>Spiele</color>"
+ },
+ "EventTask_80000003": {
+  "id": "EventTask_80000003",
+  "zh": "<color=#FFE3AE>在<color=#FCAC13> 5 </color>场对战中发送表情</color>",
+  "zht": "<color=#FFE3AE>在<color=#FCAC13> 5 </color>場對戰中發送表情</color>",
+  "en": "<color=#FFE3AE>Send emotes in<color=#FCAC13> 5 </color>matches</color>",
+  "ja": "<color=#FFE3AE><color=#FCAC13> 5 </color>回の対戦でスタンプを送る</color>",
+  "de": "<color=#FFE3AE>Sende Emotes in<color=#FCAC13> 5 </color>Spielen</color>"
+ },
+ "EventTask_80000004": {
+  "id": "EventTask_80000004",
+  "zh": "<color=#FFE3AE>完成以上所有任务</color>",
+  "zht": "<color=#FFE3AE>完成以上所有任務</color>",
+  "en": "<color=#FFE3AE>Complete all the tasks above</color>",
+  "ja": "<color=#FFE3AE>上のタスクをすべて達成する</color>",
+  "de": "<color=#FFE3AE>Schließe alle Aufgaben oben ab</color>"
+ },
+ "UI_Lobby_MyCollecting_Maps": {
+  "id": "UI_Lobby_MyCollecting_Maps",
+  "zh": "战场",
+  "zht": "戰場",
+  "en": "Maps",
+  "ja": "マップ",
+  "de": "Karten"
+ },
+ "UI_Common_Award_Map": {
+  "id": "UI_Common_Award_Map",
+  "zh": "战场",
+  "zht": "戰場",
+  "en": "Map",
+  "ja": "マップ",
+  "de": "Karte"
+ },
+ "UI_Event_Name21": {
+  "id": "UI_Event_Name21",
+  "zh": "炉边圣诞",
+  "zht": "爐邊聖誕",
+  "en": "Fireside Christmas",
+  "ja": "炉辺のクリスマス",
+  "de": "Weihnachten am Kamin"
+ },
+ "Event_21_Part1": {
+  "id": "Event_21_Part1",
+  "zh": "<color=#F2B27E>外面下着雪，炉火正旺~ 我把整张战斗桌都装饰好了！一起过节吧，节后它就归你了~</color>",
+  "zht": "<color=#F2B27E>外面下著雪，爐火正旺~ 我把整張戰鬥桌都裝飾好了！一起過節吧，節後它就歸你了~</color>",
+  "en": "<color=#F2B27E>Snow outside, a crackling fire inside~ I've decorated the whole battle table! Celebrate with me and it's yours to keep~</color>",
+  "ja": "<color=#F2B27E>外は雪、中では暖炉がぱちぱち〜。バトルテーブルを飾りつけたの！一緒に祝ってくれたら、あなたにあげるわ〜</color>",
+  "de": "<color=#F2B27E>Draußen Schnee, drinnen knistert das Feuer~ Der Kampftisch ist geschmückt! Feiere mit mir, dann gehört er dir~</color>"
+ },
+ "Event_21_Title": {
+  "id": "Event_21_Title",
+  "zh": "Assets/HotRes/SglPic/SglPic_Event/SglPic_Event_Title0021_en.png",
+  "zht": "Assets/HotRes/SglPic/SglPic_Event/SglPic_Event_Title0021_en.png",
+  "en": "Assets/HotRes/SglPic/SglPic_Event/SglPic_Event_Title0021_en.png",
+  "ja": "Assets/HotRes/SglPic/SglPic_Event/SglPic_Event_Title0021_ja.png",
+  "de": "Assets/HotRes/SglPic/SglPic_Event/SglPic_Event_Title0021_de.png"
+ },
+ "Event_21_AddIcon": {
+  "id": "Event_21_AddIcon",
+  "zh": "Assets/HotRes/SglPic/SglPic_Event/SglPic_Event_MainAD0021_en.png",
+  "zht": "Assets/HotRes/SglPic/SglPic_Event/SglPic_Event_MainAD0021_en.png",
+  "en": "Assets/HotRes/SglPic/SglPic_Event/SglPic_Event_MainAD0021_en.png",
+  "ja": "Assets/HotRes/SglPic/SglPic_Event/SglPic_Event_MainAD0021_ja.png",
+  "de": "Assets/HotRes/SglPic/SglPic_Event/SglPic_Event_MainAD0021_de.png"
+ },
+ "Event_21_Floor": {
+  "id": "Event_21_Floor",
+  "zh": "Assets/HotRes/SglPic/SglPic_Event/SglPic_Event_Floor_0021.png",
+  "zht": "Assets/HotRes/SglPic/SglPic_Event/SglPic_Event_Floor_0021.png",
+  "en": "Assets/HotRes/SglPic/SglPic_Event/SglPic_Event_Floor_0021.png",
+  "ja": "Assets/HotRes/SglPic/SglPic_Event/SglPic_Event_Floor_0021.png",
+  "de": "Assets/HotRes/SglPic/SglPic_Event/SglPic_Event_Floor_0021.png"
  }
 }

@@ -193,22 +193,20 @@ namespace Game.UI.Logic
 
 		public void InitBattleBg()
 		{
-			foreach (KeyValuePair<int, Cfg_BattleScene_JsonData> item in (Singleton<CfgMgr>.Ref().GetFile("Cfg_BattleScene_Json.json") as Cfg_BattleScene_JsonReader).DataInFile)
+			// REVIVAL: the battle's own map (BattleMaps) instead of always the table's active row
+			Cfg_BattleScene_JsonData scene = Revival.Game.BattleMaps.Scene();
+			if (scene == null)
 			{
-				if (item.Value.isActive == 1)
-				{
-					string scene_path = item.Value.scene_path;
-					string sceneCurtain_path = item.Value.sceneCurtain_path;
-					_audioIDs = item.Value.audio_id;
-					string abName = scene_path.Substring(0, scene_path.LastIndexOf('/')) + AssetBundleModel.AssetBundleSuffix;
-					AssetBundleManager.Instance.LoadAssetBundle(abName);
-					GameObject gameObject = AssetBundleManager.Instance.LoadPrefabNotPool<GameObject>(scene_path);
-					gameObject.transform.SetParent(sceneObjRoot.transform, false);
-					Transform transform = gameObject.transform.Find("Location");
-					AssetBundleManager.Instance.LoadPrefabNotPool<GameObject>(sceneCurtain_path).transform.SetParent(transform.transform, false);
-					break;
-				}
+				return;
 			}
+			string scene_path = scene.scene_path;
+			_audioIDs = scene.audio_id;
+			string abName = scene_path.Substring(0, scene_path.LastIndexOf('/')) + AssetBundleModel.AssetBundleSuffix;
+			AssetBundleManager.Instance.LoadAssetBundle(abName);
+			GameObject gameObject = AssetBundleManager.Instance.LoadPrefabNotPool<GameObject>(scene_path);
+			gameObject.transform.SetParent(sceneObjRoot.transform, false);
+			Transform transform = gameObject.transform.Find("Location");
+			AssetBundleManager.Instance.LoadPrefabNotPool<GameObject>(scene.sceneCurtain_path).transform.SetParent(transform.transform, false);
 		}
 
 		public void InitMusic()

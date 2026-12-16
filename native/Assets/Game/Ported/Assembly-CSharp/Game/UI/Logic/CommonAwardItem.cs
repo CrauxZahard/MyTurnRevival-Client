@@ -162,6 +162,11 @@ namespace Game.UI.Logic
 			{
 				SetAvatarData(itemJsonData.GetItemType(), sprite);
 			}
+			else if (itemType == ItemType.Map)
+			{
+				ImgIcon.sprite = sprite; // REVIVAL: the square icon
+				ImgIcon.rectTransform.sizeDelta = new Vector2(150f, 150f);
+			}
 			else
 			{
 				ImgIcon.sprite = sprite;
@@ -244,6 +249,8 @@ namespace Game.UI.Logic
 				return LanguageMgr.LanguageUI("UI_Common_Award_Tip04");
 			case ItemType.Monument:
 				return LanguageMgr.LanguageUI("UI_Common_Award_Tip05");
+			case ItemType.Map: // REVIVAL
+				return LanguageMgr.LanguageUI("UI_Common_Award_Map");
 			default:
 				return "";
 			}

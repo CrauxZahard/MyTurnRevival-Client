@@ -439,6 +439,7 @@ namespace Game.Model
 				case ItemType.FlashCard:
 				case ItemType.Avatar:
 				case ItemType.AvatarFrame:
+				case ItemType.Map: // REVIVAL
 					flag = true;
 					break;
 				case ItemType.Coin:

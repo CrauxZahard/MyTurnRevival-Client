@@ -682,8 +682,10 @@ def _import():
     print(f'fonts: badge characters added to {native_fonts.patch_fonts(NATIVE / "Assets")} font(s)')
 
     # 6e. English hero voices (the 0.7 English APK's recordings): clips + their bundles
+    import native_pictures
     import native_voice_en
     native_voice_en.install(bundle_map)
+    native_pictures.install(bundle_map)
 
     # 7. bundle map for NativeBuild: only files that are still there (package shaders replace some), each asset in one
     #    bundle (bundles of the original share a few assets, e.g. TMP shaders; Unity allows one bundle per asset)
