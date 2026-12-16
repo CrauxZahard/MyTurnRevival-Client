@@ -5,3 +5,4 @@
 
 # shell scripts must keep LF (they run on Linux)
 *.sh text eol=lf
+*.blend filter=lfs diff=lfs merge=lfs -text
