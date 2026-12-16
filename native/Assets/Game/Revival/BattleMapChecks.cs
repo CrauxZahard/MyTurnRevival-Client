@@ -44,6 +44,7 @@ namespace Revival.Game.Battle
                 else PlayerPrefs.DeleteKey(BattleMaps.PrefsKey);
                 PlayerPrefs.Save();
             }
+            PaintingShipsAtFullSize();
             Previews();
             Debug.Log("battle map checks: passed");
         }
@@ -64,6 +65,23 @@ namespace Revival.Game.Battle
                 if (m.Id == "christmas_stage") IsThePainting(shot);
                 Object.DestroyImmediate(shot);
             }
+        }
+
+        // The build's compression pass keeps each platform's size limit, and the GPU block formats need sides that are
+        // multiples of 4: without both, the painting ships scaled down.
+        static void PaintingShipsAtFullSize()
+        {
+            const string path = "Assets/hotres/battleground/battleground_christmasstage/plate.png";
+            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+            foreach (string platform in new[] { "Standalone", "Android" })
+            {
+                TextureImporterPlatformSettings s = importer.GetPlatformTextureSettings(platform);
+                if (!s.overridden || s.maxTextureSize < 2232) Fail($"battle maps: the stage painting is limited to {s.maxTextureSize} on {platform}");
+            }
+            var plate = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if (plate.width < 2232 || plate.height < 1281 || plate.width % 4 != 0 || plate.height % 4 != 0)
+                Fail($"battle maps: the stage painting imports as {plate.width}x{plate.height} {plate.format}");
+            Debug.Log($"battle maps: stage painting {plate.width}x{plate.height} {plate.format}");
         }
 
         static void IsThePainting(Texture2D shot)

@@ -35,7 +35,7 @@ namespace Revival.Pipeline
             if (Directory.Exists(store))
                 foreach (string f in Directory.GetFiles(store)) File.Copy(f, full + "/" + Path.GetFileName(f), true);
             File.Copy(source + "/Board.shader", full + "/Board.shader", true);
-            File.Copy(source + "/plate.png", full + "/plate.png", true);
+            Vector2Int size = SavePlate(source + "/plate.png", full + "/plate.png");
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
 
             var importer = (TextureImporter)AssetImporter.GetAtPath(folder + "/plate.png");
@@ -43,6 +43,18 @@ namespace Revival.Pipeline
             importer.wrapMode = TextureWrapMode.Clamp;
             importer.npotScale = TextureImporterNPOTScale.None;
             importer.maxTextureSize = 4096;
+            // NativeBuild's compression pass keeps each platform's own size limit (2048 unless set here); these are the settings
+            // it wants, so it leaves them alone
+            foreach (string platform in new[] { "Standalone", "Android" })
+            {
+                TextureImporterPlatformSettings s = importer.GetPlatformTextureSettings(platform);
+                s.overridden = true;
+                s.maxTextureSize = 4096;
+                s.crunchedCompression = true;
+                s.compressionQuality = 50;
+                if (platform == "Standalone") s.format = TextureImporterFormat.DXT1;   // the painting is opaque
+                importer.SetPlatformTextureSettings(s);
+            }
             importer.SaveAndReimport();
 
             Shader shader = AssetDatabase.LoadAssetAtPath<Shader>(folder + "/Board.shader");
@@ -81,11 +93,31 @@ namespace Revival.Pipeline
             }
             AssetDatabase.SaveAssets();
 
-            Check(folder + "/" + name + ".prefab", plate);
+            Check(folder + "/" + name + ".prefab", plate, size);
 
             Directory.CreateDirectory(store);
             foreach (string f in Directory.GetFiles(full)) File.Copy(f, store + "/" + Path.GetFileName(f), true);
             Pipe.Log($"stage board {name}: {Directory.GetFiles(store).Length} files -> {store}");
+        }
+
+        // The painting with its sides rounded up to multiples of 4 (DXT and ETC need that; the meshes' UVs are fractions of
+        // the picture, so the few resampled pixels change nothing on screen).
+        static Vector2Int SavePlate(string from, string to)
+        {
+            var source = new Texture2D(2, 2);
+            source.LoadImage(File.ReadAllBytes(from));
+            source.wrapMode = TextureWrapMode.Clamp;
+            var size = new Vector2Int((source.width + 3) / 4 * 4, (source.height + 3) / 4 * 4);
+            var pixels = new Color[size.x * size.y];
+            for (int y = 0; y < size.y; y++)
+                for (int x = 0; x < size.x; x++)
+                    pixels[y * size.x + x] = source.GetPixelBilinear((x + 0.5f) / size.x, (y + 0.5f) / size.y);
+            var plate = new Texture2D(size.x, size.y, TextureFormat.RGB24, false);
+            plate.SetPixels(pixels);
+            File.WriteAllBytes(to, plate.EncodeToPNG());
+            UnityEngine.Object.DestroyImmediate(source);
+            UnityEngine.Object.DestroyImmediate(plate);
+            return size;
         }
 
         static Mesh SaveMesh(JObj part, string path)
@@ -114,7 +146,7 @@ namespace Revival.Pipeline
 
         static float F(object number) => Convert.ToSingle(number);
 
-        static void Check(string prefabPath, Texture2D plate)
+        static void Check(string prefabPath, Texture2D plate, Vector2Int size)
         {
             GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
             if (prefab == null) Pipe.Fail(prefabPath + ": no prefab");
@@ -124,7 +156,7 @@ namespace Revival.Pipeline
             foreach (MeshRenderer r in renderers)
                 if (r.sharedMaterial == null || !r.sharedMaterial.HasProperty("_Color") || r.sharedMaterial.mainTexture == null)
                     Pipe.Fail(prefabPath + ": " + r.name + " material without _Color or picture");
-            if (plate.width != 2232 || plate.height != 1281) Pipe.Fail($"plate is {plate.width}x{plate.height}, want 2232x1281");
+            if (plate.width != size.x || plate.height != size.y) Pipe.Fail($"plate is {plate.width}x{plate.height}, want {size.x}x{size.y}");
         }
     }
 }
