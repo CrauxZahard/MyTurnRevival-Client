@@ -18,10 +18,15 @@ namespace Revival.Game.Battle
         const string MapsName = "RevivalBattleMaps";
         const string EmojiTab = "Toggle_1";
 
-        const float TileW = 280f, TileH = 200f, Gap = 14f, PictureW = 264f, PictureH = 148.5f;
+        // The card back frame art (163x285): its borders, the taller bottom one holding the name plate, and the plate's middle.
+        const float FrameSide = 6f, FrameTop = 9f, FrameBottom = 49f, PlateMiddle = 26f;
+        // the picture fills the frame's window, 16:9 like the previews
+        const float PictureW = 268f, PictureH = PictureW * 9f / 16f, Gap = 14f;
+        const float TileW = PictureW + 2f * FrameSide, TileH = PictureH + FrameTop + FrameBottom;
         const int PerRow = 3;
 
         GameObject _maps;
+        Sprite _frame;
         readonly List<RenderTexture> _pictures = new List<RenderTexture>();
         readonly Dictionary<string, GameObject> _marks = new Dictionary<string, GameObject>();
 
@@ -176,10 +181,26 @@ namespace Revival.Game.Battle
                 _marks[map.Id] = highlight.gameObject;
             }
 
+            // the frame art is portrait: stretched whole, its borders would distort, so it is sliced
+            Image back = tile.GetComponent<Image>();
+            if (_frame == null && back.sprite != null)
+            {
+                Sprite art = back.sprite;
+                _frame = Sprite.Create(art.texture, art.textureRect, new Vector2(0.5f, 0.5f), art.pixelsPerUnit, 0,
+                    SpriteMeshType.FullRect, new Vector4(FrameSide, FrameBottom, FrameSide, FrameTop));
+            }
+            back.sprite = _frame;
+            back.type = Image.Type.Sliced;
+
             Text title = tile.GetComponentsInChildren<Text>(true).FirstOrDefault();
             if (title != null)
             {
-                title.rectTransform.sizeDelta = new Vector2(2f * PictureW, title.rectTransform.sizeDelta.y);   // drawn at half scale
+                RectTransform nt = title.rectTransform;
+                nt.anchorMin = nt.anchorMax = new Vector2(0.5f, 0f);
+                nt.pivot = new Vector2(0.5f, 0.5f);
+                nt.anchoredPosition = new Vector2(0f, PlateMiddle);
+                nt.sizeDelta = new Vector2(2f * PictureW, nt.sizeDelta.y);   // drawn at half scale
+                title.alignment = TextAnchor.MiddleCenter;
                 title.text = map.Title;
             }
 
@@ -189,7 +210,7 @@ namespace Revival.Game.Battle
             pt.SetParent(rt, false);
             pt.SetAsFirstSibling();   // under the highlight
             pt.anchorMin = pt.anchorMax = pt.pivot = new Vector2(0.5f, 1f);
-            pt.anchoredPosition = new Vector2(0f, -8f);
+            pt.anchoredPosition = new Vector2(0f, -FrameTop);
             pt.sizeDelta = new Vector2(PictureW, PictureH);
             var picture = frame.AddComponent<RawImage>();
             picture.color = Color.black;
@@ -250,6 +271,11 @@ namespace Revival.Game.Battle
                 UnityEngine.Object.Destroy(picture);
             }
             _pictures.Clear();
+            if (_frame != null)
+            {
+                UnityEngine.Object.Destroy(_frame);
+                _frame = null;
+            }
         }
 
         // Removes a copied object's scripts, keeping what draws it. Last added first: later ones may require earlier ones.
