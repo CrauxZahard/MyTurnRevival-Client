@@ -199,7 +199,7 @@
   "id": 14,
   "order": 14,
   "defaultPossess": 0,
-  "tips_language": "lockTip_star_1600",
+  "tips_language": "lockTip_none",
   "cardBack": "Assets/HotRes/SglPic/SglPic_CardBack/SglPic_CardBack_014.png",
   "cardLibrary": "Assets/HotRes/SglPic/SglPic_CardLibrary/SglPic_CardLibrary_014.png",
   "activeItem": 121014,

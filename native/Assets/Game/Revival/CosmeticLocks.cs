@@ -1,6 +1,7 @@
 // REVIVAL: cosmetics the player does not have are shown too: gray, with a lock, after the owned ones. Card backs, monuments and maps in the
-// Cosmetics window (the original left them out; a tap says where they come from, Cfg tips from tools/content_lock_tips.py) and a
-// hero's skins (listed since the first port, but the original's lock was never put into that prefab). Not the emotes.
+// Cosmetics window and the portrait frames of the profile (the original left them out; a tap says where they come from, the tips are
+// from tools/content_lock_tips.py), and a hero's skins (listed since the first port, but the original's lock was never put into
+// that prefab). Not the emotes, and not the portraits: there are hundreds.
 using Game.Manager;
 using Tools;
 using UnityEngine;

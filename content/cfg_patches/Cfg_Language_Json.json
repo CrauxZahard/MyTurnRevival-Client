@@ -1725,14 +1725,6 @@
   "ja": "7月のロイヤルパス報酬",
   "de": "Belohnung im Premium-Set, Juli"
  },
- "lockTip_star_1600": {
-  "id": "lockTip_star_1600",
-  "zh": "星辰之路奖励：1,600颗星",
-  "zht": "星辰之路獎勵：1,600顆星",
-  "en": "Star Road reward at 1,600 stars",
-  "ja": "星辰の道の報酬：星1,600個",
-  "de": "Sternenpfad-Belohnung bei 1,600 Sternen"
- },
  "lockTip_none": {
   "id": "lockTip_none",
   "zh": "暂未开放",
@@ -1749,76 +1741,124 @@
   "ja": "8月のロイヤルパス報酬",
   "de": "Belohnung im Premium-Set, August"
  },
- "lockTip_rank_9": {
-  "id": "lockTip_rank_9",
-  "zh": "9月标准模式段位宝箱：璀璨钻石",
-  "zht": "9月標準模式段位寶箱：璀璨鑽石",
-  "en": "Standard Rank chest in September: Brilliant Diamond",
-  "ja": "9月のスタンダードのランク宝箱：輝くダイヤモンド",
-  "de": "Standard-Rangtruhe im September: Strahlender Diamant"
+ "lockTip_rank5_9": {
+  "id": "lockTip_rank5_9",
+  "zh": "9月排位赛段位宝箱：璀璨钻石",
+  "zht": "9月排位賽段位寶箱：璀璨鑽石",
+  "en": "Rank chest in September: Brilliant Diamond in Ranked",
+  "ja": "9月のランクマッチのランク宝箱：輝くダイヤモンド",
+  "de": "Rangtruhe im September: Strahlender Diamant in der Rangliste"
  },
- "lockTip_rank_10": {
-  "id": "lockTip_rank_10",
-  "zh": "10月标准模式段位宝箱：璀璨钻石",
-  "zht": "10月標準模式段位寶箱：璀璨鑽石",
-  "en": "Standard Rank chest in October: Brilliant Diamond",
-  "ja": "10月のスタンダードのランク宝箱：輝くダイヤモンド",
-  "de": "Standard-Rangtruhe im Oktober: Strahlender Diamant"
+ "lockTip_rank5_10": {
+  "id": "lockTip_rank5_10",
+  "zh": "10月排位赛段位宝箱：璀璨钻石",
+  "zht": "10月排位賽段位寶箱：璀璨鑽石",
+  "en": "Rank chest in October: Brilliant Diamond in Ranked",
+  "ja": "10月のランクマッチのランク宝箱：輝くダイヤモンド",
+  "de": "Rangtruhe im Oktober: Strahlender Diamant in der Rangliste"
  },
- "lockTip_rank_3": {
-  "id": "lockTip_rank_3",
-  "zh": "3月标准模式段位宝箱：璀璨钻石",
-  "zht": "3月標準模式段位寶箱：璀璨鑽石",
-  "en": "Standard Rank chest in March: Brilliant Diamond",
-  "ja": "3月のスタンダードのランク宝箱：輝くダイヤモンド",
-  "de": "Standard-Rangtruhe im März: Strahlender Diamant"
+ "lockTip_rank5_3": {
+  "id": "lockTip_rank5_3",
+  "zh": "3月排位赛段位宝箱：璀璨钻石",
+  "zht": "3月排位賽段位寶箱：璀璨鑽石",
+  "en": "Rank chest in March: Brilliant Diamond in Ranked",
+  "ja": "3月のランクマッチのランク宝箱：輝くダイヤモンド",
+  "de": "Rangtruhe im März: Strahlender Diamant in der Rangliste"
  },
- "lockTip_rank_2": {
-  "id": "lockTip_rank_2",
-  "zh": "2月标准模式段位宝箱：璀璨钻石",
-  "zht": "2月標準模式段位寶箱：璀璨鑽石",
-  "en": "Standard Rank chest in February: Brilliant Diamond",
-  "ja": "2月のスタンダードのランク宝箱：輝くダイヤモンド",
-  "de": "Standard-Rangtruhe im Februar: Strahlender Diamant"
+ "lockTip_rank5_2": {
+  "id": "lockTip_rank5_2",
+  "zh": "2月排位赛段位宝箱：璀璨钻石",
+  "zht": "2月排位賽段位寶箱：璀璨鑽石",
+  "en": "Rank chest in February: Brilliant Diamond in Ranked",
+  "ja": "2月のランクマッチのランク宝箱：輝くダイヤモンド",
+  "de": "Rangtruhe im Februar: Strahlender Diamant in der Rangliste"
  },
- "lockTip_rank_1": {
-  "id": "lockTip_rank_1",
-  "zh": "1月标准模式段位宝箱：璀璨钻石",
-  "zht": "1月標準模式段位寶箱：璀璨鑽石",
-  "en": "Standard Rank chest in January: Brilliant Diamond",
-  "ja": "1月のスタンダードのランク宝箱：輝くダイヤモンド",
-  "de": "Standard-Rangtruhe im Januar: Strahlender Diamant"
+ "lockTip_rank5_1": {
+  "id": "lockTip_rank5_1",
+  "zh": "1月排位赛段位宝箱：璀璨钻石",
+  "zht": "1月排位賽段位寶箱：璀璨鑽石",
+  "en": "Rank chest in January: Brilliant Diamond in Ranked",
+  "ja": "1月のランクマッチのランク宝箱：輝くダイヤモンド",
+  "de": "Rangtruhe im Januar: Strahlender Diamant in der Rangliste"
  },
- "lockTip_rank_11": {
-  "id": "lockTip_rank_11",
-  "zh": "11月标准模式段位宝箱：璀璨钻石",
-  "zht": "11月標準模式段位寶箱：璀璨鑽石",
-  "en": "Standard Rank chest in November: Brilliant Diamond",
-  "ja": "11月のスタンダードのランク宝箱：輝くダイヤモンド",
-  "de": "Standard-Rangtruhe im November: Strahlender Diamant"
+ "lockTip_rank5_11": {
+  "id": "lockTip_rank5_11",
+  "zh": "11月排位赛段位宝箱：璀璨钻石",
+  "zht": "11月排位賽段位寶箱：璀璨鑽石",
+  "en": "Rank chest in November: Brilliant Diamond in Ranked",
+  "ja": "11月のランクマッチのランク宝箱：輝くダイヤモンド",
+  "de": "Rangtruhe im November: Strahlender Diamant in der Rangliste"
  },
- "lockTip_rank_12": {
-  "id": "lockTip_rank_12",
-  "zh": "12月标准模式段位宝箱：璀璨钻石",
-  "zht": "12月標準模式段位寶箱：璀璨鑽石",
-  "en": "Standard Rank chest in December: Brilliant Diamond",
-  "ja": "12月のスタンダードのランク宝箱：輝くダイヤモンド",
-  "de": "Standard-Rangtruhe im Dezember: Strahlender Diamant"
+ "lockTip_rank5_12": {
+  "id": "lockTip_rank5_12",
+  "zh": "12月排位赛段位宝箱：璀璨钻石",
+  "zht": "12月排位賽段位寶箱：璀璨鑽石",
+  "en": "Rank chest in December: Brilliant Diamond in Ranked",
+  "ja": "12月のランクマッチのランク宝箱：輝くダイヤモンド",
+  "de": "Rangtruhe im Dezember: Strahlender Diamant in der Rangliste"
  },
- "lockTip_event": {
-  "id": "lockTip_event",
-  "zh": "活动奖励",
-  "zht": "活動獎勵",
-  "en": "Event reward",
-  "ja": "イベント報酬",
-  "de": "Event-Belohnung"
+ "lockTip_event_10": {
+  "id": "lockTip_event_10",
+  "zh": "活动奖励：兰夜会佳期",
+  "zht": "活動獎勵：蘭夜會佳期",
+  "en": "Event reward: Starry Night Rendezvous",
+  "ja": "イベント報酬：七夕の逢瀬",
+  "de": "Event-Belohnung: Stelldichein der Sterne"
  },
- "lockTip_star_15500": {
-  "id": "lockTip_star_15500",
-  "zh": "星辰之路奖励：15,500颗星",
-  "zht": "星辰之路獎勵：15,500顆星",
-  "en": "Star Road reward at 15,500 stars",
-  "ja": "星辰の道の報酬：星15,500個",
-  "de": "Sternenpfad-Belohnung bei 15,500 Sternen"
+ "lockTip_rank7_9": {
+  "id": "lockTip_rank7_9",
+  "zh": "9月轮选模式段位宝箱：璀璨钻石",
+  "zht": "9月巔峰聯賽段位寶箱：璀璨鑽石",
+  "en": "Rank chest in September: Brilliant Diamond in Draft",
+  "ja": "9月のドラフトのランク宝箱：輝くダイヤモンド",
+  "de": "Rangtruhe im September: Strahlender Diamant im Draft"
+ },
+ "lockTip_rank7_10": {
+  "id": "lockTip_rank7_10",
+  "zh": "10月轮选模式段位宝箱：璀璨钻石",
+  "zht": "10月巔峰聯賽段位寶箱：璀璨鑽石",
+  "en": "Rank chest in October: Brilliant Diamond in Draft",
+  "ja": "10月のドラフトのランク宝箱：輝くダイヤモンド",
+  "de": "Rangtruhe im Oktober: Strahlender Diamant im Draft"
+ },
+ "lockTip_rank7_3": {
+  "id": "lockTip_rank7_3",
+  "zh": "3月轮选模式段位宝箱：璀璨钻石",
+  "zht": "3月巔峰聯賽段位寶箱：璀璨鑽石",
+  "en": "Rank chest in March: Brilliant Diamond in Draft",
+  "ja": "3月のドラフトのランク宝箱：輝くダイヤモンド",
+  "de": "Rangtruhe im März: Strahlender Diamant im Draft"
+ },
+ "lockTip_rank7_2": {
+  "id": "lockTip_rank7_2",
+  "zh": "2月轮选模式段位宝箱：璀璨钻石",
+  "zht": "2月巔峰聯賽段位寶箱：璀璨鑽石",
+  "en": "Rank chest in February: Brilliant Diamond in Draft",
+  "ja": "2月のドラフトのランク宝箱：輝くダイヤモンド",
+  "de": "Rangtruhe im Februar: Strahlender Diamant im Draft"
+ },
+ "lockTip_rank7_1": {
+  "id": "lockTip_rank7_1",
+  "zh": "1月轮选模式段位宝箱：璀璨钻石",
+  "zht": "1月巔峰聯賽段位寶箱：璀璨鑽石",
+  "en": "Rank chest in January: Brilliant Diamond in Draft",
+  "ja": "1月のドラフトのランク宝箱：輝くダイヤモンド",
+  "de": "Rangtruhe im Januar: Strahlender Diamant im Draft"
+ },
+ "lockTip_rank7_11": {
+  "id": "lockTip_rank7_11",
+  "zh": "11月轮选模式段位宝箱：璀璨钻石",
+  "zht": "11月巔峰聯賽段位寶箱：璀璨鑽石",
+  "en": "Rank chest in November: Brilliant Diamond in Draft",
+  "ja": "11月のドラフトのランク宝箱：輝くダイヤモンド",
+  "de": "Rangtruhe im November: Strahlender Diamant im Draft"
+ },
+ "lockTip_rank7_12": {
+  "id": "lockTip_rank7_12",
+  "zh": "12月轮选模式段位宝箱：璀璨钻石",
+  "zht": "12月巔峰聯賽段位寶箱：璀璨鑽石",
+  "en": "Rank chest in December: Brilliant Diamond in Draft",
+  "ja": "12月のドラフトのランク宝箱：輝くダイヤモンド",
+  "de": "Rangtruhe im Dezember: Strahlender Diamant im Draft"
  }
 }
