@@ -1,4 +1,4 @@
-// REVIVAL: the "Map" button on the "My decks" team screen and its popup: a picture of each battle map, the chosen one marked.
+// REVIVAL: the "Battle map" entry on the Cosmetics page and its popup: a picture of each battle map, the chosen one marked.
 // The choice (BattleMaps) applies from the next battle.
 using System;
 using System.Collections.Generic;
@@ -12,12 +12,11 @@ namespace Revival.Game.Battle
     [RevivalModule(Order = 210)]
     public sealed class BattleMapPicker : RevivalModule
     {
-        const string Screen = "UI_Lobby_ChooseLineUp_Prefab";   // "My decks", also shown before a battle
+        const string Screen = "UI_Lobby_MyCollecting_Prefab";   // Collection -> Cosmetics
         const string ButtonName = "RevivalBattleMapButton";
         const string PopupName = "RevivalBattleMaps";
         const string PopupSprite = "Assets/HotRes/UI/UI_Common/UI_Common_Popup01.png";
         const string CloseSprite = "Assets/HotRes/UI/UI_Common/UI_Common_Window/UI_Common_NewCloseBTN.png";
-        const string YellowSprite = "Assets/HotRes/UI/UI_Common/UI_Common_Window/UI_Common_YellowBTN.png";
 
         const float CardW = 232f, CardH = 131f, Gap = 14f;
         static readonly Color Brown = new Color(0.42f, 0.24f, 0.12f, 1f);
@@ -45,22 +44,54 @@ namespace Revival.Game.Battle
             Close();
         }
 
+        // A fourth entry under the dialog's tabs (Card backs, Emotes, Monuments), drawn like them. It opens the popup
+        // instead of switching the list, so it is not part of their toggle group.
         void OnScreen(string name, GameObject screen)
         {
-            Transform canvas = screen.transform.Find("UICanvas");
-            Transform parent = canvas != null ? canvas : screen.transform;
-            if (parent.Find(ButtonName) != null)
+            Transform panel = screen.transform.Find("Panel/Background");
+            var tabs = panel != null ? panel.Find("ToggleGroup") as RectTransform : null;
+            if (tabs == null || tabs.childCount == 0)
+            {
+                RevivalUI.Log("BattleMapPicker", "no tabs on " + name);
+                return;
+            }
+            if (panel.Find(ButtonName) != null)
             {
                 return;
             }
-            Text any = screen.GetComponentInChildren<Text>(true);
-            if (any != null)
+            var last = (RectTransform)tabs.GetChild(tabs.childCount - 1);
+            var look = last.Find("Background");
+            var title = last.GetComponentInChildren<Text>(true);
+            if (look == null || title == null)
             {
-                _font = any.font;
+                RevivalUI.Log("BattleMapPicker", "the tabs of " + name + " changed");
+                return;
             }
-            RectTransform rt = Box(parent, ButtonName, new Vector2(1f, 1f), new Vector2(-6f, -96f), new Vector2(110f, 56f));
-            Press(rt.gameObject, Picture(rt.gameObject, Sprite(YellowSprite), Color.white), Open);
-            Label(rt, "Map", 28, Brown, new Vector2(0f, 2f), new Vector2(110f, 56f));
+            _font = title.font;
+
+            RectTransform rt = Box(panel, ButtonName, tabs.anchorMin, Vector2.zero, last.rect.size);
+            rt.pivot = tabs.pivot;
+            rt.anchoredPosition = tabs.anchoredPosition - new Vector2(0f, tabs.childCount * last.rect.height);
+
+            GameObject back = UnityEngine.Object.Instantiate(look.gameObject, rt, false);
+            var chosen = back.transform.Find("Checkmark");
+            if (chosen != null)
+            {
+                chosen.gameObject.SetActive(false);
+            }
+
+            Text label = UnityEngine.Object.Instantiate(title.gameObject, rt, false).GetComponent<Text>();
+            foreach (var other in label.GetComponents<MonoBehaviour>())
+            {
+                if (!(other is Graphic))
+                {
+                    UnityEngine.Object.DestroyImmediate(other);   // the translator would put the copied tab's word back
+                }
+            }
+            label.text = "Battle map";
+            label.raycastTarget = false;
+
+            Press(rt.gameObject, back.GetComponent<Image>(), Open);
         }
 
         void Open()
