@@ -702,7 +702,9 @@ namespace Game.Controller
 			if (team != null)
 			{
 				int num = team.CardNum - 1;
-				if (num >= 0)
+				// REVIVAL: never below the server's count. CardLibEvent has the number after the draw, so counting every new card down
+				// from it took them off twice, and cards that were created instead of drawn as well (3 cards left showed 0).
+				if (num >= team.CardLibraryNum)
 				{
 					team.CardNum = num;
 					UITools.DispatchMessage("RoleEvent.UpdateUIState");

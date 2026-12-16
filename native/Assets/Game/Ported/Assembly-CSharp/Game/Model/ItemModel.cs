@@ -342,6 +342,19 @@ namespace Game.Model
 			return list;
 		}
 
+		/// <summary>REVIVAL: a hero or gear card is owned when the hero / gear is (as AchieveTaskModel.GetMultiSelectAwardItems and the
+		/// server's ownsItem). The original asked for the card's entry in the bag, which is gone once the copies are used up: the Madust
+		/// list had only 38 of a player's 50 heroes.</summary>
+		private bool OwnsCard(int itemId)
+		{
+			Cfg_Item_JsonData config = Cfg_Item_JsonReader.GetConfig(itemId);
+			if (config != null && (config.GetItemType() == ItemType.Hero || config.GetItemType() == ItemType.Equip))
+			{
+				return Singleton<CardModel>.Ref().GetActiveBaseCardByItemID(itemId) != null;
+			}
+			return GetItem(itemId) != null;
+		}
+
 		public RepeatedField<ItemRecord> GetTargetedItems(int itemId, int itemNum)
 		{
 			int result = 0;
@@ -370,7 +383,7 @@ namespace Game.Model
 			for (int i = 0; i < selectAwards.Count; i++)
 			{
 				Cfg_SelectAward_JsonData cfg = selectAwards[i];
-				Item item = GetItem(cfg.itemId);
+				bool owned = OwnsCard(cfg.itemId);
 				int num = cfg.itemNum;
 				if (itemNum != -1)
 				{
@@ -381,11 +394,11 @@ namespace Game.Model
 					continue;
 				}
 				// ownFilter 1: only while not owned, 2: only while owned
-				if (item != null ? cfg.ownFilter == 1 : cfg.ownFilter == 2)
+				if (owned ? cfg.ownFilter == 1 : cfg.ownFilter == 2)
 				{
 					continue;
 				}
-				if (cfg.needOwnItem >= 1 && GetItem(cfg.needOwnItem) == null)
+				if (cfg.needOwnItem >= 1 && !OwnsCard(cfg.needOwnItem))
 				{
 					continue;
 				}
