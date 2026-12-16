@@ -55,7 +55,7 @@ namespace Revival.Game
 
         // ---------------------------------------------------------------- Cosmetics window
 
-        /// <summary>The player's own maps and the default one, as the other tabs list only what one owns.</summary>
+        /// <summary>All maps: the player's own and the default one to pick, the others locked (CosmeticLocks).</summary>
         public static List<CollectingModel.CollectingItem> List()
         {
             var list = new List<CollectingModel.CollectingItem>();
@@ -63,9 +63,10 @@ namespace Revival.Game
             foreach (Cfg_Item_JsonData cfg in (Singleton<CfgMgr>.Ref().GetFile("Cfg_Item_Json.json") as Cfg_Item_JsonReader).DataInFile.Values)
             {
                 if (cfg.GetItemType() != ItemType.Map) continue;
-                if (cfg.itemId != DefaultItem && !owned.Contains(cfg.para1)) continue;
+                bool mine = cfg.itemId == DefaultItem || owned.Contains(cfg.para1);
+                if (!mine && !Singleton<TimeTools>.Ref().IsEqualOrGreaterThan(cfg.beginDate)) continue;
                 list.Add(new CollectingModel.CollectingItem(cfg.itemId, cfg.itemName, cfg.icon2, cfg.itemUnlock, 0, 0, 0, 0, null, cfg.itemId,
-                    cfg.itemId, 0, CollectingStatus.Activated));
+                    cfg.itemId, 0, mine ? CollectingStatus.Activated : CollectingStatus.Locked));
             }
             list.Sort(CollectingModel.Sort);
             return list;

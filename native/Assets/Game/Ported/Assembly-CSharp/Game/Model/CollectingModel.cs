@@ -584,11 +584,8 @@ namespace Game.Model
 				}
 				else
 				{
-					if (!Singleton<TimeTools>.Ref().IsEqualOrGreaterThan(cfg.beginPurchase))
-					{
-						continue;
-					}
-					status = CollectingStatus.Unlocked;
+					// REVIVAL: shown locked; the original left out what is not for sale yet
+					status = Singleton<TimeTools>.Ref().IsEqualOrGreaterThan(cfg.beginPurchase) ? CollectingStatus.Unlocked : CollectingStatus.Locked;
 				}
 				Cfg_Item_JsonData activeItemConfig = GetItemConfig(itemReader, cfg.activeItem);
 				Cfg_Item_JsonData consumeItemConfig = GetItemConfig(itemReader, cfg.resourceType2);
@@ -638,11 +635,8 @@ namespace Game.Model
 				}
 				else
 				{
-					if (!Singleton<TimeTools>.Ref().IsEqualOrGreaterThan(cfg.beginPurchase))
-					{
-						continue;
-					}
-					status = CollectingStatus.Unlocked;
+					// REVIVAL: shown locked; the original left out what is not for sale yet
+					status = Singleton<TimeTools>.Ref().IsEqualOrGreaterThan(cfg.beginPurchase) ? CollectingStatus.Unlocked : CollectingStatus.Locked;
 				}
 				Cfg_Item_JsonData activeItemConfig = GetItemConfig(itemReader, cfg.activeItem);
 				Cfg_Item_JsonData consumeItemConfig = GetItemConfig(itemReader, cfg.resourceType2);

@@ -1636,5 +1636,189 @@
   "en": "Sun, sand and surf. Turns up among the shop's cosmetics, and all summer long.",
   "ja": "太陽と砂浜と波の音。ショップのコスメに登場、夏はいつでも購入できます。",
   "de": "Sonne, Sand und Wellen. Taucht im Shop bei den Kosmetika auf, im Sommer durchgehend."
+ },
+ "lockTip_pass_5": {
+  "id": "lockTip_pass_5",
+  "zh": "5月精选套餐奖励",
+  "zht": "5月精選套餐獎勵",
+  "en": "Limited Set reward in May",
+  "ja": "5月のロイヤルパス報酬",
+  "de": "Belohnung im Premium-Set, Mai"
+ },
+ "lockTip_pass_2": {
+  "id": "lockTip_pass_2",
+  "zh": "2月精选套餐奖励",
+  "zht": "2月精選套餐獎勵",
+  "en": "Limited Set reward in February",
+  "ja": "2月のロイヤルパス報酬",
+  "de": "Belohnung im Premium-Set, Februar"
+ },
+ "lockTip_pass_1": {
+  "id": "lockTip_pass_1",
+  "zh": "1月精选套餐奖励",
+  "zht": "1月精選套餐獎勵",
+  "en": "Limited Set reward in January",
+  "ja": "1月のロイヤルパス報酬",
+  "de": "Belohnung im Premium-Set, Januar"
+ },
+ "lockTip_pass_6": {
+  "id": "lockTip_pass_6",
+  "zh": "6月精选套餐奖励",
+  "zht": "6月精選套餐獎勵",
+  "en": "Limited Set reward in June",
+  "ja": "6月のロイヤルパス報酬",
+  "de": "Belohnung im Premium-Set, Juni"
+ },
+ "lockTip_pass_11": {
+  "id": "lockTip_pass_11",
+  "zh": "11月精选套餐奖励",
+  "zht": "11月精選套餐獎勵",
+  "en": "Limited Set reward in November",
+  "ja": "11月のロイヤルパス報酬",
+  "de": "Belohnung im Premium-Set, November"
+ },
+ "lockTip_pass_10": {
+  "id": "lockTip_pass_10",
+  "zh": "10月精选套餐奖励",
+  "zht": "10月精選套餐獎勵",
+  "en": "Limited Set reward in October",
+  "ja": "10月のロイヤルパス報酬",
+  "de": "Belohnung im Premium-Set, Oktober"
+ },
+ "lockTip_pass_9": {
+  "id": "lockTip_pass_9",
+  "zh": "9月精选套餐奖励",
+  "zht": "9月精選套餐獎勵",
+  "en": "Limited Set reward in September",
+  "ja": "9月のロイヤルパス報酬",
+  "de": "Belohnung im Premium-Set, September"
+ },
+ "lockTip_pass_3": {
+  "id": "lockTip_pass_3",
+  "zh": "3月精选套餐奖励",
+  "zht": "3月精選套餐獎勵",
+  "en": "Limited Set reward in March",
+  "ja": "3月のロイヤルパス報酬",
+  "de": "Belohnung im Premium-Set, März"
+ },
+ "lockTip_shop": {
+  "id": "lockTip_shop",
+  "zh": "会在商店的外观中出现",
+  "zht": "會在商店的外觀中出現",
+  "en": "Turns up among the shop's cosmetics",
+  "ja": "ショップのコスメに登場",
+  "de": "Taucht im Shop bei den Kosmetika auf"
+ },
+ "lockTip_pass_4": {
+  "id": "lockTip_pass_4",
+  "zh": "4月精选套餐奖励",
+  "zht": "4月精選套餐獎勵",
+  "en": "Limited Set reward in April",
+  "ja": "4月のロイヤルパス報酬",
+  "de": "Belohnung im Premium-Set, April"
+ },
+ "lockTip_pass_7": {
+  "id": "lockTip_pass_7",
+  "zh": "7月精选套餐奖励",
+  "zht": "7月精選套餐獎勵",
+  "en": "Limited Set reward in July",
+  "ja": "7月のロイヤルパス報酬",
+  "de": "Belohnung im Premium-Set, Juli"
+ },
+ "lockTip_star_1600": {
+  "id": "lockTip_star_1600",
+  "zh": "星辰之路奖励：1,600颗星",
+  "zht": "星辰之路獎勵：1,600顆星",
+  "en": "Star Road reward at 1,600 stars",
+  "ja": "星辰の道の報酬：星1,600個",
+  "de": "Sternenpfad-Belohnung bei 1,600 Sternen"
+ },
+ "lockTip_none": {
+  "id": "lockTip_none",
+  "zh": "暂未开放",
+  "zht": "暫未開放",
+  "en": "Not available yet",
+  "ja": "現在は入手できません",
+  "de": "Derzeit nicht erhältlich"
+ },
+ "lockTip_pass_8": {
+  "id": "lockTip_pass_8",
+  "zh": "8月精选套餐奖励",
+  "zht": "8月精選套餐獎勵",
+  "en": "Limited Set reward in August",
+  "ja": "8月のロイヤルパス報酬",
+  "de": "Belohnung im Premium-Set, August"
+ },
+ "lockTip_rank_9": {
+  "id": "lockTip_rank_9",
+  "zh": "9月标准模式段位宝箱：璀璨钻石",
+  "zht": "9月標準模式段位寶箱：璀璨鑽石",
+  "en": "Standard Rank chest in September: Brilliant Diamond",
+  "ja": "9月のスタンダードのランク宝箱：輝くダイヤモンド",
+  "de": "Standard-Rangtruhe im September: Strahlender Diamant"
+ },
+ "lockTip_rank_10": {
+  "id": "lockTip_rank_10",
+  "zh": "10月标准模式段位宝箱：璀璨钻石",
+  "zht": "10月標準模式段位寶箱：璀璨鑽石",
+  "en": "Standard Rank chest in October: Brilliant Diamond",
+  "ja": "10月のスタンダードのランク宝箱：輝くダイヤモンド",
+  "de": "Standard-Rangtruhe im Oktober: Strahlender Diamant"
+ },
+ "lockTip_rank_3": {
+  "id": "lockTip_rank_3",
+  "zh": "3月标准模式段位宝箱：璀璨钻石",
+  "zht": "3月標準模式段位寶箱：璀璨鑽石",
+  "en": "Standard Rank chest in March: Brilliant Diamond",
+  "ja": "3月のスタンダードのランク宝箱：輝くダイヤモンド",
+  "de": "Standard-Rangtruhe im März: Strahlender Diamant"
+ },
+ "lockTip_rank_2": {
+  "id": "lockTip_rank_2",
+  "zh": "2月标准模式段位宝箱：璀璨钻石",
+  "zht": "2月標準模式段位寶箱：璀璨鑽石",
+  "en": "Standard Rank chest in February: Brilliant Diamond",
+  "ja": "2月のスタンダードのランク宝箱：輝くダイヤモンド",
+  "de": "Standard-Rangtruhe im Februar: Strahlender Diamant"
+ },
+ "lockTip_rank_1": {
+  "id": "lockTip_rank_1",
+  "zh": "1月标准模式段位宝箱：璀璨钻石",
+  "zht": "1月標準模式段位寶箱：璀璨鑽石",
+  "en": "Standard Rank chest in January: Brilliant Diamond",
+  "ja": "1月のスタンダードのランク宝箱：輝くダイヤモンド",
+  "de": "Standard-Rangtruhe im Januar: Strahlender Diamant"
+ },
+ "lockTip_rank_11": {
+  "id": "lockTip_rank_11",
+  "zh": "11月标准模式段位宝箱：璀璨钻石",
+  "zht": "11月標準模式段位寶箱：璀璨鑽石",
+  "en": "Standard Rank chest in November: Brilliant Diamond",
+  "ja": "11月のスタンダードのランク宝箱：輝くダイヤモンド",
+  "de": "Standard-Rangtruhe im November: Strahlender Diamant"
+ },
+ "lockTip_rank_12": {
+  "id": "lockTip_rank_12",
+  "zh": "12月标准模式段位宝箱：璀璨钻石",
+  "zht": "12月標準模式段位寶箱：璀璨鑽石",
+  "en": "Standard Rank chest in December: Brilliant Diamond",
+  "ja": "12月のスタンダードのランク宝箱：輝くダイヤモンド",
+  "de": "Standard-Rangtruhe im Dezember: Strahlender Diamant"
+ },
+ "lockTip_event": {
+  "id": "lockTip_event",
+  "zh": "活动奖励",
+  "zht": "活動獎勵",
+  "en": "Event reward",
+  "ja": "イベント報酬",
+  "de": "Event-Belohnung"
+ },
+ "lockTip_star_15500": {
+  "id": "lockTip_star_15500",
+  "zh": "星辰之路奖励：15,500颗星",
+  "zht": "星辰之路獎勵：15,500顆星",
+  "en": "Star Road reward at 15,500 stars",
+  "ja": "星辰の道の報酬：星15,500個",
+  "de": "Sternenpfad-Belohnung bei 15,500 Sternen"
  }
 }

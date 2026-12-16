@@ -38,10 +38,11 @@ namespace Game.UI.Logic
 		protected override void SetStatus()
 		{
 			base.SetStatus();
-			if (Item != null && (Item.Status == CollectingStatus.Locked || Item.Status == CollectingStatus.Unlocked) && DisabledMask != null)
+			if (Item != null && Item.Status == CollectingStatus.Unlocked && DisabledMask != null)
 			{
 				DisabledMask.SetActive(true);
 			}
+			Revival.Game.CosmeticLocks.SetGray(Icon, Item != null && Item.Status == CollectingStatus.Locked); // REVIVAL: gray like the monuments (2.1: the mask)
 		}
 
 		protected override void ResetStatus()

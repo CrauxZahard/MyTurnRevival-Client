@@ -81,6 +81,16 @@ namespace Game.UI.Logic
 			{
 				InUseObj.SetActive(_collectingItem.Status == CollectingStatus.InUse);
 			}
+			if (CollectingType == CollectingType.Skin)
+			{
+				// REVIVAL: skins one does not have: gray, with the lock this prefab lacks
+				bool locked = _collectingItem.Status == CollectingStatus.Locked;
+				Revival.Game.CosmeticLocks.SetGray(Icon, locked);
+				if (locked && LockedObj == null)
+				{
+					LockedObj = Revival.Game.CosmeticLocks.AddLock(transform);
+				}
+			}
 			if (LockedObj != null)
 			{
 				LockedObj.SetActive(_collectingItem.Status == CollectingStatus.Locked || _collectingItem.Status == CollectingStatus.Hide);
