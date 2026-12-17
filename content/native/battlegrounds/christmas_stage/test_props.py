@@ -104,6 +104,26 @@ class Props(unittest.TestCase):
                     in_front_of_sprite_plane = -0.643 * (v[1] + 1.5) + 0.766 * height
                     self.assertTrue(v[1] >= 0.3 or in_front_of_sprite_plane < 0, (p.name, round(x), round(y)))
 
+    def test_the_painted_antlers_are_inside_the_reindeer(self):
+        reindeer = next(p for p in props.PROPS if p.name == "reindeer")
+        for tip in ((1400, 196), (1389, 204), (1408, 207), (1409, 214), (1431, 214), (1450, 201), (1461, 214)):
+            self.assertTrue(inside(tip, reindeer.outline), tip)
+
+    def test_what_sits_on_something_is_at_its_depth(self):
+        # a prop far in front of its support slides off it when the camera swings, and shows the filled-in paint
+        by_name = {p.name: p for p in props.PROPS}
+        rims = ("rim_front_l", "rim_front_r", "rim_back_l", "rim_back_r")
+        pairs = [("lantern", "fence_mid")] + [(f"knob_{i}", rim) for i in range(1, 6) for rim in rims]
+        for top, base in pairs:
+            a, b = screen_triangles(by_name[top]), screen_triangles(by_name[base])
+            foot = max(y for _, y in by_name[top].outline)
+            for point in samples(by_name[top].outline):
+                if point[1] < foot - 12:                        # where it meets its support
+                    continue
+                near, far = depth_at(a, point), depth_at(b, point)
+                if near is not None and far is not None and inside(point, by_name[base].outline):
+                    self.assertLess(far - near, 0.3, (top, base, point))
+
     def test_the_nearer_prop_covers_the_farther_one(self):
         meshes = [screen_triangles(p) for p in props.PROPS]
         for j, near in enumerate(props.PROPS):

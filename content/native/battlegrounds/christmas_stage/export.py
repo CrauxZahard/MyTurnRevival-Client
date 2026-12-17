@@ -7,6 +7,8 @@ StageBoards (native/Assets/Editor) turns it into the battleground prefab.
 import json
 import os
 
+import atlas
+import props
 import stage
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -42,17 +44,26 @@ def skirt(verts, uvs, quads, hit):
     return verts, uvs, quads
 
 
+def part(name, texture, verts, uvs, triangles):
+    """A mesh in Unity axes (x, up, depth); triangles come counter-clockwise from the camera and leave clockwise."""
+    return {
+        "name": name,
+        "texture": texture,
+        "vertices": [[round(x, 5), round(z, 5), round(y, 5)] for x, y, z in verts],
+        "uvs": [[round(u, 6), round(v, 6)] for u, v in uvs],
+        "triangles": [i for a, b, c in triangles for i in (a, c, b)],
+    }
+
+
 def board():
     parts = []
     hits = {"Floor": stage.floor_hit, "Backdrop": stage.wall_hit}
     for name, grid in stage.parts().items():
         verts, uvs, quads = skirt(*grid, hits[name])
-        parts.append({
-            "name": name,
-            "vertices": [[round(x, 5), round(z, 5), round(y, 5)] for x, y, z in verts],
-            "uvs": [[round(u, 6), round(v, 6)] for u, v in uvs],
-            "triangles": [i for a, b, c, d in quads for i in (a, c, b, a, d, c)],
-        })
+        parts.append(part(name, "clean", verts, uvs, [t for a, b, c, d in quads for t in ((a, b, c), (a, c, d))]))
+    for prop in props.PROPS:
+        verts, pixels, triangles = props.mesh(prop)
+        parts.append(part(prop.name, "props", verts, [atlas.uv(prop, *pixel) for pixel in pixels], triangles))
     return {"parts": parts}
 
 
