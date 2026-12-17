@@ -68,13 +68,24 @@ namespace Game.UI.Logic
 			SmallBackground.SetActive(type == ItemType.Map || type == ItemType.Emotion || type == ItemType.Monument || type == ItemType.Avatar || type == ItemType.AvatarFrame || type == ItemType.BlindBox);
 			BigBackground.SetActive(type == ItemType.Skin);
 			SkinStyle.SetActive(type == ItemType.Skin);
-			TrialButton.SetActive(type == ItemType.Hero || type == ItemType.Skin);
+			TrialButton.SetActive(type == ItemType.Hero || type == ItemType.Skin || type == ItemType.Map); // REVIVAL: maps, too
 		}
 
 		public void OnTrialClicked()
 		{
 			if (_buyInfoModel == null)
 			{
+				return;
+			}
+			if (_buyInfoModel.Type == ItemType.Map)
+			{
+				// REVIVAL: a battle map: one's own team against the training dummies on it (the server takes the map's item id as cfgid)
+				if (Time.time - _clickTime > 1f)
+				{
+					_clickTime = Time.time;
+					Singleton<PvpSceneController>.Ref().Req1501(_buyInfoModel.ItemID, 0);
+					Singleton<PlayerController>.Ref().OnReq1605(Constant.EnumGameModelType.Trial);
+				}
 				return;
 			}
 			int skinId = _buyInfoModel.Param;
