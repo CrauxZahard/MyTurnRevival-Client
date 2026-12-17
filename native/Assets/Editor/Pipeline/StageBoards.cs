@@ -1,6 +1,6 @@
 // Builds the battleground prefabs of our own from content/native/battlegrounds/<stage>: board.json (meshes, made by the
-// stage's export.py), plate.png (the painting) and Board.shader. The result is committed under <stage>/Assets and copied
-// into the project by the import (ImportHeroes). Run it after the painting or the meshes change:
+// stage's export.py), clean.png (the floor and curtain), props.png (the cut-outs) and Board.shader. The result is committed under <stage>/Assets and copied
+// into the project by the import (ImportHeroes). Run it after the pictures or the meshes change:
 //
 //   Unity.exe -batchmode -quit -projectPath native -executeMethod Revival.Pipeline.StageBoards.Build -logFile <log>
 using System;
@@ -35,51 +35,30 @@ namespace Revival.Pipeline
             if (Directory.Exists(store))
                 foreach (string f in Directory.GetFiles(store)) File.Copy(f, full + "/" + Path.GetFileName(f), true);
             File.Copy(source + "/Board.shader", full + "/Board.shader", true);
-            Vector2Int size = SavePlate(source + "/plate.png", full + "/plate.png");
+            var board = (JObj)Json.Parse(File.ReadAllText(source + "/board.json"));
+            Vector2Int cleanSize = SavePicture(source + "/clean.png", full + "/clean.png", TextureFormat.RGB24);
+            Vector2Int propsSize = SavePicture(source + "/props.png", full + "/props.png", TextureFormat.RGBA32);
+            var keep = new HashSet<string> { "Board.shader", "Board.mat", "Props.mat", "clean.png", "props.png", name + ".prefab" };
+            foreach (object o in board.Arr("parts")) keep.Add(((JObj)o).Str("name") + ".asset");
+            DeleteOthers(full, keep);
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
 
-            var importer = (TextureImporter)AssetImporter.GetAtPath(folder + "/plate.png");
-            importer.mipmapEnabled = false;
-            importer.wrapMode = TextureWrapMode.Clamp;
-            importer.npotScale = TextureImporterNPOTScale.None;
-            importer.maxTextureSize = 4096;
-            // NativeBuild's compression pass keeps each platform's own size limit (2048 unless set here); these are the settings
-            // it wants, so it leaves them alone
-            foreach (string platform in new[] { "Standalone", "Android" })
+            var materials = new Dictionary<string, Material>
             {
-                TextureImporterPlatformSettings s = importer.GetPlatformTextureSettings(platform);
-                s.overridden = true;
-                s.maxTextureSize = 4096;
-                s.crunchedCompression = true;
-                s.compressionQuality = 50;
-                if (platform == "Standalone") s.format = TextureImporterFormat.DXT1;   // the painting is opaque
-                importer.SetPlatformTextureSettings(s);
-            }
-            importer.SaveAndReimport();
-
-            Shader shader = AssetDatabase.LoadAssetAtPath<Shader>(folder + "/Board.shader");
-            Texture2D plate = AssetDatabase.LoadAssetAtPath<Texture2D>(folder + "/plate.png");
-            Material material = AssetDatabase.LoadAssetAtPath<Material>(folder + "/Board.mat");
-            if (material == null)
-            {
-                material = new Material(shader);
-                AssetDatabase.CreateAsset(material, folder + "/Board.mat");
-            }
-            material.shader = shader;
-            material.mainTexture = plate;
-            EditorUtility.SetDirty(material);
+                { "clean", SaveMaterial(folder, "Board.mat", Import(folder + "/clean.png", false)) },
+                { "props", SaveMaterial(folder, "Props.mat", Import(folder + "/props.png", true)) },
+            };
 
             var root = new GameObject(name);
             try
             {
-                var board = (JObj)Json.Parse(File.ReadAllText(source + "/board.json"));
                 foreach (object o in board.Arr("parts"))
                 {
                     var part = (JObj)o;
                     var go = new GameObject(part.Str("name"));
                     go.transform.SetParent(root.transform, false);
                     go.AddComponent<MeshFilter>().sharedMesh = SaveMesh(part, folder + "/" + go.name + ".asset");
-                    go.AddComponent<MeshRenderer>().sharedMaterial = material;
+                    go.AddComponent<MeshRenderer>().sharedMaterial = materials[part.Str("texture")];
                 }
                 // where PvpScene.InitBattleBg hangs a curtain (same place as the original boards)
                 var location = new GameObject("Location");
@@ -93,16 +72,70 @@ namespace Revival.Pipeline
             }
             AssetDatabase.SaveAssets();
 
-            Check(folder + "/" + name + ".prefab", plate, size);
+            Check(folder + "/" + name + ".prefab", board.Arr("parts").Count);
+            CheckSize(folder + "/clean.png", cleanSize);
+            CheckSize(folder + "/props.png", propsSize);
 
             Directory.CreateDirectory(store);
+            DeleteOthers(store, keep);
             foreach (string f in Directory.GetFiles(full)) File.Copy(f, store + "/" + Path.GetFileName(f), true);
             Pipe.Log($"stage board {name}: {Directory.GetFiles(store).Length} files -> {store}");
         }
 
-        // The painting with its sides rounded up to multiples of 4 (DXT and ETC need that; the meshes' UVs are fractions of
+        // Files of an earlier build (and their .meta) that this board no longer has
+        static void DeleteOthers(string folder, HashSet<string> keep)
+        {
+            if (!Directory.Exists(folder)) return;
+            foreach (string f in Directory.GetFiles(folder))
+            {
+                string file = Path.GetFileName(f);
+                if (file.EndsWith(".meta")) file = file.Substring(0, file.Length - ".meta".Length);
+                if (!keep.Contains(file)) File.Delete(f);
+            }
+        }
+
+        static Texture2D Import(string path, bool cutOut)
+        {
+            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+            importer.mipmapEnabled = false;
+            importer.wrapMode = TextureWrapMode.Clamp;
+            importer.npotScale = TextureImporterNPOTScale.None;
+            importer.maxTextureSize = 4096;
+            importer.alphaIsTransparency = cutOut;
+            // NativeBuild's compression pass keeps each platform's own size limit (2048 unless set here); these are the settings
+            // it wants, so it leaves them alone
+            foreach (string platform in new[] { "Standalone", "Android" })
+            {
+                TextureImporterPlatformSettings s = importer.GetPlatformTextureSettings(platform);
+                s.overridden = true;
+                s.maxTextureSize = 4096;
+                s.crunchedCompression = true;
+                s.compressionQuality = 50;
+                if (platform == "Standalone") s.format = cutOut ? TextureImporterFormat.DXT5 : TextureImporterFormat.DXT1;
+                importer.SetPlatformTextureSettings(s);
+            }
+            importer.SaveAndReimport();
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+
+        static Material SaveMaterial(string folder, string file, Texture2D picture)
+        {
+            Shader shader = AssetDatabase.LoadAssetAtPath<Shader>(folder + "/Board.shader");
+            Material material = AssetDatabase.LoadAssetAtPath<Material>(folder + "/" + file);
+            if (material == null)
+            {
+                material = new Material(shader);
+                AssetDatabase.CreateAsset(material, folder + "/" + file);
+            }
+            material.shader = shader;
+            material.mainTexture = picture;
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        // A picture with its sides rounded up to multiples of 4 (DXT and ETC need that; the meshes' UVs are fractions of
         // the picture, so the few resampled pixels change nothing on screen).
-        static Vector2Int SavePlate(string from, string to)
+        static Vector2Int SavePicture(string from, string to, TextureFormat format)
         {
             var source = new Texture2D(2, 2);
             source.LoadImage(File.ReadAllBytes(from));
@@ -112,11 +145,11 @@ namespace Revival.Pipeline
             for (int y = 0; y < size.y; y++)
                 for (int x = 0; x < size.x; x++)
                     pixels[y * size.x + x] = source.GetPixelBilinear((x + 0.5f) / size.x, (y + 0.5f) / size.y);
-            var plate = new Texture2D(size.x, size.y, TextureFormat.RGB24, false);
-            plate.SetPixels(pixels);
-            File.WriteAllBytes(to, plate.EncodeToPNG());
+            var picture = new Texture2D(size.x, size.y, format, false);
+            picture.SetPixels(pixels);
+            File.WriteAllBytes(to, picture.EncodeToPNG());
             UnityEngine.Object.DestroyImmediate(source);
-            UnityEngine.Object.DestroyImmediate(plate);
+            UnityEngine.Object.DestroyImmediate(picture);
             return size;
         }
 
@@ -146,17 +179,23 @@ namespace Revival.Pipeline
 
         static float F(object number) => Convert.ToSingle(number);
 
-        static void Check(string prefabPath, Texture2D plate, Vector2Int size)
+        static void Check(string prefabPath, int parts)
         {
             GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
             if (prefab == null) Pipe.Fail(prefabPath + ": no prefab");
             if (prefab.transform.Find("Location") == null) Pipe.Fail(prefabPath + ": no Location child");
             MeshRenderer[] renderers = prefab.GetComponentsInChildren<MeshRenderer>();
-            if (renderers.Length != 2) Pipe.Fail(prefabPath + ": " + renderers.Length + " renderers, want 2");
+            if (renderers.Length != parts) Pipe.Fail(prefabPath + ": " + renderers.Length + " renderers, want " + parts);
             foreach (MeshRenderer r in renderers)
                 if (r.sharedMaterial == null || !r.sharedMaterial.HasProperty("_Color") || r.sharedMaterial.mainTexture == null)
                     Pipe.Fail(prefabPath + ": " + r.name + " material without _Color or picture");
-            if (plate.width != size.x || plate.height != size.y) Pipe.Fail($"plate is {plate.width}x{plate.height}, want {size.x}x{size.y}");
+        }
+
+        static void CheckSize(string path, Vector2Int size)
+        {
+            var picture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if (picture.width != size.x || picture.height != size.y)
+                Pipe.Fail($"{path} is {picture.width}x{picture.height}, want {size.x}x{size.y}");
         }
     }
 }

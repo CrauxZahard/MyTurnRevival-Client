@@ -1,4 +1,4 @@
-// A painted board: the picture as it is, without lighting. _Color is what the battle tweens to black during skills
+// A painted board: the picture as it is, without lighting, see-through where it is under half opaque. _Color is what the battle tweens to black during skills
 // (FightSkillPerformPlayer.BattlegroundFadeOut). Drawn as geometry, so the sprites always draw over it.
 Shader "Revival/Board"
 {
@@ -37,7 +37,9 @@ Shader "Revival/Board"
 
             fixed4 frag(v2f i) : SV_Target
             {
-                return fixed4(tex2D(_MainTex, i.uv).rgb * _Color.rgb, 1);
+                fixed4 picture = tex2D(_MainTex, i.uv);
+                clip(picture.a - 0.5);
+                return fixed4(picture.rgb * _Color.rgb, 1);
             }
             ENDCG
         }
