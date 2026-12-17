@@ -48,7 +48,7 @@ Workflow: `python -I tools/lang_export.py` -> batches in `work/lang/todo/` -> tr
 | 星光之路 | Star Road | |
 | 酒馆 | Tavern | the lobby; 万象酒馆 = Cosmic Tavern |
 | 卡牌大师 | Card Master | how the game addresses the player |
-| 标准模式 / 排位 / 巅峰 | Standard / Ranked / Peak | modes |
+| 标准模式 / 排位 / 巅峰 | Standard / Ranked / Draft | modes (巅峰 = the Draft mode, never "Peak") |
 | 赛季 | Season | |
 | 辉晶凝萃 | Glowspar Extraction | |
 | 新手问候 / 每日问候 | Newcomer Greetings / Daily Greeting | sign-in |

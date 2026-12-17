@@ -39,6 +39,14 @@ namespace Game.Controller
 
 		public void RecvPBFrameMsg(RepeatedField<Any> srvevents)
 		{
+			// REVIVAL: a "Choose" of mine is in these events: the hand stays locked until it is made (PvpChooseCardController.AwaitMyChoice)
+			foreach (Any srvevent in srvevents)
+			{
+				if (srvevent.Is(ShowChooseCardEvent.Descriptor) && PlayerModel.IsMyTeam(srvevent.Unpack<ShowChooseCardEvent>().Teamid))
+				{
+					Singleton<PvpChooseCardController>.Ref().AwaitMyChoice();
+				}
+			}
 			foreach (Any srvevent in srvevents)
 			{
 				DoSomethingForCard(srvevent);
@@ -393,6 +401,7 @@ namespace Game.Controller
 		private void OnMsgTurnEventRsp(Any any)
 		{
 			TurnEvent turnEvent = any.Unpack<TurnEvent>();
+			Singleton<PvpChooseCardController>.Ref().EndAwaitMyChoice(); // REVIVAL: no choice outlives its turn
 			mPvpSceneModel.SetCurrentTeamID(turnEvent.Teamid);
 			for (int i = 0; i < mPvpSceneModel.teamList.Length; i++)
 			{

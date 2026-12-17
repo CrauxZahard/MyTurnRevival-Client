@@ -175,7 +175,8 @@ namespace Game.Controller
 
 		public void UnLockCard(TeamType eType)
 		{
-			if (eType == TeamType.My)
+			// REVIVAL: not while my "Choose" is open; closing it unlocks the hand (PvpChooseCardController.AwaitMyChoice)
+			if (eType == TeamType.My && !Singleton<PvpChooseCardController>.Ref().AwaitingMyChoice)
 			{
 				Singleton<PvpCardController>.Ref().UnLockTouchCard();
 				Singleton<PvpCardController>.Ref().UnLockTouchDrag();
