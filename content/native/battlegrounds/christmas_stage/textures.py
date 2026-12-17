@@ -1,0 +1,67 @@
+"""Cuts the plate into the board's two pictures.
+
+    clean.png   the plate with every prop filled in: the snow floor and the curtain
+    props.png   one cut-out per prop (atlas.py says where), see-through outside its outline
+
+    python textures.py
+"""
+import os
+
+import cv2
+import numpy as np
+from PIL import Image, ImageDraw
+
+import atlas
+import plate
+import props
+from stage import PAD_X, PAD_Y
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+GROW = 3        # pixels the fill reaches past an outline, over the painted edge
+RADIUS = 8
+
+
+def raster(outline, size, left, top):
+    """A (width, height) mask of the outline, for a picture whose corner is at reference pixel (left, top)."""
+    im = Image.new("L", size, 0)
+    ImageDraw.Draw(im).polygon([(x - left, y - top) for x, y in outline], fill=255)
+    return np.asarray(im).copy()
+
+
+def fill(picture, holes):
+    return cv2.inpaint(picture, holes, RADIUS, cv2.INPAINT_TELEA)
+
+
+def clean():
+    picture = np.asarray(plate.make())
+    size = (picture.shape[1], picture.shape[0])
+    holes = np.zeros(picture.shape[:2], np.uint8)
+    for prop in props.PROPS:
+        holes |= raster(prop.outline, size, -PAD_X, -PAD_Y)
+    holes = cv2.dilate(holes, np.ones((2 * GROW + 1, 2 * GROW + 1), np.uint8))
+    return Image.fromarray(fill(picture, holes))
+
+
+def sheet():
+    picture = np.asarray(plate.make())
+    (width, height), places = atlas.layout()
+    out = np.zeros((height, width, 4), np.uint8)
+    for i, prop in enumerate(props.PROPS):
+        left, top, w, h = atlas.tile(prop)
+        own = raster(prop.outline, (w, h), left, top)
+        seen = own.copy()
+        for later in props.PROPS[i + 1:]:
+            seen[raster(later.outline, (w, h), left, top) > 0] = 0
+        crop = picture[top + PAD_Y:top + PAD_Y + h, left + PAD_X:left + PAD_X + w].copy()
+        x, y = places[prop.name]
+        # everything that is not this prop's own visible paint is filled from it: what a nearer prop covers, and
+        # the see-through texels, whose colour would otherwise fringe the edge when filtered or compressed
+        out[y:y + h, x:x + w, :3] = fill(crop, np.where(seen > 0, 0, 255).astype(np.uint8))
+        out[y:y + h, x:x + w, 3] = own
+    return Image.fromarray(out)     # four channels: RGBA
+
+
+if __name__ == "__main__":
+    clean().save(os.path.join(HERE, "clean.png"))
+    sheet().save(os.path.join(HERE, "props.png"))
+    print("wrote clean.png and props.png")
