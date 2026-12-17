@@ -16,7 +16,7 @@ REF_W, REF_H = 1672, 941                       # the reference painting, a 16:9 
 PAD_X, PAD_Y = 280, 170                        # plate pixels grown on each side for 21:9 and 4:3 screens
 PLATE_W, PLATE_H = REF_W + 2 * PAD_X, REF_H + 2 * PAD_Y
 BACK_ROW = 300                                 # the curtain's foot meets the snow here
-COLS, FLOOR_ROWS, WALL_ROWS = 56, 28, 16       # grid: small enough triangles that the texture stays put
+COLS, FLOOR_ROWS, WALL_ROWS = 32, 16, 10       # grid: small enough triangles that the texture stays put
 G = layout.GROUND_Z
 
 
@@ -31,10 +31,22 @@ def ray(px, py):
     return layout.CAM_LOC, (sx, fwd[1] + sy * up[1], fwd[2] + sy * up[2])
 
 
-def floor_hit(px, py):
+def level_hit(px, py, z):
+    """Where the ray through (px, py) is at height z."""
     o, d = ray(px, py)
-    t = (G - o[2]) / d[2]
-    return (o[0] + t * d[0], o[1] + t * d[1], G)
+    t = (z - o[2]) / d[2]
+    return (o[0] + t * d[0], o[1] + t * d[1], z)
+
+
+def plane_hit(px, py, y):
+    """Where the ray through (px, py) is at depth y."""
+    o, d = ray(px, py)
+    t = (y - o[1]) / d[1]
+    return (o[0] + t * d[0], y, o[2] + t * d[2])
+
+
+def floor_hit(px, py):
+    return level_hit(px, py, G)
 
 
 def back_y():
@@ -42,9 +54,7 @@ def back_y():
 
 
 def wall_hit(px, py):
-    o, d = ray(px, py)
-    t = (back_y() - o[1]) / d[1]
-    return (o[0] + t * d[0], back_y(), o[2] + t * d[2])
+    return plane_hit(px, py, back_y())
 
 
 def uv(px, py):
