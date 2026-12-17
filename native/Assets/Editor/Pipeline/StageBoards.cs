@@ -48,17 +48,24 @@ namespace Revival.Pipeline
                 { "clean", SaveMaterial(folder, "Board.mat", Import(folder + "/clean.png", false)) },
                 { "props", SaveMaterial(folder, "Props.mat", Import(folder + "/props.png", true)) },
             };
+            // a raised prop must never hide a hero or an effect: only the floor and the curtain write depth, as before
+            materials["props"].SetFloat("_ZWrite", 0f);
 
             var root = new GameObject(name);
             try
             {
-                foreach (object o in board.Arr("parts"))
+                List<object> parts = board.Arr("parts");
+                for (int i = 0; i < parts.Count; i++)
                 {
-                    var part = (JObj)o;
+                    var part = (JObj)parts[i];
                     var go = new GameObject(part.Str("name"));
                     go.transform.SetParent(root.transform, false);
                     go.AddComponent<MeshFilter>().sharedMesh = SaveMesh(part, folder + "/" + go.name + ".asset");
-                    go.AddComponent<MeshRenderer>().sharedMaterial = materials[part.Str("texture")];
+                    var renderer = go.AddComponent<MeshRenderer>();
+                    renderer.sharedMaterial = materials[part.Str("texture")];
+                    // board.json lists the parts far to near: drawn in that order, all before anything else (order 0),
+                    // so the props cover each other without writing depth
+                    renderer.sortingOrder = i - parts.Count;
                 }
                 // where PvpScene.InitBattleBg hangs a curtain (same place as the original boards)
                 var location = new GameObject("Location");

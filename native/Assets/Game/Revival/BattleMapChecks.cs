@@ -49,6 +49,7 @@ namespace Revival.Game.Battle
             TexturesShipAtFullSize();
             Previews();
             DarkensAllOfTheStage();
+            SpritesDrawOverTheProps();
             Debug.Log("battle map checks: passed");
         }
 
@@ -108,6 +109,39 @@ namespace Revival.Game.Battle
             int lit = shot.GetPixels32().Count(p => p.r > 8 || p.g > 8 || p.b > 8);
             Object.DestroyImmediate(shot);
             if (lit > 0) Fail($"battle maps: {lit} pixels of the Christmas Stage stay lit when a skill darkens the board");
+        }
+
+        // Heroes and effects are depth-tested sprites. The board was once flat and could not get in front of them; its
+        // raised props must not either: with them or without them, a sprite standing on the board shows the same.
+        static void SpritesDrawOverTheProps()
+        {
+            // board space: ground at height 1.2 (christmas_village/layout.py), the heroes' line at depth -1.5
+            foreach (float depth in new[] { -1f, 0.8f })
+            {
+                int with = SpritePixels(depth, true), without = SpritePixels(depth, false);
+                if (with != without)
+                    Fail($"battle maps: the Christmas Stage props hide {without - with} pixels of a sprite at depth {depth}");
+            }
+        }
+
+        static int SpritePixels(float depth, bool props)
+        {
+            BattleMap map = BattleMaps.Find("christmas_stage");
+            GameObject board = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(Real(map.ScenePath)));
+            foreach (MeshRenderer r in board.GetComponentsInChildren<MeshRenderer>())
+                r.enabled = props || r.name == "Floor" || r.name == "Backdrop";
+            var sprite = GameObject.CreatePrimitive(PrimitiveType.Quad);       // wide and hero-high
+            var material = new Material(Shader.Find("Sprites/Default")) { color = Color.magenta };
+            sprite.GetComponent<MeshRenderer>().sharedMaterial = material;
+            sprite.transform.SetParent(board.transform, false);
+            sprite.transform.localPosition = new Vector3(0f, 1.2f + 1.25f, depth);
+            sprite.transform.localScale = new Vector3(30f, 2.5f, 1f);
+            Texture2D shot = Read(BattleMapPreview.Render(board, 1672, 941));
+            int seen = shot.GetPixels32().Count(p => p.r > 247 && p.g < 8 && p.b > 247);
+            Object.DestroyImmediate(shot);
+            Object.DestroyImmediate(material);
+            if (seen == 0) Fail("battle maps: the test sprite is not in the picture");
+            return seen;
         }
 
         static void IsThePainting(Texture2D shot)
