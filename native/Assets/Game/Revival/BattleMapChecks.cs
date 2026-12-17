@@ -12,6 +12,8 @@ namespace Revival.Game.Battle
 {
     public static class BattleMapChecks
     {
+        const string Stage = "Assets/hotres/battleground/battleground_christmasstage/";
+
         [MenuItem("Revival/Checks/Battle Maps")]
         public static void Run()
         {
@@ -44,8 +46,10 @@ namespace Revival.Game.Battle
                 else PlayerPrefs.DeleteKey(BattleMaps.PrefsKey);
                 PlayerPrefs.Save();
             }
-            PaintingShipsAtFullSize();
+            TexturesShipAtFullSize();
             Previews();
+            DarkensAllOfTheStage();
+            SpritesDrawOverTheProps();
             Debug.Log("battle map checks: passed");
         }
 
@@ -68,20 +72,76 @@ namespace Revival.Game.Battle
         }
 
         // The build's compression pass keeps each platform's size limit, and the GPU block formats need sides that are
-        // multiples of 4: without both, the painting ships scaled down.
-        static void PaintingShipsAtFullSize()
+        // multiples of 4: without both, the pictures ship scaled down. The cut-outs also need their colour carried into the
+        // see-through texels, or compression draws a halo round them.
+        static void TexturesShipAtFullSize()
         {
-            const string path = "Assets/hotres/battleground/battleground_christmasstage/plate.png";
-            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+            ShipsAtFullSize("clean", 2232, 1281);
+            ShipsAtFullSize("props", 2048, 1024);
+            var props = (TextureImporter)AssetImporter.GetAtPath(Stage + "props.png");
+            if (!props.alphaIsTransparency) Fail("battle maps: props.png is not imported as see-through");
+        }
+
+        static void ShipsAtFullSize(string name, int width, int height)
+        {
+            string path = Stage + name + ".png";
+            var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (importer == null) Fail("battle maps: no file " + path);
             foreach (string platform in new[] { "Standalone", "Android" })
             {
                 TextureImporterPlatformSettings s = importer.GetPlatformTextureSettings(platform);
-                if (!s.overridden || s.maxTextureSize < 2232) Fail($"battle maps: the stage painting is limited to {s.maxTextureSize} on {platform}");
+                if (!s.overridden || s.maxTextureSize < width) Fail($"battle maps: {name}.png is limited to {s.maxTextureSize} on {platform}");
             }
-            var plate = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
-            if (plate.width < 2232 || plate.height < 1281 || plate.width % 4 != 0 || plate.height % 4 != 0)
-                Fail($"battle maps: the stage painting imports as {plate.width}x{plate.height} {plate.format}");
-            Debug.Log($"battle maps: stage painting {plate.width}x{plate.height} {plate.format}");
+            var picture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if (picture.width < width || picture.height < height || picture.width % 4 != 0 || picture.height % 4 != 0)
+                Fail($"battle maps: {name}.png imports as {picture.width}x{picture.height} {picture.format}");
+            Debug.Log($"battle maps: {name}.png {picture.width}x{picture.height} {picture.format}");
+        }
+
+        // A skill blacks the board out through each renderer's material colour (FightSkillPerformPlayer): no part may stay lit
+        static void DarkensAllOfTheStage()
+        {
+            BattleMap map = BattleMaps.Find("christmas_stage");
+            GameObject board = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(Real(map.ScenePath)));
+            foreach (MeshRenderer r in board.GetComponentsInChildren<MeshRenderer>())
+                r.sharedMaterial = new Material(r.sharedMaterial) { color = Color.black };
+            Texture2D shot = Read(BattleMapPreview.Render(board, 1672, 941));
+            int lit = shot.GetPixels32().Count(p => p.r > 8 || p.g > 8 || p.b > 8);
+            Object.DestroyImmediate(shot);
+            if (lit > 0) Fail($"battle maps: {lit} pixels of the Christmas Stage stay lit when a skill darkens the board");
+        }
+
+        // Heroes and effects are depth-tested sprites. The board was once flat and could not get in front of them; its
+        // raised props must not either: with them or without them, a sprite standing on the board shows the same.
+        static void SpritesDrawOverTheProps()
+        {
+            // board space: ground at height 1.2 (christmas_village/layout.py), the heroes' line at depth -1.5
+            foreach (float depth in new[] { -1f, 0.8f })
+            {
+                int with = SpritePixels(depth, true), without = SpritePixels(depth, false);
+                if (with != without)
+                    Fail($"battle maps: the Christmas Stage props hide {without - with} pixels of a sprite at depth {depth}");
+            }
+        }
+
+        static int SpritePixels(float depth, bool props)
+        {
+            BattleMap map = BattleMaps.Find("christmas_stage");
+            GameObject board = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(Real(map.ScenePath)));
+            foreach (MeshRenderer r in board.GetComponentsInChildren<MeshRenderer>())
+                r.enabled = props || r.name == "Floor" || r.name == "Backdrop";
+            var sprite = GameObject.CreatePrimitive(PrimitiveType.Quad);       // wide and hero-high
+            var material = new Material(Shader.Find("Sprites/Default")) { color = Color.magenta };
+            sprite.GetComponent<MeshRenderer>().sharedMaterial = material;
+            sprite.transform.SetParent(board.transform, false);
+            sprite.transform.localPosition = new Vector3(0f, 1.2f + 1.25f, depth);
+            sprite.transform.localScale = new Vector3(30f, 2.5f, 1f);
+            Texture2D shot = Read(BattleMapPreview.Render(board, 1672, 941));
+            int seen = shot.GetPixels32().Count(p => p.r > 247 && p.g < 8 && p.b > 247);
+            Object.DestroyImmediate(shot);
+            Object.DestroyImmediate(material);
+            if (seen == 0) Fail("battle maps: the test sprite is not in the picture");
+            return seen;
         }
 
         static void IsThePainting(Texture2D shot)

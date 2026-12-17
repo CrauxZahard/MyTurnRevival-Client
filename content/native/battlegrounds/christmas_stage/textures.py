@@ -14,7 +14,7 @@ from PIL import Image, ImageDraw
 import atlas
 import plate
 import props
-from stage import PAD_X, PAD_Y
+from stage import PAD_X, PAD_Y, REF_H, REF_W
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GROW = 3        # pixels the fill reaches past an outline, over the painted edge
@@ -38,12 +38,25 @@ def fill(picture, holes):
 
 
 def clean():
-    picture = np.asarray(plate.make())
+    picture = np.asarray(plate.make()).copy()
     size = (picture.shape[1], picture.shape[0])
     holes = np.zeros(picture.shape[:2], np.uint8)
+    beams = holes.copy()
     for prop in props.PROPS:
-        holes |= raster(prop.outline, size, -PAD_X, -PAD_Y)
-    return Image.fromarray(fill(picture, grown(holes)))
+        mask = raster(prop.outline, size, -PAD_X, -PAD_Y)
+        holes |= mask
+        if prop.kind == "beam":
+            beams |= mask
+    holes, beams = grown(holes), grown(beams)
+    # past the props' mirrored halves (props.EDGE) only the rim goes on: the rest stays the plate's surroundings
+    far = np.s_[:, :PAD_X - props.EDGE], np.s_[:, PAD_X + REF_W + props.EDGE:]
+    for side in far:
+        holes[side] = beams[side]
+    inside = np.s_[PAD_Y:PAD_Y + REF_H, PAD_X:PAD_X + REF_W]
+    painting = fill(picture[inside].copy(), holes[inside].copy())       # from the painting alone, not its mirror
+    picture = fill(picture, holes)
+    picture[inside] = painting
+    return Image.fromarray(picture)
 
 
 def sheet():

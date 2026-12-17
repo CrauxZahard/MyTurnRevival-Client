@@ -12,7 +12,7 @@ import atlas
 import plate
 import props
 import textures
-from stage import PAD_X, PAD_Y
+from stage import PAD_X, PAD_Y, REF_H, REF_W
 
 
 def mask(outline, size, left, top, grow=0):
@@ -43,6 +43,27 @@ class Textures(unittest.TestCase):
                 covered |= mask(later.outline, (w, h), px0, py0, grow=3)     # its painted edge too
             source = self.plate[py0 + PAD_Y:py0 + PAD_Y + h, px0 + PAD_X:px0 + PAD_X + w]
             yield p, self.sheet[y:y + h, x:x + w], source, own, covered
+
+    def test_a_prop_cut_by_the_edge_leaves_no_mirror_half_behind(self):
+        cut = np.zeros((REF_H, REF_W), bool)
+        for p in props.PROPS:
+            x0, _, x1, _ = props.bounds(p.outline)
+            if p.kind != "beam" and (x0 < 0 or x1 > REF_W):
+                cut |= mask(p.outline, (REF_W, REF_H), 0, 0)
+        cols = plate.ping_pong(PAD_X, REF_W, 48)
+        halves = cut[:, cols]                           # the plate's sides mirror the painting's edges
+        halves[:, PAD_X:PAD_X + REF_W] = False
+        halves[:, :PAD_X - 48] = halves[:, PAD_X + REF_W + 48:] = False     # further out it is blurred
+        self.assertGreater(int(halves.sum()), 1000)
+        marked = np.asarray(plate.make()).copy()
+        marked[PAD_Y:PAD_Y + REF_H][halves] = (255, 0, 255)
+        real, plate.make = plate.make, lambda: Image.fromarray(marked)
+        try:
+            out = np.asarray(textures.clean()).astype(int)
+        finally:
+            plate.make = real
+        left = (out[..., 0] > 200) & (out[..., 1] < 60) & (out[..., 2] > 200)
+        self.assertEqual(int(left.sum()), 0)
 
     def test_tiles_fit_and_do_not_overlap(self):
         (width, height), places = atlas.layout()

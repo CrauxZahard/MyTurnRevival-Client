@@ -6,7 +6,7 @@
 - `voice_en.json`: the English hero voices, {0.7 clip: 2.1 file name} (`tools/native_voice_en.py`, docs/PORT.md "Voice languages").
 - `battlegrounds/<stage>/`: battle boards of our own, listed with the game's in `Revival.Game.Battle.BattleMaps`.
   `export.py` writes `board.json` from the stage's shapes, and the Unity method `StageBoards.Build`
-  (`native/Assets/Editor/StageBoards.cs`) turns it and `plate.png` into the prefab under `<stage>/Assets/`. Run it after the
-  painting or the meshes change.
+  (`native/Assets/Editor/StageBoards.cs`) turns it, `clean.png` and `props.png` into the prefab under `<stage>/Assets/`. Run it
+  after the pictures or the meshes change.
 
 Applied by `tools/native_import.py`.

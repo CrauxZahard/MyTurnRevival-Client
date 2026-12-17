@@ -10,7 +10,7 @@ depth the vertex is given.
     beam     lying, with its height changing only from front to back (so two halves meet without a notch)
 """
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import stage
 from stage import layout
@@ -37,8 +37,36 @@ def band(top, bottom, left=-stage.PAD_X, right=stage.REF_W + stage.PAD_X):
 PILLAR_L = ((132, -170), (219, -170), (359, 298), (291, 298))     # plate.py's pillar edges
 PILLAR_R = ((1511, -170), (1603, -170), (1430, 298), (1357, 298))
 
+EDGE = 48       # how far past the painting's sides the plate mirrors it sharply (plate.reflect's band)
+
+
+def carried_on(outline):
+    """An outline that stops at a side of the painting, mirrored on past it over the plate's mirror of the painting:
+    the prop then takes its mirror image with it when the camera swings. Other outlines come back as they are."""
+    n = len(outline)
+    for i in range(n):
+        x = outline[i][0]
+        if x in (0, stage.REF_W) and outline[(i + 1) % n][0] == x:
+            chain = [outline[(i + 1 + j) % n] for j in range(n)]        # from one end of the cut round to the other
+            whole = chain + [(2 * x - px, py) for px, py in reversed(chain)][1:-1]
+            return clipped(whole, x + EDGE if x else -EDGE, 1 if x else -1)
+    return outline
+
+
+def clipped(outline, limit, side):
+    """The part of the outline on the painting's side of x = limit (side +1: the right edge, -1: the left)."""
+    out = []
+    for (ax, ay), (bx, by) in zip(outline, outline[1:] + outline[:1]):
+        keep_a, keep_b = (limit - ax) * side >= 0, (limit - bx) * side >= 0
+        if keep_a:
+            out.append((ax, ay))
+        if keep_a != keep_b:
+            out.append((limit, ay + (by - ay) * (limit - ax) / (bx - ax)))
+    return tuple(out)
+
+
 # far to near: a later prop covers an earlier one
-PROPS = (
+_PAINTED = (
     Prop("pine_l", "upright", ((0, 0), (95, 0), (100, 40), (95, 90), (75, 112), (60, 132), (45, 152), (40, 200),
                                (30, 232), (0, 232)), depth=0.3),
     Prop("pine_r", "upright", ((1600, 0), (1672, 0), (1672, 232), (1650, 225), (1625, 190), (1622, 160), (1602, 130),
@@ -143,6 +171,9 @@ PROPS = (
                                (1656, 716), (1657, 736), (1634, 752), (1620, 762), (1597, 763), (1586, 740)),
          foot=769, depth=0.35),
 )
+
+
+PROPS = tuple(replace(p, outline=carried_on(p.outline)) for p in _PAINTED)
 
 
 def bounds(outline):

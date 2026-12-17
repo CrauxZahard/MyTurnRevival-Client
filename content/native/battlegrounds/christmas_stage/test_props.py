@@ -57,6 +57,12 @@ def depth_at(triangles, point):
 
 
 class Props(unittest.TestCase):
+    def test_a_prop_cut_by_the_paintings_edge_carries_on_past_it(self):
+        # on 21:9 the screen shows past the painting's sides: a prop must not stop dead there
+        for p in props.PROPS:
+            x0, _, x1, _ = props.bounds(p.outline)
+            self.assertFalse(x0 == 0 or x1 == stage.REF_W, p.name)
+
     def test_every_prop_in_the_spec_is_there(self):
         names = [p.name for p in props.PROPS]
         self.assertEqual(len(names), len(set(names)))

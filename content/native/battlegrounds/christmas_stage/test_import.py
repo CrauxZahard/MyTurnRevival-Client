@@ -21,7 +21,8 @@ class OwnBoards(unittest.TestCase):
             folder = 'Assets/hotres/battleground/battleground_christmasstage'
             assets = bundle_map['assets/hotres/battleground/battleground_christmasstage.bundle']
             self.assertIn(folder + '/Battleground_ChristmasStage.prefab', assets)
-            self.assertIn(folder + '/plate.png', assets)
+            self.assertIn(folder + '/clean.png', assets)
+            self.assertIn(folder + '/props.png', assets)
             self.assertFalse([a for a in assets if a.endswith('.meta')])
             for a in assets:
                 self.assertTrue((native / a).is_file(), a)
