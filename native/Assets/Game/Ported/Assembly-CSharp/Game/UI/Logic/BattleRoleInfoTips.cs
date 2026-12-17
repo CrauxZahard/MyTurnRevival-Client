@@ -359,6 +359,7 @@ namespace Game.UI.Logic
 			expressionParam.CurAtk = ((role != null) ? Singleton<PvpNCardController>.Ref().GetAtkValueAdd(role.Atk, card) : 0);
 			expressionParam.CurHp = role?.CurHp ?? 0;
 			expressionParam.MaxHp = role?.MaxHp ?? 0;
+			expressionParam.CurAnger = role?.Anger ?? 0;
 			expressionParam.CurMp = Singleton<PvpSceneModel>.Ref().GetCurMp(true);
 			expressionParam.MaxMp = Singleton<PvpSceneModel>.Ref().GetMaxMp(true);
 			expressionParam.Damage = () => Singleton<PvpNCardController>.Ref().GetDamageBuffValue(card);

@@ -1,5 +1,6 @@
 // Ported from the 2.1 arm64 build (Game.Model.SkillDescExpression incl. <>c, <>c__DisplayClass3_0 as lambdas).
-// All methods ported. Revival: none needed.
+// All methods ported. Revival: curAnger and cellStateAdd(id), for values that grow with the hero's Energy or a state's stacks: 0 in the
+// "expected" value, so a raised number is green (cellStateStack counts in both and stays white).
 using System;
 using System.Collections.Generic;
 using Game.Config;
@@ -54,6 +55,8 @@ namespace Game.Model
 				expressionParser.AddConst("Heal", () => 1f);
 				expressionParser.AddConst("Shield", () => 1f);
 				expressionParser.AddConst("cardsNowNum", () => 0f);
+				expressionParser.AddConst("curAnger", () => 0f);
+				expressionParser.AddFunc("cellStateAdd", (float[] p) => 0f);
 				expressionParser.AddConst("deadAtkCellsNum", () => 0f);
 				expressionParser.AddConst("deadAllCellsNum", () => 0f);
 				expressionParser.AddFunc("cardStateStack", (float[] p) => 0f);
@@ -73,6 +76,11 @@ namespace Game.Model
 				Expression expression = expressionParser.EvaluateExpression(aExpression);
 				BindingParameters(expression, exprParam);
 				expVal = RoundingRule(expression, expressionParser, exprParam);
+				expressionParser.AddConst("curAnger", () => exprParam.CurAnger);
+				if (exprParam.FuncCellStateStack != null)
+				{
+					expressionParser.AddFunc("cellStateAdd", (float[] p) => exprParam.FuncCellStateStack((int)p[0]));
+				}
 				if (exprParam.Damage != null)
 				{
 					expressionParser.AddConst("Damage", exprParam.Damage);
