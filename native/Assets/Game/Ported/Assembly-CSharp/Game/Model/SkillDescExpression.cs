@@ -1,6 +1,7 @@
 // Ported from the 2.1 arm64 build (Game.Model.SkillDescExpression incl. <>c, <>c__DisplayClass3_0 as lambdas).
-// All methods ported. Revival: curAnger and cellStateAdd(id), for values that grow with the hero's Energy or a state's stacks: 0 in the
-// "expected" value, so a raised number is green (cellStateStack counts in both and stays white).
+// All methods ported. Revival, for values that grow with the battle: curAnger (Energy), lostHp, curShield, curMana and cellStateAdd(id)
+// (stacks of a state) are 0 in the "expected" value, so a raised number is green (cellStateStack counts in both and stays white).
+// toDamage(x) = x with the damage bonus, rounded up and at least 1, for cards that round each part before they add it (judgeDamage MIN1).
 using System;
 using System.Collections.Generic;
 using Game.Config;
@@ -56,6 +57,10 @@ namespace Game.Model
 				expressionParser.AddConst("Shield", () => 1f);
 				expressionParser.AddConst("cardsNowNum", () => 0f);
 				expressionParser.AddConst("curAnger", () => 0f);
+				expressionParser.AddConst("lostHp", () => 0f);
+				expressionParser.AddConst("curShield", () => 0f);
+				expressionParser.AddConst("curMana", () => 0f);
+				expressionParser.AddFunc("toDamage", (float[] p) => ToDamage(p[0], 1f));
 				expressionParser.AddFunc("cellStateAdd", (float[] p) => 0f);
 				expressionParser.AddConst("deadAtkCellsNum", () => 0f);
 				expressionParser.AddConst("deadAllCellsNum", () => 0f);
@@ -77,6 +82,13 @@ namespace Game.Model
 				BindingParameters(expression, exprParam);
 				expVal = RoundingRule(expression, expressionParser, exprParam);
 				expressionParser.AddConst("curAnger", () => exprParam.CurAnger);
+				expressionParser.AddConst("lostHp", () => Mathf.Max(0, exprParam.MaxHp - exprParam.CurHp));
+				expressionParser.AddConst("curShield", () => exprParam.CurShield);
+				expressionParser.AddConst("curMana", () => exprParam.CurMp);
+				if (exprParam.Damage != null)
+				{
+					expressionParser.AddFunc("toDamage", (float[] p) => ToDamage(p[0], exprParam.Damage()));
+				}
 				if (exprParam.FuncCellStateStack != null)
 				{
 					expressionParser.AddFunc("cellStateAdd", (float[] p) => exprParam.FuncCellStateStack((int)p[0]));
@@ -147,6 +159,14 @@ namespace Game.Model
 			return expVal.ToString();
 		}
 
+		// Revival: 45 * 1.2 is 54.000004 in floats; without this the card showed 55 where the hit did 54.
+		private const float Noise = 0.0001f;
+
+		private static float ToDamage(float value, float bonus)
+		{
+			return Mathf.Max(1, Mathf.CeilToInt(value * bonus - Noise));
+		}
+
 		private static int RoundingRule(Expression expression, ExpressionParser parser, ExpressionParam exprParam)
 		{
 			float num = 1f;
@@ -174,9 +194,9 @@ namespace Game.Model
 			float value = expression.Value;
 			if (num >= 1f)
 			{
-				return Mathf.CeilToInt(value);
+				return Mathf.CeilToInt(value - Noise);
 			}
-			return Mathf.FloorToInt(value);
+			return Mathf.FloorToInt(value + Noise);
 		}
 
 		private static void BindingParameters(Expression expr, ExpressionParam expParam)
