@@ -2,7 +2,9 @@
 import math
 import unittest
 
+import atlas
 import export
+import props
 import stage
 from stage import layout
 
@@ -11,9 +13,30 @@ def to_blender(v):
     return (v[0], v[2], v[1])
 
 
+FLAT = ("Floor", "Backdrop")
+
+
 class Export(unittest.TestCase):
+    def test_every_part_has_its_texture(self):
+        parts = export.board()["parts"]
+        self.assertEqual([p["name"] for p in parts], list(FLAT) + [p.name for p in props.PROPS])
+        self.assertEqual([p["texture"] for p in parts], ["clean"] * 2 + ["props"] * len(props.PROPS))
+
+    def test_board_stays_in_budget(self):
+        self.assertLess(sum(len(p["triangles"]) // 3 for p in export.board()["parts"]), 5000)
+
+    def test_props_are_wound_clockwise_and_sample_their_own_cut_out(self):
+        for part, prop in zip(export.board()["parts"][2:], props.PROPS):
+            t = part["triangles"]
+            for i in range(0, len(t), 3):
+                a, b, c = (layout.project(to_blender(part["vertices"][k]), 1672, 941) for k in t[i:i + 3])
+                self.assertGreater((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]), 0, prop.name)
+            for got, pixel in zip(part["uvs"], props.mesh(prop)[1]):
+                for a, b in zip(got, atlas.uv(prop, *pixel)):
+                    self.assertAlmostEqual(a, b, places=5)
+
     def test_vertices_are_the_stage_with_y_and_z_swapped(self):
-        for part in export.board()["parts"]:
+        for part in export.board()["parts"][:2]:
             want = stage.parts()[part["name"]][0]
             self.assertGreaterEqual(len(part["vertices"]), len(want))   # the grid first, then the skirt
             for got, w in zip(part["vertices"], want):
@@ -21,7 +44,7 @@ class Export(unittest.TestCase):
                     self.assertAlmostEqual(a, b, places=4)
 
     def test_both_parts_keep_their_uvs(self):
-        parts = {p["name"]: p for p in export.board()["parts"]}
+        parts = {p["name"]: p for p in export.board()["parts"][:2]}
         self.assertEqual(sorted(parts), ["Backdrop", "Floor"])
         for name, part in parts.items():
             for got, want in zip(part["uvs"], stage.parts()[name][1]):
@@ -29,7 +52,7 @@ class Export(unittest.TestCase):
                 self.assertAlmostEqual(got[1], want[1], places=5)
 
     def test_every_triangle_is_clockwise_on_screen(self):  # Unity's front face
-        for part in export.board()["parts"]:
+        for part in export.board()["parts"][:2]:
             t = part["triangles"]
             rows = len(stage.parts()[part["name"]][0]) // (stage.COLS + 1) - 1
             self.assertEqual(len(t), 6 * (stage.COLS + 2) * (rows + 1))      # grid + one ring on three sides
@@ -42,26 +65,16 @@ class Export(unittest.TestCase):
 
 def seen(yaw, width, height, sx, sy):
     """What the battle camera sees at screen point (sx, sy) in -1..1: a point of the board, in Blender axes.
-    The battle swings the camera `yaw` degrees about (0, 0, 20) each turn; narrower screens than 16:9 keep its width."""
+    The battle swings the camera `yaw` degrees each turn; narrower screens than 16:9 keep its width."""
     tan_v = math.tan(math.radians(layout.VFOV_DEG) / 2)
     tan_h = tan_v * max(width / height, 16 / 9)
     if width / height < 16 / 9:
         tan_v = tan_h * height / width
-    c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
-    swing = lambda v: (v[0] * c + v[2] * s, v[1], -v[0] * s + v[2] * c)
-    origin = swing((0, 0, -21.5))
-    origin = (origin[0], origin[1], origin[2] + 20)
-    ray = swing((sx * tan_h, sy * tan_v, 1))
-    # into the board's space: it stands at (0, 0, 15), tilted -50 degrees about x
-    ct, st = math.cos(math.radians(50)), math.sin(math.radians(50))
-    tilt = lambda v: (v[0], v[1] * ct - v[2] * st, v[1] * st + v[2] * ct)
-    o = tilt((origin[0], origin[1], origin[2] - 15))
-    d = tilt(ray)
-    ground, back = layout.GROUND_Z, stage.back_y()      # Unity: up = y, depth = z
-    t = (ground - o[1]) / d[1]
-    if o[2] + t * d[2] > back:
-        t = (back - o[2]) / d[2]
-    return to_blender(tuple(o[i] + t * d[i] for i in range(3)))
+    o, d = stage.swung_ray(yaw, sx * tan_h, sy * tan_v)
+    t = (layout.GROUND_Z - o[2]) / d[2]
+    if o[1] + t * d[1] > stage.back_y():
+        t = (stage.back_y() - o[1]) / d[1]
+    return tuple(o[i] + t * d[i] for i in range(3))
 
 
 class Edges(unittest.TestCase):

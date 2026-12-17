@@ -19,6 +19,7 @@ from stage import PAD_X, PAD_Y
 HERE = os.path.dirname(os.path.abspath(__file__))
 GROW = 3        # pixels the fill reaches past an outline, over the painted edge
 RADIUS = 8
+SPILL = 2       # pixels each tile carries on into the gap round it (atlas.GAP is twice this)
 
 
 def raster(outline, size, left, top):
@@ -26,6 +27,10 @@ def raster(outline, size, left, top):
     im = Image.new("L", size, 0)
     ImageDraw.Draw(im).polygon([(x - left, y - top) for x, y in outline], fill=255)
     return np.asarray(im).copy()
+
+
+def grown(mask):
+    return cv2.dilate(mask, np.ones((2 * GROW + 1, 2 * GROW + 1), np.uint8))
 
 
 def fill(picture, holes):
@@ -38,8 +43,7 @@ def clean():
     holes = np.zeros(picture.shape[:2], np.uint8)
     for prop in props.PROPS:
         holes |= raster(prop.outline, size, -PAD_X, -PAD_Y)
-    holes = cv2.dilate(holes, np.ones((2 * GROW + 1, 2 * GROW + 1), np.uint8))
-    return Image.fromarray(fill(picture, holes))
+    return Image.fromarray(fill(picture, grown(holes)))
 
 
 def sheet():
@@ -51,13 +55,16 @@ def sheet():
         own = raster(prop.outline, (w, h), left, top)
         seen = own.copy()
         for later in props.PROPS[i + 1:]:
-            seen[raster(later.outline, (w, h), left, top) > 0] = 0
+            seen[grown(raster(later.outline, (w, h), left, top)) > 0] = 0       # its painted edge too
         crop = picture[top + PAD_Y:top + PAD_Y + h, left + PAD_X:left + PAD_X + w].copy()
         x, y = places[prop.name]
         # everything that is not this prop's own visible paint is filled from it: what a nearer prop covers, and
         # the see-through texels, whose colour would otherwise fringe the edge when filtered or compressed
-        out[y:y + h, x:x + w, :3] = fill(crop, np.where(seen > 0, 0, 255).astype(np.uint8))
-        out[y:y + h, x:x + w, 3] = own
+        cut_out = np.dstack((fill(crop, np.where(seen > 0, 0, 255).astype(np.uint8)), own))
+        wide = np.pad(cut_out, ((SPILL, SPILL), (SPILL, SPILL), (0, 0)), mode="edge")
+        y0, x0 = max(y - SPILL, 0), max(x - SPILL, 0)
+        y1, x1 = min(y + h + SPILL, height), min(x + w + SPILL, width)
+        out[y0:y1, x0:x1] = wide[y0 - y + SPILL:y1 - y + SPILL, x0 - x + SPILL:x1 - x + SPILL]
     return Image.fromarray(out)     # four channels: RGBA
 
 

@@ -40,7 +40,7 @@ class Textures(unittest.TestCase):
             own = mask(p.outline, (w, h), px0, py0)
             covered = np.zeros_like(own)
             for later in props.PROPS[i + 1:]:
-                covered |= mask(later.outline, (w, h), px0, py0)
+                covered |= mask(later.outline, (w, h), px0, py0, grow=3)     # its painted edge too
             source = self.plate[py0 + PAD_Y:py0 + PAD_Y + h, px0 + PAD_X:px0 + PAD_X + w]
             yield p, self.sheet[y:y + h, x:x + w], source, own, covered
 
@@ -84,10 +84,28 @@ class Textures(unittest.TestCase):
             seen = own & ~covered
             np.testing.assert_array_equal(tile[..., :3][seen], source[seen], p.name)
 
+    def test_tiles_carry_on_into_the_gap(self):
+        # sampling a tile's very edge must not pick up its neighbour or nothing: that shows as a line in the board
+        (width, height), places = atlas.layout()
+        for p in props.PROPS:
+            w, h = atlas.tile(p)[2:]
+            x, y = places[p.name]
+            for step in (1, 2):
+                if y - step >= 0:
+                    np.testing.assert_array_equal(self.sheet[y - step, x:x + w], self.sheet[y, x:x + w], p.name)
+                if y + h - 1 + step < height:
+                    np.testing.assert_array_equal(self.sheet[y + h - 1 + step, x:x + w], self.sheet[y + h - 1, x:x + w], p.name)
+                if x - step >= 0:
+                    np.testing.assert_array_equal(self.sheet[y:y + h, x - step], self.sheet[y:y + h, x], p.name)
+                if x + w - 1 + step < width:
+                    np.testing.assert_array_equal(self.sheet[y:y + h, x + w - 1 + step], self.sheet[y:y + h, x + w - 1], p.name)
+
     def test_covered_parts_are_filled_not_copied(self):
         for p, tile, source, own, covered in self.tiles():
             if p.name == "fence_mid":                           # the lantern stands in front of its top
-                hidden = own & covered
+                px0, py0, w, h = atlas.tile(p)
+                lantern = next(q for q in props.PROPS if q.name == "lantern")
+                hidden = own & mask(lantern.outline, (w, h), px0, py0)
                 self.assertGreater(hidden.sum(), 50)
                 self.assertGreater(np.abs(tile[..., :3][hidden] - source[hidden]).mean(), 8)
 

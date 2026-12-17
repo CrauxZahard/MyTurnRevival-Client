@@ -57,6 +57,19 @@ def wall_hit(px, py):
     return plane_hit(px, py, back_y())
 
 
+def swung_ray(yaw, sx, sy):
+    """(origin, direction) in the board's space of a ray from the battle camera, through the view plane at tangents
+    (sx right, sy up). The battle swings the camera `yaw` degrees about (0, 0, 20) of the game world."""
+    c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+    swing = lambda v: (v[0] * c + v[2] * s, v[1], -v[0] * s + v[2] * c)
+    origin = swing((0, 0, -21.5))
+    origin = (origin[0], origin[1], origin[2] + 20 - 15)     # the board stands at (0, 0, 15) ...
+    ct, st_ = math.cos(math.radians(50)), math.sin(math.radians(50))     # ... tilted -50 degrees about x
+    tilt = lambda v: (v[0], v[1] * ct - v[2] * st_, v[1] * st_ + v[2] * ct)
+    o, d = tilt(origin), tilt(swing((sx, sy, 1)))
+    return (o[0], o[2], o[1]), (d[0], d[2], d[1])            # Unity's (x, up, depth) as Blender axes
+
+
 def uv(px, py):
     return ((px + PAD_X) / PLATE_W, 1 - (py + PAD_Y) / PLATE_H)
 

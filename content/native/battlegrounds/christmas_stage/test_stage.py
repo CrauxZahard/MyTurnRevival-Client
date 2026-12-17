@@ -1,4 +1,5 @@
 """The board's shapes: the plate seen from the game camera, laid on a snow floor and a curtain wall."""
+import math
 import unittest
 
 import stage
@@ -13,6 +14,14 @@ class Stage(unittest.TestCase):
                 x, y = layout.project(p, stage.REF_W, stage.REF_H)
                 self.assertAlmostEqual(x, px, places=3)
                 self.assertAlmostEqual(y, py, places=3)
+
+    def test_the_swung_camera_at_rest_is_the_battle_camera(self):
+        tan_v = math.tan(math.radians(layout.VFOV_DEG) / 2)
+        for sx, sy in ((0, 0), (1, 1), (-1, -1), (0.3, -0.7)):
+            o, d = stage.swung_ray(0, sx * tan_v * 16 / 9, sy * tan_v)
+            want_o, want_d = stage.ray((sx + 1) / 2 * stage.REF_W, (1 - sy) / 2 * stage.REF_H)
+            for got, want in zip(o + d, want_o + want_d):
+                self.assertAlmostEqual(got, want, delta=0.01)
 
     def test_floor_is_where_heroes_stand_and_wall_is_behind_them(self):
         parts = stage.parts()
