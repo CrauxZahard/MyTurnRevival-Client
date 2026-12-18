@@ -1852,5 +1852,13 @@
   "en": "Rank chest in December: Brilliant Diamond in Draft",
   "ja": "12月のドラフトのランク宝箱：輝くダイヤモンド",
   "de": "Rangtruhe im Dezember: Strahlender Diamant im Draft"
+ },
+ "UI_Revival_RankPoints": {
+  "id": "UI_Revival_RankPoints",
+  "zh": "{0}积分",
+  "zht": "{0}積分",
+  "en": "{0} points",
+  "ja": "{0}ポイント",
+  "de": "{0} Punkte"
  }
 }

@@ -49,6 +49,9 @@ local TEXTS = {
 		loginChoose = 'This phone already has a save and %s has another one. Close this window and start the game, then choose which to keep in Settings → Link Account.',
 		loginAlready = 'This phone\'s save is already linked to another Penumbra account.',
 		expired = 'The link expired. Close this window and tap Link Account again.',
+		logout = 'Log out', logoutConfirm = 'Tap again to log out', logoutFailed = 'Could not log out. Try again.',
+		logoutNotLinked = 'Only a linked save can be logged out: link it first, or it would be lost.',
+		loggedOut = 'Logged out. Tap Link Account on the title screen to sign in again.',
 	},
 	de = {
 		title = 'Account verknüpfen', button = 'Account verknüpfen', thisSave = 'Dieser Spielstand', penumbra = 'Penumbra-Account',
@@ -68,6 +71,9 @@ local TEXTS = {
 		loginChoose = 'Dieses Handy hat schon einen Spielstand und %s einen anderen. Schließe dieses Fenster, starte das Spiel und wähle unter Einstellungen → Account verknüpfen, welchen du behältst.',
 		loginAlready = 'Der Spielstand dieses Handys ist schon mit einem anderen Penumbra-Account verknüpft.',
 		expired = 'Der Link ist abgelaufen. Schließe dieses Fenster und tippe erneut auf Account verknüpfen.',
+		logout = 'Abmelden', logoutConfirm = 'Zum Abmelden erneut tippen', logoutFailed = 'Abmelden fehlgeschlagen. Versuch es noch einmal.',
+		logoutNotLinked = 'Nur ein verknüpfter Spielstand kann abgemeldet werden: Verknüpfe ihn zuerst, sonst ginge er verloren.',
+		loggedOut = 'Abgemeldet. Tippe auf dem Startbildschirm auf Verknüpfen, um dich wieder anzumelden.',
 	},
 	zh = {
 		title = '关联账号', button = '关联账号', thisSave = '当前存档', penumbra = 'Penumbra 账号',
@@ -87,6 +93,9 @@ local TEXTS = {
 		loginChoose = '本机已有存档，而 %s 有另一个存档。关闭窗口后点击屏幕开始游戏，然后在 设置 → 关联账号 中选择保留哪一个。',
 		loginAlready = '本机存档已关联到另一个 Penumbra 账号。',
 		expired = '链接已过期。请关闭窗口并再次点击“关联账号”。',
+		logout = '登出', logoutConfirm = '再次点击登出', logoutFailed = '登出失败，请重试。',
+		logoutNotLinked = '只有已关联的存档可以登出：请先关联，否则存档会丢失。',
+		loggedOut = '已登出。在标题画面点击“关联账号”即可重新登录。',
 	},
 	zht = {
 		title = '關聯帳號', button = '關聯帳號', thisSave = '目前存檔', penumbra = 'Penumbra 帳號',
@@ -106,6 +115,9 @@ local TEXTS = {
 		loginChoose = '本機已有存檔，而 %s 有另一個存檔。關閉視窗後點擊畫面開始遊戲，然後在 設定 → 關聯帳號 中選擇保留哪一個。',
 		loginAlready = '本機存檔已關聯到另一個 Penumbra 帳號。',
 		expired = '連結已過期。請關閉視窗並再次點擊「關聯帳號」。',
+		logout = '登出', logoutConfirm = '再次點擊登出', logoutFailed = '登出失敗，請重試。',
+		logoutNotLinked = '只有已關聯的存檔可以登出：請先關聯，否則存檔會遺失。',
+		loggedOut = '已登出。在標題畫面點擊「關聯帳號」即可重新登入。',
 	},
 	ja = {
 		title = 'アカウント連携', button = 'アカウント連携', thisSave = 'このデータ', penumbra = 'Penumbraアカウント',
@@ -125,6 +137,9 @@ local TEXTS = {
 		loginChoose = 'この端末にはデータがあり、%s には別のデータがあります。画面を閉じてからタップして開始し、設定 → アカウント連携 でどちらを残すか選んでください。',
 		loginAlready = 'この端末のデータは別のPenumbraアカウントに連携済みです。',
 		expired = 'リンクの有効期限が切れました。画面を閉じて、もう一度「アカウント連携」を押してください。',
+		logout = 'ログアウト', logoutConfirm = 'もう一度押してログアウト', logoutFailed = 'ログアウトできませんでした。もう一度お試しください。',
+		logoutNotLinked = '連携済みのデータのみログアウトできます。先に連携しないとデータが失われます。',
+		loggedOut = 'ログアウトしました。タイトル画面の「アカウント連携」から再びログインできます。',
 	},
 }
 local function T(name) return UI.Pick(TEXTS, name) end
@@ -317,7 +332,34 @@ function M:Render(st)
 			UI.Toast(T('opening'))
 			UI.Send(9111, 'Protocol.request9111', {})
 		end)
+	else
+		-- Log out (C# Revival.Game.PreLink.Logout): this phone forgets the save and goes back to the title screen, where Link
+		-- Account signs in again. Leaving the save is a big step, so the first tap only arms the button.
+		local b
+		b = self:Button(body, T('logout'), 0, -190, 320, function()
+			if self.armed ~= 'logout' then
+				self.armed = 'logout'
+				UI.SetText(b, '(txt)Text', T('logoutConfirm'))
+				return
+			end
+			self.armed = nil
+			local ok, err = pcall(function() Revival.Game.PreLink.Logout() end)
+			if not ok then log('logout: ' .. tostring(err)) UI.Toast(T('logoutFailed')) end
+		end)
 	end
+end
+
+-- C# Revival.Game.PreLink: the logout was refused (1 session, 2 not linked) or got no answer (-2)
+function M.OnLogoutResult(code)
+	UI.Toast(code == 2 and T('logoutNotLinked') or T('logoutFailed'))
+	if M.layer ~= nil and not tolua.isnull(M.layer) then UI.Send(9110, 'Protocol.request9110', {}) end
+end
+
+-- C# Revival.Game.PreLink: logged out, the game goes back to the title screen
+function M.CloseAll()
+	UI.Toast(T('loggedOut'))
+	M:Close()
+	M.state = nil
 end
 
 -- ------------------------------------------------------------------------------------------------------ server

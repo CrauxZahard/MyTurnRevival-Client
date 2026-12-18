@@ -192,19 +192,47 @@ namespace Game.UI.Logic
 			MaxStarCount.text = (_profile != null) ? _profile.winCount.ToString() : "";
 			int rank = (_profile != null && _profile.standardRecords != null) ? _profile.standardRecords[0].Segment : 1;
 			SetRankIconData(rank, 5, ArenaIcon, ArenaWinCount);
+			ShowRankPoints(ArenaWinCount, ArenaIcon, (_profile != null && _profile.standardRecords != null) ? _profile.standardRecords[0] : null);
 			if (Singleton<PlayerModel>.Ref().GetFunctionState(FunctionType.Func_PeakMode) == response1616.Types.state.Used)
 			{
 				int peakRank = (_profile != null && _profile.rankRecords != null) ? _profile.rankRecords[0].Segment : 1;
 				SetRankIconData(peakRank, 7, MaxRankIcon, MaxRankLevel);
+				ShowRankPoints(MaxRankLevel, MaxRankIcon, (_profile != null && _profile.rankRecords != null) ? _profile.rankRecords[0] : null);
 				return;
 			}
 			MaxRankLevel.text = LanguageMgr.LanguageUI("UI_NewProfileLayer_UnOpen");
+			ShowRankPoints(MaxRankLevel, MaxRankIcon, null);   // REVIVAL: back to the prefab's layout
 			AssetBundleManager.Instance.LoadAssetAsync<Sprite>(LoadConfigMgr.GetResourceCode("UI_Lobby_Profile_EmptyImg"), delegate(Sprite sprite)
 			{
 				MaxRankIcon.sprite = sprite;
 				MaxRankIcon.SetNativeSize();
 				MaxRankIcon.transform.localScale = Vector3.one;
 			});
+		}
+
+		// REVIVAL: "Highest Rank" / "Highest Draft rank" showed only the tier's name; the server sends the season's best tier and
+		// its points (arena.ts profileArenaRecords), shown as a second line under the name ("Vast Galaxy" / "1430 points"). In the
+		// Overview boxes the two lines would run into the rank icon, so the icon gets a little smaller and moves up (the values are
+		// set, not added, as this runs again on every refresh).
+		public static void ShowRankPoints(Text text, Image icon, ArenaRecord record)
+		{
+			if (text == null)
+			{
+				return;
+			}
+			bool points = record != null && record.Score > 0;
+			if (points)
+			{
+				text.text = text.text + "\n" + string.Format(LanguageMgr.LanguageUI("UI_Revival_RankPoints"), record.Score);
+			}
+			if (icon != null)
+			{
+				// the prefab's own layout without points (another profile may be shown in the same view)
+				icon.transform.localScale = points ? new Vector3(0.8f, 0.8f, 1f) : Vector3.one;
+				icon.transform.localPosition = new Vector3(0f, points ? 14f : 3f, 0f);
+				Vector3 at = text.transform.localPosition;
+				text.transform.localPosition = new Vector3(at.x, points ? -45f : -43f, at.z);
+			}
 		}
 
 		private void SetRankIconData(int rank, int mode, Image icon, Text text)
