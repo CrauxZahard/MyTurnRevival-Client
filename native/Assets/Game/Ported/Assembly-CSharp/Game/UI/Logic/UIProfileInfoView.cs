@@ -210,10 +210,10 @@ namespace Game.UI.Logic
 			});
 		}
 
-		// REVIVAL: "Highest Rank" / "Highest Draft rank" showed only the tier's name; the server sends the season's best tier and
-		// its points (arena.ts profileArenaRecords), shown as a second line under the name ("Vast Galaxy" / "1430 points"). In the
-		// Overview boxes the two lines would run into the rank icon, so the icon gets a little smaller and moves up (the values are
-		// set, not added, as this runs again on every refresh).
+		// REVIVAL: "Highest Rank" / "Highest Draft rank" showed the current tier's name. The server sends the all-time best tier and
+		// its points (arena.ts profileArenaRecords); the box shows them like its neighbours: the tier's icon (a little smaller, so
+		// it does not cover the value) over the points as the box's value. The tier's name is in the Career tab's Highest Rank row.
+		// Positions are set, not added (this runs on every refresh; another profile may be shown in the same view).
 		public static void ShowRankPoints(Text text, Image icon, ArenaRecord record)
 		{
 			if (text == null)
@@ -223,15 +223,12 @@ namespace Game.UI.Logic
 			bool points = record != null && record.Score > 0;
 			if (points)
 			{
-				text.text = text.text + "\n" + string.Format(LanguageMgr.LanguageUI("UI_Revival_RankPoints"), record.Score);
+				text.text = record.Score.ToString();
 			}
 			if (icon != null)
 			{
-				// the prefab's own layout without points (another profile may be shown in the same view)
 				icon.transform.localScale = points ? new Vector3(0.8f, 0.8f, 1f) : Vector3.one;
 				icon.transform.localPosition = new Vector3(0f, points ? 14f : 3f, 0f);
-				Vector3 at = text.transform.localPosition;
-				text.transform.localPosition = new Vector3(at.x, points ? -45f : -43f, at.z);
 			}
 		}
 
