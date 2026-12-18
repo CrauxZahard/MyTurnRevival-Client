@@ -213,8 +213,8 @@ namespace Game.UI.Logic
 		// REVIVAL: "Highest Rank" / "Highest Draft rank" showed the current tier's name. The server sends the all-time best tier and
 		// its points (arena.ts profileArenaRecords); the box shows them like its neighbours: the tier's icon over the points, with
 		// the text size and box of the neighbour's number (`like`, "A worthy opponent"), copied when shown: the game's
-		// AutoScaleText doubles sizes once at its Start, and both texts are in the same state then. The icon is 62% at the
-		// neighbours' icon height (their icons are 64 high), so it sits on their level above the number; best fit shrinks a long number into the box. Without points the box's own layout
+		// AutoScaleText doubles sizes once at its Start, and both texts are in the same state then. The icon is 80% at about the
+		// neighbours' icon height (8 instead of their 0.83, so it clears the number), on their level; best fit shrinks a long number into the box. Without points the box's own layout
 		// comes back (another profile may be shown in the same view), kept relative to `like` for the same reason.
 		private class TextLayout
 		{
@@ -268,8 +268,8 @@ namespace Game.UI.Logic
 			}
 			if (icon != null)
 			{
-				icon.transform.localScale = points ? new Vector3(0.62f, 0.62f, 1f) : Vector3.one;
-				icon.transform.localPosition = new Vector3(0f, points ? 0.83f : 3f, 0f);   // the neighbours' icon height
+				icon.transform.localScale = points ? new Vector3(0.8f, 0.8f, 1f) : Vector3.one;
+				icon.transform.localPosition = new Vector3(0f, points ? 8f : 3f, 0f);   // about the neighbours' icon height, clear of the number
 			}
 		}
 
