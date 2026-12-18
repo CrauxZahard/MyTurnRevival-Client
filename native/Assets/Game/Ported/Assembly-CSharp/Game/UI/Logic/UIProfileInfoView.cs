@@ -192,16 +192,16 @@ namespace Game.UI.Logic
 			MaxStarCount.text = (_profile != null) ? _profile.winCount.ToString() : "";
 			int rank = (_profile != null && _profile.standardRecords != null) ? _profile.standardRecords[0].Segment : 1;
 			SetRankIconData(rank, 5, ArenaIcon, ArenaWinCount);
-			ShowRankPoints(ArenaWinCount, ArenaIcon, (_profile != null && _profile.standardRecords != null) ? _profile.standardRecords[0] : null);
+			ShowRankPoints(ArenaWinCount, ArenaIcon, WinCount, (_profile != null && _profile.standardRecords != null) ? _profile.standardRecords[0] : null);
 			if (Singleton<PlayerModel>.Ref().GetFunctionState(FunctionType.Func_PeakMode) == response1616.Types.state.Used)
 			{
 				int peakRank = (_profile != null && _profile.rankRecords != null) ? _profile.rankRecords[0].Segment : 1;
 				SetRankIconData(peakRank, 7, MaxRankIcon, MaxRankLevel);
-				ShowRankPoints(MaxRankLevel, MaxRankIcon, (_profile != null && _profile.rankRecords != null) ? _profile.rankRecords[0] : null);
+				ShowRankPoints(MaxRankLevel, MaxRankIcon, WinCount, (_profile != null && _profile.rankRecords != null) ? _profile.rankRecords[0] : null);
 				return;
 			}
 			MaxRankLevel.text = LanguageMgr.LanguageUI("UI_NewProfileLayer_UnOpen");
-			ShowRankPoints(MaxRankLevel, MaxRankIcon, null);   // REVIVAL: back to the prefab's layout
+			ShowRankPoints(MaxRankLevel, MaxRankIcon, WinCount, null);   // REVIVAL: back to the prefab's layout
 			AssetBundleManager.Instance.LoadAssetAsync<Sprite>(LoadConfigMgr.GetResourceCode("UI_Lobby_Profile_EmptyImg"), delegate(Sprite sprite)
 			{
 				MaxRankIcon.sprite = sprite;
@@ -211,24 +211,65 @@ namespace Game.UI.Logic
 		}
 
 		// REVIVAL: "Highest Rank" / "Highest Draft rank" showed the current tier's name. The server sends the all-time best tier and
-		// its points (arena.ts profileArenaRecords); the box shows them like its neighbours: the tier's icon (a little smaller, so
-		// it does not cover the value) over the points as the box's value. The tier's name is in the Career tab's Highest Rank row.
-		// Positions are set, not added (this runs on every refresh; another profile may be shown in the same view).
-		public static void ShowRankPoints(Text text, Image icon, ArenaRecord record)
+		// its points (arena.ts profileArenaRecords); the box shows them like its neighbours: the tier's icon over the points, with
+		// the text size and box of the neighbour's number (`like`, "A worthy opponent"), copied when shown: the game's
+		// AutoScaleText doubles sizes once at its Start, and both texts are in the same state then. The icon is 70% and a little
+		// higher so the number fits under it; best fit shrinks a long number into the box. Without points the box's own layout
+		// comes back (another profile may be shown in the same view), kept relative to `like` for the same reason.
+		private class TextLayout
 		{
-			if (text == null)
+			public float size;
+			public float max;
+			public float min;
+			public Vector2 box;
+			public float y;
+		}
+
+		private static readonly System.Collections.Generic.Dictionary<int, TextLayout> _ownLayout = new System.Collections.Generic.Dictionary<int, TextLayout>();
+
+		public static void ShowRankPoints(Text text, Image icon, Text like, ArenaRecord record)
+		{
+			if (text == null || like == null)
 			{
 				return;
+			}
+			RectTransform rt = text.rectTransform;
+			RectTransform lr = like.rectTransform;
+			TextLayout own;
+			if (!_ownLayout.TryGetValue(text.GetInstanceID(), out own))
+			{
+				own = new TextLayout
+				{
+					size = (float)text.fontSize / like.fontSize,
+					max = (float)text.resizeTextMaxSize / Mathf.Max(1, like.resizeTextMaxSize),
+					min = (float)text.resizeTextMinSize / Mathf.Max(1, like.resizeTextMinSize),
+					box = new Vector2(rt.sizeDelta.x / lr.sizeDelta.x, rt.sizeDelta.y / lr.sizeDelta.y),
+					y = rt.localPosition.y,
+				};
+				_ownLayout[text.GetInstanceID()] = own;
 			}
 			bool points = record != null && record.Score > 0;
 			if (points)
 			{
 				text.text = record.Score.ToString();
+				text.fontSize = like.fontSize;
+				text.resizeTextMaxSize = like.resizeTextMaxSize;
+				text.resizeTextMinSize = like.resizeTextMinSize;
+				rt.sizeDelta = new Vector2(rt.sizeDelta.x, lr.sizeDelta.y);   // its own width (the boxes differ), the number's height
+				rt.localPosition = new Vector3(rt.localPosition.x, lr.localPosition.y, rt.localPosition.z);
+			}
+			else
+			{
+				text.fontSize = Mathf.RoundToInt(like.fontSize * own.size);
+				text.resizeTextMaxSize = Mathf.RoundToInt(Mathf.Max(1, like.resizeTextMaxSize) * own.max);
+				text.resizeTextMinSize = Mathf.RoundToInt(Mathf.Max(1, like.resizeTextMinSize) * own.min);
+				rt.sizeDelta = new Vector2(lr.sizeDelta.x * own.box.x, lr.sizeDelta.y * own.box.y);
+				rt.localPosition = new Vector3(rt.localPosition.x, own.y, rt.localPosition.z);
 			}
 			if (icon != null)
 			{
-				icon.transform.localScale = points ? new Vector3(0.8f, 0.8f, 1f) : Vector3.one;
-				icon.transform.localPosition = new Vector3(0f, points ? 14f : 3f, 0f);
+				icon.transform.localScale = points ? new Vector3(0.7f, 0.7f, 1f) : Vector3.one;
+				icon.transform.localPosition = new Vector3(0f, points ? 18f : 3f, 0f);
 			}
 		}
 
