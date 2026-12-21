@@ -1637,6 +1637,50 @@
   "ja": "太陽と砂浜と波の音。ショップのコスメに登場、夏はいつでも購入できます。",
   "de": "Sonne, Sand und Wellen. Taucht im Shop bei den Kosmetika auf, im Sommer durchgehend."
  },
+ "skillDesc_E043": {
+  "id": "skillDesc_E043",
+  "zh": "每当被伤害\r\n获得 {0} <color=#fbc535>反击</color>",
+  "zht": "每當被傷害\r\n獲得 {0} <color=#fbc535>反擊</color>",
+  "en": "Whenever this hero is damaged,\r\ngain {0} <color=#fbc535>Counter</color>",
+  "ja": "ダメージを受ける度に\r\n自身に {0} <color=#fbc535>反撃</color>を付与"
+ },
+ "skillDesc_extra_E043": {
+  "id": "skillDesc_extra_E043",
+  "zh": "每当被伤害，获得 {0} <color=#fbc535>反击</color>",
+  "zht": "每當被傷害，獲得 {0} <color=#fbc535>反擊</color>",
+  "en": "Whenever this hero is damaged, gain {0} <color=#fbc535>Counter</color>.",
+  "ja": "ダメージを受ける度に、自身に {0} <color=#fbc535>反撃</color>を付与。"
+ },
+ "skillDesc_E066": {
+  "id": "skillDesc_E066",
+  "zh": "回合结束时\r\n获得 {0} <color=#fbc535>火焰</color><color=#fbc535>反击</color>",
+  "zht": "回合結束時\r\n獲得 {0} <color=#fbc535>火焰</color><color=#fbc535>反擊</color>",
+  "en": "At the end of your turn,\r\ngain {0} <color=#fbc535>Burn</color> <color=#fbc535>Counter</color>",
+  "ja": "自分のターン終了時\r\n自身に {0} <color=#fbc535>ファイア</color><color=#fbc535>反撃</color>を付与"
+ },
+ "skillDesc_extra_E066": {
+  "id": "skillDesc_extra_E066",
+  "zh": "回合结束时获得 {0} <color=#fbc535>火焰</color><color=#fbc535>反击</color>",
+  "zht": "回合結束時獲得 {0} <color=#fbc535>火焰</color><color=#fbc535>反擊</color>",
+  "en": "At the end of your turn, gain {0} <color=#fbc535>Burn</color> <color=#fbc535>Counter</color>.",
+  "ja": "自分のターン終了時、自身に {0} <color=#fbc535>ファイア</color><color=#fbc535>反撃</color>を付与。"
+ },
+ "itemName_map_4": {
+  "id": "itemName_map_4",
+  "zh": "圣诞节（2026）",
+  "zht": "聖誕節（2026）",
+  "en": "Christmas (2026)",
+  "ja": "クリスマス（2026）",
+  "de": "Weihnachten (2026)"
+ },
+ "itemDesc_map_4": {
+  "id": "itemDesc_map_4",
+  "zh": "雪地舞台、雪人与圣诞树。圣诞期间可在商店购买。",
+  "zht": "雪地舞台、雪人與聖誕樹。聖誕期間可在商店購買。",
+  "en": "A snowy stage with a snowman and a Christmas tree. In the shop during the Christmas season.",
+  "ja": "雪だるまとツリーが飾られた雪の舞台。クリスマス期間中、ショップで購入できます。",
+  "de": "Eine verschneite Bühne mit Schneemann und Weihnachtsbaum. In der Weihnachtszeit im Shop."
+ },
  "lockTip_pass_5": {
   "id": "lockTip_pass_5",
   "zh": "5月精选套餐奖励",
@@ -1852,33 +1896,5 @@
   "en": "Rank chest in December: Brilliant Diamond in Draft",
   "ja": "12月のドラフトのランク宝箱：輝くダイヤモンド",
   "de": "Rangtruhe im Dezember: Strahlender Diamant im Draft"
- },
- "skillDesc_E043": {
-  "id": "skillDesc_E043",
-  "zh": "每当被伤害\r\n获得 {0} <color=#fbc535>反击</color>",
-  "zht": "每當被傷害\r\n獲得 {0} <color=#fbc535>反擊</color>",
-  "en": "Whenever this hero is damaged,\r\ngain {0} <color=#fbc535>Counter</color>",
-  "ja": "ダメージを受ける度に\r\n自身に {0} <color=#fbc535>反撃</color>を付与"
- },
- "skillDesc_extra_E043": {
-  "id": "skillDesc_extra_E043",
-  "zh": "每当被伤害，获得 {0} <color=#fbc535>反击</color>",
-  "zht": "每當被傷害，獲得 {0} <color=#fbc535>反擊</color>",
-  "en": "Whenever this hero is damaged, gain {0} <color=#fbc535>Counter</color>.",
-  "ja": "ダメージを受ける度に、自身に {0} <color=#fbc535>反撃</color>を付与。"
- },
- "skillDesc_E066": {
-  "id": "skillDesc_E066",
-  "zh": "回合结束时\r\n获得 {0} <color=#fbc535>火焰</color><color=#fbc535>反击</color>",
-  "zht": "回合結束時\r\n獲得 {0} <color=#fbc535>火焰</color><color=#fbc535>反擊</color>",
-  "en": "At the end of your turn,\r\ngain {0} <color=#fbc535>Burn</color> <color=#fbc535>Counter</color>",
-  "ja": "自分のターン終了時\r\n自身に {0} <color=#fbc535>ファイア</color><color=#fbc535>反撃</color>を付与"
- },
- "skillDesc_extra_E066": {
-  "id": "skillDesc_extra_E066",
-  "zh": "回合结束时获得 {0} <color=#fbc535>火焰</color><color=#fbc535>反击</color>",
-  "zht": "回合結束時獲得 {0} <color=#fbc535>火焰</color><color=#fbc535>反擊</color>",
-  "en": "At the end of your turn, gain {0} <color=#fbc535>Burn</color> <color=#fbc535>Counter</color>.",
-  "ja": "自分のターン終了時、自身に {0} <color=#fbc535>ファイア</color><color=#fbc535>反撃</color>を付与。"
  }
 }

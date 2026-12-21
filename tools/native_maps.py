@@ -7,7 +7,10 @@ It becomes the bundle assets/hotres/battleground/battleground_<name>.bundle with
   Assets/HotRes/Battleground/Battleground_<Name>/Battleground_<Name>.prefab and .../Curtain/Battleground_<Name>Curtain.prefab
 for a Cfg_BattleScene row. tools/native_fast_update.py calls this (new and changed maps). Painting: the main repo's tools/mapkit.py.
 
-How: the base's bundle with the four textures re-encoded, its names replaced, props changed, the curtain's three sprites opened to
+A map with a 3D scene of its own has only {"board": "<Name>"} in map.json and its bundles, one per platform, built from content/native/boards/<Name>
+by tools/native_board.py; they are shipped as they are.
+
+How (repainted maps): the base's bundle with the four textures re-encoded, its names replaced, props changed, the curtain's three sprites opened to
 their whole rectangles (the originals are cut to their own art), and a file name of its own inside.
 """
 import hashlib
@@ -39,6 +42,24 @@ def source_hash(src: Path) -> str:
     return h.hexdigest()
 
 
+def spec_of(src: Path) -> dict:
+    return json.loads((src / 'map.json').read_text(encoding='utf-8'))
+
+
+def outdated(content: Path, name: str, src: Path) -> bool:
+    """Whether the bundle `name` in the content folder is missing or not made from `src` as it is now."""
+    path = content / name
+    if not path.exists():
+        return True
+    return path.read_bytes() != bundle(content, src) if 'board' in spec_of(src) else built_from(path) != source_hash(src)
+
+
+def like(src: Path) -> dict:
+    """{its bundle: the original one whose dependencies it shares}; a board stands alone."""
+    spec = spec_of(src)
+    return {} if 'board' in spec else {bundle_name(src.name): bundle_name(spec['base'])}
+
+
 def built_from(path: Path) -> str:
     """The source_hash a built map bundle carries (the name of the file inside it)."""
     import UnityPy
@@ -53,7 +74,9 @@ def euler(x, y, z):
 
 def bundle(content: Path, src: Path) -> bytes:
     import UnityPy
-    spec = json.loads((src / 'map.json').read_text(encoding='utf-8'))
+    spec = spec_of(src)
+    if 'board' in spec:
+        return (src / f'{content.parent.parent.name}.bundle').read_bytes()  # content = <platform>/Assetbundles/Android
     base, name = spec['base'], src.name
     rename = lambda s: s.replace(base, name).replace(base.lower(), name.lower())
     env = UnityPy.load(str(content / bundle_name(base)))

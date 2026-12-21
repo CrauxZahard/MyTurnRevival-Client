@@ -2025,5 +2025,27 @@
   "dropWeightPara2": 0,
   "peakRandom": 0,
   "beginDate": 0
+ },
+ "128004": {
+  "itemId": 128004,
+  "itemName_language": "itemName_map_4",
+  "itemName_gm": "圣诞节（2026）",
+  "itemDesc_language": "itemDesc_map_4",
+  "itemUnlock_language": "itemDesc_map_4",
+  "itemType_gm": 7,
+  "icon": "Assets/HotRes/SglPic/SglPic_Map/SglPic_Map_004_Icon.png",
+  "icon2": "Assets/HotRes/SglPic/SglPic_Map/SglPic_Map_004.png",
+  "avatarIcon": "",
+  "itemType": 19,
+  "para1": 4,
+  "para2": 0,
+  "para3": 0,
+  "overflowLimit": 1,
+  "overflowChangeItem": 120600,
+  "overflowChangeItemNum": 2500.0,
+  "dropWeightPara": 0,
+  "dropWeightPara2": 0,
+  "peakRandom": 0,
+  "beginDate": 0
  }
 }

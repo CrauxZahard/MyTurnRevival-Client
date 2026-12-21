@@ -27,7 +27,8 @@ holds (compared by look, see looks_different) is left alone.
 New pictures (any size): content/native/pictures/<folder>/<Name>.png becomes Assets/HotRes/SglPic/<folder>/<Name>.png in a bundle of
 its own (tools/native_pictures.py), listed in the bundle index and the file lists. A changed one is made anew.
 
-Battle maps of our own: content/native/maps/<Name>/ (tools/native_maps.py): an original map repainted, with props hidden or moved.
+Battle maps of our own: content/native/maps/<Name>/ (tools/native_maps.py): an original map repainted, with props hidden or moved,
+or one with a scene of its own (content/native/boards/<Name>, built by tools/native_board.py).
 
 Not for: replacing an original picture by one of another size, new 3D models, other prefabs, a new Lua file in a new slot (Module.lua's list changes
 are fine: Module.lua is a content/lua script), the global 2.1 Lua. Those need tools/native_build.py.
@@ -295,7 +296,7 @@ def update_platform(folder: str, version: str, dry: bool, dll=None, take=None) -
     own = own_pictures(ab)
     for bundle, png in own.items():
         print(f'  {folder}: {bundle} <- {png.relative_to(native_pictures.SRC).as_posix()} ({"changed" if (ab / bundle).exists() else "new"})')
-    maps = {b: src for b, src in native_maps.maps().items() if not (ab / b).exists() or native_maps.built_from(ab / b) != native_maps.source_hash(src)}
+    maps = {b: src for b, src in native_maps.maps().items() if native_maps.outdated(ab, b, src)}
     for b, src in maps.items():
         print(f'  {folder}: {b} <- maps/{src.name} ({"changed" if (ab / b).exists() else "new"})')
     taken = {}
@@ -347,7 +348,7 @@ def update_platform(folder: str, version: str, dry: bool, dll=None, take=None) -
         files = {b: native_pictures.bundle(ab, b, png, folder.startswith('Standalone')) for b, png in own.items()}
         files.update({b: native_maps.bundle(ab, src) for b, src in maps.items()})
         files.update(native_pictures.add_to_index(ab, list(files), {b: native_maps.assets(files[b]) for b in maps},
-                                                  {b: native_maps.bundle_name(json.loads((src / 'map.json').read_text(encoding='utf-8'))['base']) for b, src in maps.items()}))
+                                                  {b: o for src in maps.values() for b, o in native_maps.like(src).items()}))
         for name, data in files.items():
             (ab / name).parent.mkdir(parents=True, exist_ok=True)
             (ab / name).write_bytes(data)

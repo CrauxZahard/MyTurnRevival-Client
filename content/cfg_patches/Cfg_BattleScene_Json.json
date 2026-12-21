@@ -10,5 +10,16 @@
    "Battle02",
    "Battle03"
   ]
+ },
+ "4": {
+  "id": 4,
+  "isActive": 0,
+  "scene_path": "Assets/HotRes/Battleground/Battleground_Christmas2026/Battleground_Christmas2026.prefab",
+  "sceneCurtain_path": "Assets/HotRes/Battleground/Battleground_Christmas2026/Curtain/Battleground_Christmas2026Curtain.prefab",
+  "audio_id": [
+   "Battle01",
+   "Battle02",
+   "Battle03"
+  ]
  }
 }
