@@ -1852,5 +1852,33 @@
   "en": "Rank chest in December: Brilliant Diamond in Draft",
   "ja": "12月のドラフトのランク宝箱：輝くダイヤモンド",
   "de": "Rangtruhe im Dezember: Strahlender Diamant im Draft"
+ },
+ "skillDesc_E043": {
+  "id": "skillDesc_E043",
+  "zh": "每当被伤害\r\n获得 {0} <color=#fbc535>反击</color>",
+  "zht": "每當被傷害\r\n獲得 {0} <color=#fbc535>反擊</color>",
+  "en": "Whenever this hero is damaged,\r\ngain {0} <color=#fbc535>Counter</color>",
+  "ja": "ダメージを受ける度に\r\n自身に {0} <color=#fbc535>反撃</color>を付与"
+ },
+ "skillDesc_extra_E043": {
+  "id": "skillDesc_extra_E043",
+  "zh": "每当被伤害，获得 {0} <color=#fbc535>反击</color>",
+  "zht": "每當被傷害，獲得 {0} <color=#fbc535>反擊</color>",
+  "en": "Whenever this hero is damaged, gain {0} <color=#fbc535>Counter</color>.",
+  "ja": "ダメージを受ける度に、自身に {0} <color=#fbc535>反撃</color>を付与。"
+ },
+ "skillDesc_E066": {
+  "id": "skillDesc_E066",
+  "zh": "回合结束时\r\n获得 {0} <color=#fbc535>火焰</color><color=#fbc535>反击</color>",
+  "zht": "回合結束時\r\n獲得 {0} <color=#fbc535>火焰</color><color=#fbc535>反擊</color>",
+  "en": "At the end of your turn,\r\ngain {0} <color=#fbc535>Burn</color> <color=#fbc535>Counter</color>",
+  "ja": "自分のターン終了時\r\n自身に {0} <color=#fbc535>ファイア</color><color=#fbc535>反撃</color>を付与"
+ },
+ "skillDesc_extra_E066": {
+  "id": "skillDesc_extra_E066",
+  "zh": "回合结束时获得 {0} <color=#fbc535>火焰</color><color=#fbc535>反击</color>",
+  "zht": "回合結束時獲得 {0} <color=#fbc535>火焰</color><color=#fbc535>反擊</color>",
+  "en": "At the end of your turn, gain {0} <color=#fbc535>Burn</color> <color=#fbc535>Counter</color>.",
+  "ja": "自分のターン終了時、自身に {0} <color=#fbc535>ファイア</color><color=#fbc535>反撃</color>を付与。"
  }
 }

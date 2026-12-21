@@ -2141,5 +2141,33 @@
   "hitAudio": [],
   "hitAnim": "",
   "showInterval": 0.0
+ },
+ "2999501": {
+  "id": 2999501,
+  "effect_id": 109995,
+  "needShow": 0,
+  "para1": "target=theAtkCell();",
+  "para2": "a=0.4;",
+  "para3": "card1=getNowSkill();\nvalue1=getEquipAttr(card1,equipStdAtk);\nvalue1=toCeil(a*value1);\nstate1=addState(target,109995,1,LEX,value1);\nstates1=getCellAttr(target,states);\nstates2=stateFilter(states1,stateId,EQ,7);\nn=size(states2);\nif(n>0){\n  setStateAttr(state1,disable,1);\n}\nshowHitFx(target);",
+  "hitFx": [],
+  "colorAnim": "",
+  "hitAudio": [],
+  "hitAnim": "",
+  "showInterval": 0.0
+ },
+ "2997201": {
+  "id": 2997201,
+  "effect_id": 109972,
+  "needShow": 0,
+  "para1": "target=theAtkCell();",
+  "para2": "a=0.5;",
+  "para3": "card1=getNowSkill();\nvalue1=getEquipAttr(card1,equipStdAtk);\nvalue1=toCeil(a*value1);\nstate1=addState(target,109972,1,LEX,value1);\nstates1=getCellAttr(target,states);\nstates2=stateFilter(states1,stateId,EQ,7);\nn=size(states2);\nif(n>0){\n  setStateAttr(state1,disable,1);\n}\nshowHitFx(target);",
+  "hitFx": [],
+  "colorAnim": "",
+  "hitAudio": [
+   "Assets/HotRes/Audio/Audio_BattleSound/Audio_BattleSound_State/Audio_BattleSound_State_Equip_Wav.wav"
+  ],
+  "hitAnim": "",
+  "showInterval": 0.25
  }
 }
