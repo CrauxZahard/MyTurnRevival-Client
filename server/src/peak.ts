@@ -120,17 +120,18 @@ function sample<T>(list: T[], n: number, rand: () => number): T[] {
 }
 
 /**
- * A pool: 12 heroes with at least two of every colour (so both sides can always field four different colours), 9 gear and
- * 5 battle items, in client order (heroes, gear, items).
+ * A pool: 12 heroes, three of each of four colours (the fifth colour sits out), 9 gear and 5 battle items, in client order (heroes,
+ * gear, items). The client sorts the heroes by colour and shows them as four columns of three (PeakModel.ParseCardPool, GetPeakCard),
+ * one colour each. It was two of every colour and two random ones, so the columns mixed colours (user 2026-12-16).
  */
+const COLORS = 4;
 export function makePool(rand: () => number): number[] {
-  const c = candidates();
+  const c = candidates(), each = HEROES / COLORS;
   const byColor = new Map<number, number[]>();
   for (const h of c.heroes) byColor.set(heroColor(h), [...(byColor.get(heroColor(h)) ?? []), h]);
-  const heroes: number[] = [];
-  for (const list of byColor.values()) heroes.push(...sample(list, 2, rand));
-  heroes.push(...sample(c.heroes.filter((h) => !heroes.includes(h)), HEROES - heroes.length, rand));
-  return [...sample(heroes.slice(0, HEROES), HEROES, rand), ...sample(c.equips, EQUIPS, rand), ...sample(c.items, ITEMS, rand)];
+  const colors = sample([...byColor.values()].filter((list) => list.length >= each), COLORS, rand);
+  const heroes = colors.flatMap((list) => sample(list, each, rand));
+  return [...sample(heroes, HEROES, rand), ...sample(c.equips, EQUIPS, rand), ...sample(c.items, ITEMS, rand)];
 }
 
 /** Today's Pool (weekdays) or a fresh Random Pool per match: PeakController.IsRandomCardPool = the weekday is in

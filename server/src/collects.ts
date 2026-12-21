@@ -3,7 +3,7 @@
 //   1607 {avatarID}   "<portrait item>_<avatar frame item>" (UIProfileAvatarLayer.RequestCollections; Base.avatar)
 //   1614 {cardId}     favorite hero card (profile "Favorite hero"; Base.favouriteCardId / response1608.favouriteCardId)
 //   1619 {likeId}     like a player's profile (once per liker and day); response {likeId, likeNum}
-//   1613 {myCollects} cosmetics in use: card back (Cfg_Item type 14), monument (15) and up to 16 emotes (10)
+//   1613 {myCollects} cosmetics in use: card back (Cfg_Item type 14), monument (15), battle map (19, maps.ts) and up to 16 emotes (10)
 //                     (UIMyCollecting; Base.myCollects, also sent to the opponent in battle as BTeam.myCollects)
 //   1611 {itemId, consume, itype}  buy a collectible in the Collection (UIBuyOptionsLayer; flash cards also from card details)
 //   1612 {target, itemid, itype}   put a flash card (animated card frame) on a hero / gear / battle-item card
@@ -15,10 +15,11 @@ import { table, globalInts } from './cfg.ts';
 import { loadPlayer, savePlayer, addItem, type PlayerRecord } from './players.ts';
 import { grant } from './awards.ts';
 import { taskProgress } from './tasks.ts';
+import { DEFAULT_MAP, MAP_TYPE } from './maps.ts';
 
 const SIGN_MAX = 60;
 const EMOJI_MAX = 16;
-const owned = (p: PlayerRecord, id: number) => globalInts('defaultEmoji').includes(id) || p.items.some((i) => i.itemid === id && i.itemnum > 0);
+const owned = (p: PlayerRecord, id: number) => id === DEFAULT_MAP || globalInts('defaultEmoji').includes(id) || p.items.some((i) => i.itemid === id && i.itemnum > 0);
 const typeOf = (id: number) => Number(table('Cfg_Item_Json')[id]?.itemType) || 0;
 const num = (v: unknown) => Number(v) || 0;
 const have = (p: PlayerRecord, id: number) => p.items.find((i) => i.itemid === id)?.itemnum ?? 0;
@@ -111,8 +112,8 @@ export function registerCollects() {
     const ids = [...new Set(((req as { myCollects?: number[] }).myCollects ?? []).map(Number).filter(Boolean))];
     const count = (t: number) => ids.filter((id) => typeOf(id) === t).length;
     if (p && !ids.length) return s.send(1613, { myCollects: myCollectsOf(p) }, { uid: hdr.uid }); // nothing parsed: keep
-    const ok = !!p && ids.every((id) => [10, 14, 15].includes(typeOf(id)) && owned(p, id))
-      && count(14) <= 1 && count(15) <= 1 && count(10) <= EMOJI_MAX;
+    const ok = !!p && ids.every((id) => [10, 14, 15, MAP_TYPE].includes(typeOf(id)) && owned(p, id))
+      && count(14) <= 1 && count(15) <= 1 && count(MAP_TYPE) <= 1 && count(10) <= EMOJI_MAX;
     if (!ok) return s.send(1613, { myCollects: p ? myCollectsOf(p) : [] }, { uid: hdr.uid, errcode: 1 });
     (p as PlayerRecord & { myCollects?: number[] }).myCollects = ids;
     savePlayer(p);

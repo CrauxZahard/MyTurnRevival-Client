@@ -32,6 +32,8 @@ import { socialSummary } from './social.ts';
 import { listBattles } from './battle.ts';
 import { BADGES, badgeOf, forgetBadge, setStaffBadgeLookup, type Badge } from './names.ts';
 import { n } from './util.ts';
+import { planMaintenance, cancelPlan, endMaintenance, startMaintenance, currentPlan, preparedRelease } from './maintenance.ts';
+import { referrals } from './referrals.ts';
 
 const dir = path.join(config.dataDir, 'admin');
 const stateFile = path.join(dir, 'state.json');
@@ -97,6 +99,13 @@ export function purchase(userId: number, what: string, cost: Record<string, numb
 }
 
 export const maintenance = () => st().maintenance;
+/** Close or open the server; closing disconnects everyone who is not on the list. */
+export function setMaintenance(on: boolean) {
+  const m = st().maintenance;
+  m.on = on;
+  save();
+  if (on) for (const s of [...sessions]) if (s.userId && !m.whitelist.includes(s.userId)) kick(s.userId);
+}
 /** True when this user may not play right now (maintenance without whitelist). */
 export const blockedByMaintenance = (userId: number) => st().maintenance.on && !st().maintenance.whitelist.includes(userId);
 
@@ -212,6 +221,8 @@ export function stats(days: number) {
       }
     }
   }
+  const refs = referrals(days); // website visits
+  for (const date of Object.keys(refs.perDay)) d(Date.parse(date));
   const name = (id: string) => {
     const L = table('Cfg_Language_Json');
     const key = Object.values(table('Cfg_Hero_Json')).find((h) => String(h.hero_id) === id)?.hero_name_language;
@@ -219,7 +230,9 @@ export function stats(days: number) {
   };
   return {
     days: Object.entries(perDay).sort().map(([date, x]) => ({ date, active: x.active.size, logins: x.logins, newAccounts: x.newAccounts,
-      battles: x.battles, summons: x.summons, crystalsEarned: x.crystalsEarned, crystalsSpent: x.crystalsSpent })),
+      battles: x.battles, summons: x.summons, crystalsEarned: x.crystalsEarned, crystalsSpent: x.crystalsSpent,
+      visits: refs.perDay[date] ?? 0 })),
+    referrals: refs,
     activeUsers: new Set(ev.map((e) => Number(e.u)).filter(Boolean)).size,
     modes,
     heroes: Object.entries(heroes).map(([id, r]) => ({ id: Number(id), name: name(id), played: r.played, winRate: r.played ? r.won / r.played : 0 }))
@@ -442,13 +455,29 @@ const routes: Record<string, (c: Ctx) => unknown> = {
   },
   'POST /api/maintenance': ({ by, body }) => {
     const m = st().maintenance;
-    m.on = !!body.on;
     m.message = String(body.message ?? m.message).slice(0, 500);
     if (Array.isArray(body.whitelist)) m.whitelist = body.whitelist.map(n).filter(Boolean);
     save();
-    if (m.on) for (const s of [...sessions]) if (s.userId && !m.whitelist.includes(s.userId)) kick(s.userId);
+    if (body.on) startMaintenance();
+    else {
+      const error = endMaintenance();
+      if (error) return { error };
+    }
     audit(by, 'maintenance', { on: m.on, message: m.message, whitelist: m.whitelist });
     return m;
+  },
+  // planned maintenance (maintenance.ts)
+  'GET /api/plan': () => ({ plan: currentPlan(), release: preparedRelease() }),
+  'POST /api/plan': ({ by, body }) => {
+    const r = planMaintenance(by, { at: n(body.at), minutes: Math.min(1440, Math.max(0, n(body.minutes))), install: !!body.install, untilInstalled: !!body.untilInstalled,
+      gift: items(body.gift), note: String(body.note ?? '').trim().slice(0, 2000) });
+    if (!('error' in r)) audit(by, 'maintenance-plan', { ...r });
+    return r;
+  },
+  'POST /api/plan/cancel': ({ by }) => {
+    const ok = cancelPlan();
+    if (ok) audit(by, 'maintenance-cancel', {});
+    return ok ? { ok } : { error: 'nothing is planned' };
   },
   'GET /api/giftcodes': () => Object.entries(st().giftCodes).map(([code, g]) => ({ code, ...g, redeemed: g.redeemed.length })),
   'POST /api/giftcodes': ({ by, body }) => {

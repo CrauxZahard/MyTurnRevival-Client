@@ -5,7 +5,7 @@ import { generalShopsMsg } from '../src/shop.ts';
 import { table } from '../src/cfg.ts';
 const n = (v: unknown) => Number(v) || 0;
 const p = getOrCreatePlayer(970001 + Math.floor(Math.random() * 10000), { uuid: 't', deviceUuid: 't', nickname: 'cosmetics' });
-const want = new Set([120112, 121108, 121112, ...Array.from({ length: 44 }, (_, i) => 126093 + i)]);
+const want = new Set([120112, 121108, 121112, 120102, 120103, 120108, 120114, 121014, 121015, 121102, 121103, 121116, ...Array.from({ length: 44 }, (_, i) => 126093 + i)]);
 const slot = table('Cfg_Shop_Json')[11];
 const prices = slot.commonBuyNums as number[];
 const seen = new Map<number, number>();
@@ -18,7 +18,7 @@ for (let i = 0; i < 3000; i++) {
     if (x.shopId !== 11) continue;
     seen.set(x.bagItem.itemid, (seen.get(x.bagItem.itemid) ?? 0) + 1);
     const type = n(table('Cfg_Item_Json')[x.bagItem.itemid]?.itemType);
-    if (type === 17 && prices[x.index] !== 2500) badPrice++;
+    if (prices[x.index] !== (type === 14 ? 10000 : 2500)) badPrice++; // card backs 10,000 Gold, the rest 2,500
   }
 }
 const missing = [...want].filter((id) => !seen.has(id) && table('Cfg_Item_Json')[id]);

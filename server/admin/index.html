@@ -182,7 +182,27 @@ details summary { cursor: pointer; color: var(--muted); }
       <textarea id="mmsg" placeholder="Message shown to players"></textarea>
       <label style="display:grid;gap:4px">Allowed during maintenance (user ids, comma separated)<input id="mwl"></label>
       <div class="row"><button class="b red" id="mon">Start maintenance</button><button class="b wood" id="moff">End maintenance</button></div>
-      <p class="hint">Starting maintenance disconnects everyone except the allowed ids; logins are refused with the message until it ends.</p>
+      <p class="hint">Starting maintenance disconnects everyone except the allowed ids; logins are refused with the message until it ends.
+        Running battles are paused and go on afterwards.</p>
+    </section>
+    <section class="board" data-admin style="grid-column:1/-1">
+      <header><h2>Planned maintenance</h2><span id="pstate" class="pill"></span></header>
+      <div id="pinfo" style="display:grid;gap:6px"></div>
+      <div id="pform" style="display:grid;gap:12px">
+        <div class="row">
+          <label style="display:grid;gap:4px">Date and time (yours)<input id="pat" type="datetime-local"></label>
+          <label style="display:grid;gap:4px">Length in minutes (optional)<input id="pmin" type="number" min="0" max="1440" placeholder="open end" style="width:150px"></label>
+        </div>
+        <div class="switch"><button id="pinst" role="switch" aria-checked="false" aria-label="Install the prepared release"></button><span>Install the prepared release <span class="hint" id="prel"></span></span></div>
+        <div class="switch"><button id="puntil" role="switch" aria-checked="false" aria-label="Only as long as the installation takes"></button><span>Only as long as the installation takes <span class="hint">the length is then just the estimate in the news</span></span></div>
+        <div class="switch"><button id="pgift" role="switch" aria-checked="false" aria-label="Gift for everyone"></button><span>Gift for everyone by mail</span></div>
+        <input id="pitems" value="120601x100" placeholder="Items: itemId x count, e.g. 120600x500, 120637x5" hidden>
+        <textarea id="pnote" placeholder="What is new (optional): shown in the news once the maintenance is complete"></textarea>
+        <div class="row"><button class="b gold" id="pgo">Schedule</button></div>
+      </div>
+      <div class="row"><button class="b red" id="pcancel" hidden>Cancel the maintenance</button></div>
+      <p class="hint">The news entry (game and website) appears at once and changes to "Maintenance complete" at the end. Players online see a banner in the last hour.
+        New matches stop 10 minutes before. If the installation fails, the old version comes back and the server opens again.</p>
     </section>
     <section class="board" style="grid-column:1/-1">
       <header><h2>Battles in progress</h2></header>
@@ -278,6 +298,11 @@ details summary { cursor: pointer; color: var(--muted); }
       <header><h2>Activity</h2><span class="grow"></span><label>Days <select id="days"><option>7</option><option>14</option><option>30</option><option>90</option></select></label></header>
       <p class="hint" id="au"></p>
       <div class="scroll"><table id="statdays"></table></div>
+    </section>
+    <section class="board">
+      <header><h2>Website visitors <small>where they come from in this period</small></h2></header>
+      <p class="hint">Apps like Discord often don't say where a visitor comes from. Add <b>?ref=name</b> to the links you post, for example https://myturn.eclip5e.com/?ref=discord. Only counts are kept, nothing about the visitor.</p>
+      <div class="scroll"><table id="statrefs"></table></div>
     </section>
     <section class="board"><header><h2>Heroes <small>battles in this period</small></h2></header><div class="scroll"><table id="stathero"></table></div></section>
   </div>
@@ -461,6 +486,7 @@ details summary { cursor: pointer; color: var(--muted); }
     $('mmsg').value = o.maintenance.message; $('mwl').value = o.maintenance.whitelist.join(', ');
     if (o.downloads) { dlOn = o.downloads.on; $('dlmsg').value = o.downloads.message || ''; paintDl(); }
     if (o.appUpdate) { auOn = o.appUpdate.on; $('aumsg').value = o.appUpdate.message || ''; paintAu(); }
+    if (role !== 'moderator') loadPlan();
     const bl = await api('GET', '/api/battles');
     $('battles').innerHTML = table(['Started', 'Mode', 'Players', 'Round', 'Watching'], bl.map((b) => `<tr><td>${when(b.started)}</td><td>${esc(modeName(b))}</td>`
       + `<td>${b.players.map((u, i) => (u ? `${esc(b.names[i])} (${u})` : 'AI')).join(' vs ')}</td><td>${b.round + 1}</td><td>${b.watchers || ''}</td></tr>`), 'No battles right now.');
@@ -477,7 +503,37 @@ details summary { cursor: pointer; color: var(--muted); }
   };
   $('dlsave').onclick = async () => { const r = await api('POST', '/api/downloads', { on: dlOn, message: $('dlmsg').value }); dlOn = r.on; paintDl(); toast(r.on ? 'Downloads are on' : 'Downloads are off'); };
   $('online').onclick = async (e) => { const id = e.target.dataset.kick; if (id) { await api('POST', '/api/kick', { userId: Number(id) }); toast('Kicked ' + id); loadOverview(); } };
-  const setM = async (on) => { await api('POST', '/api/maintenance', { on, message: $('mmsg').value, whitelist: $('mwl').value.split(',').map((x) => Number(x.trim())).filter(Boolean) }); toast(on ? 'Maintenance started' : 'Maintenance ended'); loadOverview(); };
+  const setM = async (on) => { const r = await api('POST', '/api/maintenance', { on, message: $('mmsg').value, whitelist: $('mwl').value.split(',').map((x) => Number(x.trim())).filter(Boolean) }); toast(r.error ? r.error : on ? 'Maintenance started' : 'Maintenance ended'); loadOverview(); };
+  // planned maintenance: the box updates itself while one is running
+  let plan = null, release = null, planTimer = null;
+  const flip = (id, on) => $(id).setAttribute('aria-checked', String(on)), isOn = (id) => $(id).getAttribute('aria-checked') === 'true';
+  const PLAN = { planned: ['Planned', 'warn'], deploying: ['Installing', 'bad'], closed: ['Running', 'bad'], done: ['Complete', 'ok'], cancelled: ['Cancelled', ''] };
+  async function loadPlan() {
+    ({ plan, release } = await api('GET', '/api/plan'));
+    const live = plan && ['planned', 'deploying', 'closed'].includes(plan.state);
+    $('pstate').textContent = plan ? PLAN[plan.state][0] : 'None'; $('pstate').className = 'pill ' + (plan ? PLAN[plan.state][1] : '');
+    $('pform').hidden = live; $('pform').style.display = live ? 'none' : 'grid'; $('pcancel').hidden = plan?.state !== 'planned';
+    const inst = plan?.installed ? (plan.installed.ok ? 'Release installed' : `<b style="color:#ff9c86">Release NOT installed: ${esc(plan.installed.text)}. The old version is running.</b>`) : plan?.install ? 'Installs the prepared release' : '';
+    $('pinfo').innerHTML = !plan || plan.state === 'cancelled' ? '' : `<div><b>${when(plan.at)}</b>${plan.minutes ? `, ${plan.untilInstalled ? 'about ' : ''}${plan.minutes} minutes` : ''}${plan.untilInstalled ? ', only as long as needed' : plan.minutes ? '' : ', until ended by hand'}</div>`
+      + [inst, plan.gift.length ? `Gift: ${plan.gift.map((g) => `${g.itemId} x ${g.num}`).join(', ')}${plan.mailed ? ` (sent to ${plan.mailed} players)` : ''}` : '', plan.doneAt ? `Open again since ${when(plan.doneAt)}` : ''].filter(Boolean).map((t) => `<div>${t}</div>`).join('');
+    $('prel').textContent = release ? `ready: ${release.commit}, prepared ${release.at}${release.client ? `, game update ${release.client}` : ''}${release.website ? `, ${release.website} website files` : ''}` : 'none is prepared';
+    $('pinst').disabled = !release; if (!release) { flip('pinst', false); flip('puntil', false); }
+    $('puntil').disabled = !isOn('pinst');
+    clearTimeout(planTimer);
+    if (live) planTimer = setTimeout(() => loadPlan().catch(() => { planTimer = setTimeout(loadPlan, 5000); }), 5000); // (the server restarts meanwhile)
+  }
+  $('pinst').onclick = () => { flip('pinst', !isOn('pinst')); flip('puntil', isOn('pinst')); $('puntil').disabled = !isOn('pinst'); };
+  $('puntil').onclick = () => flip('puntil', !isOn('puntil'));
+  $('pgift').onclick = () => { flip('pgift', !isOn('pgift')); $('pitems').hidden = !isOn('pgift'); };
+  $('pgo').onclick = async () => {
+    const at = new Date($('pat').value).getTime(), gift = isOn('pgift') ? parseItems($('pitems').value) : [];
+    if (!at) return toast('Pick a date and time');
+    if (isOn('pgift') && !gift.length) return toast('The gift has no items');
+    if (!isOn('puntil') && !Number($('pmin').value) && !confirm('No length: the server stays closed until you end the maintenance by hand. Schedule it?')) return;
+    const r = await api('POST', '/api/plan', { at, minutes: Number($('pmin').value) || 0, install: isOn('pinst'), untilInstalled: isOn('puntil'), gift, note: $('pnote').value });
+    toast(r.error || 'Scheduled; the news entry is up'); loadPlan();
+  };
+  $('pcancel').onclick = async () => { if (confirm('Cancel the planned maintenance? Its news entry disappears.')) { await api('POST', '/api/plan/cancel', {}); toast('Cancelled'); loadPlan(); } };
   $('mon').onclick = () => setM(true); $('moff').onclick = () => setM(false);
 
   // ---- players: every save, filtered as you type
@@ -636,7 +692,9 @@ details summary { cursor: pointer; color: var(--muted); }
   async function loadStats() {
     const s = await api('GET', '/api/stats?days=' + $('days').value);
     $('au').textContent = `${s.activeUsers} different players in this period.`;
-    $('statdays').innerHTML = table(['Date', 'Active', 'Logins', 'New accounts', 'Battles', 'Summons', 'Crystals spent'], s.days.map((d) => `<tr><td>${d.date}</td><td>${d.active}</td><td>${d.logins}</td><td>${d.newAccounts}</td><td>${d.battles}</td><td>${d.summons}</td><td>${d.crystalsSpent}</td></tr>`), 'No events recorded yet.');
+    $('statdays').innerHTML = table(['Date', 'Website visits', 'Active', 'Logins', 'New accounts', 'Battles', 'Summons', 'Crystals spent'], s.days.map((d) => `<tr><td>${d.date}</td><td>${d.visits}</td><td>${d.active}</td><td>${d.logins}</td><td>${d.newAccounts}</td><td>${d.battles}</td><td>${d.summons}</td><td>${d.crystalsSpent}</td></tr>`), 'No events recorded yet.');
+    const refs = s.referrals.sources, maxRef = Math.max(1, ...refs.map((r) => r.visits));
+    $('statrefs').innerHTML = table(['Source', 'Visits', 'Download clicks', ''], refs.map((r) => `<tr><td>${esc(r.source)}</td><td>${r.visits}</td><td>${r.downloads}</td><td style="width:40%"><div class="bar" style="width:${(r.visits / maxRef) * 100}%"></div></td></tr>`), 'No visits counted yet.');
     const max = Math.max(1, ...s.heroes.map((h) => h.played));
     $('stathero').innerHTML = table(['Hero', 'Battles', 'Win rate', ''], s.heroes.map((h) => `<tr><td>${esc(h.name)}</td><td>${h.played}</td><td>${Math.round(h.winRate * 100)}%</td><td style="width:40%"><div class="bar" style="width:${(h.played / max) * 100}%"></div></td></tr>`), 'No battles in this period.');
   }

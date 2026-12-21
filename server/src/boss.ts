@@ -107,9 +107,9 @@ export function bossTeams(teams: BTeam[], id: string) {
   }
   if (!BOSSES[id]) throw new Error(`unknown boss ${id}`);
 }
-export const bossOpts = (teams: BTeam[], immune = BOSS_IMMUNE) => {
+export const bossOpts = (teams: BTeam[]) => {
   const boss = teams.find((t) => t.isNPC)!;
-  return { protect: boss.teamid, boss: { team: boss.teamid, turns: BOSS_TURNS, immune, rageTurn: RAGE_TURN, rageStep: RAGE_STEP } };
+  return { protect: boss.teamid, boss: { team: boss.teamid, turns: BOSS_TURNS, immune: BOSS_IMMUNE, rageTurn: RAGE_TURN, rageStep: RAGE_STEP } };
 };
 
 /** The cards of the boss's turn that just began. */

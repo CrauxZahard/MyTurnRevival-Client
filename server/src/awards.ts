@@ -131,8 +131,8 @@ function ownsItem(p: PlayerRecord, itemId: number): boolean {
 
 /** Give items to a player (caller saves). Returns CAwardMsg list: originAward = amount won, realAward = the new total. */
 /** Cosmetic item types that convert when already owned: battle items 6, skins 8, emotes 10, card backs 14, monuments 15,
- *  flash cards 16, portraits 17, frames 18. */
-const OVERFLOW_TYPES = new Set([6, 8, 10, 14, 15, 16, 17, 18]);
+ *  flash cards 16, portraits 17, frames 18, battle maps 19. */
+const OVERFLOW_TYPES = new Set([6, 8, 10, 14, 15, 16, 17, 18, 19]);
 
 /** Gear already owned turns into Fantasy Plumes by rarity (globalConfig drawOwnedEquipAward = awards 67;68;69: bronze 25, silver 100,
  *  gold 1000), as the summon rules say and the summon reveal shows. Gear has no levels, so a copy has no other use. */

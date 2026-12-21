@@ -10,6 +10,7 @@ import { follows, profileSocial, recordVisit } from './social.ts';
 import { shownName } from './names.ts';
 import { pstatsOf, type LogEntry } from './pstats.ts';
 import { tvLooks } from './battle.ts';
+import { archivedBest } from './ranking.ts';
 import { circleStatsOf } from './circle.ts';
 import { commentStatsOf } from './comments.ts';
 
@@ -194,7 +195,7 @@ function careerData(p: PlayerRecord) {
         winCount: arenaOf(p).winBattleCount ?? 0,
         accWins: arenaOf(p).winBattleCount ?? 0,
         // Overview counters: "Collectibles owned" = collectNum (field collection), "Chronicles chapter" = chapter
-        collection: p.items.filter((i) => [8, 10, 14, 15, 16, 17].includes(Number(table('Cfg_Item_Json')[i.itemid]?.itemType))).length,
+        collection: p.items.filter((i) => [8, 10, 14, 15, 16, 17, 19].includes(Number(table('Cfg_Item_Json')[i.itemid]?.itemType))).length,
         chapter: Number(achievementMsg(p).chapter) || 0,
         cardTotalLv: p.roles.reduce((t, r) => t + r.rolelv, 0) + p.equips.reduce((t, e) => t + (e.equipLv ?? 1), 0),
         cardWins: Object.fromEntries(Object.entries(cardsOf(p)).map(([id, c]) => [id, c.standardWinCount + c.rankingWinCount])),
@@ -203,9 +204,9 @@ function careerData(p: PlayerRecord) {
         equips: equipsOf(p),
         cards: profileCardsMsg(p), // every owned card with its type (Overview "Cards owned")
         // InitPVPInfo reads entry 0 of these unchecked (an empty list crashed the profile)
-        standardRecords: profileArenaRecords(p, STANDARD),
-        rankRecords: profileArenaRecords(p, RANKED),
-        peakRecords: profileArenaRecords(p, PEAK),
+        standardRecords: profileArenaRecords(p, STANDARD, archivedBest(STANDARD, p.userId)),
+        rankRecords: profileArenaRecords(p, RANKED, archivedBest(RANKED, p.userId)),
+        peakRecords: profileArenaRecords(p, PEAK, archivedBest(PEAK, p.userId)),
         favouriteCardId: favouriteCardOf(p),
         ...profileSocial(s.userId, p.userId), // vistors, fans, friendState, attention, respect
         careerData: careerData(p),

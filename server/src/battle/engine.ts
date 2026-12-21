@@ -5,7 +5,7 @@
 // rows). The engine provides: objects (team/cell/card/state), the ~80 builtins, state stacking, trigger dispatch, the damage
 // pipeline and the turn loop. Semantics reconstructed from how the scripts use them and from the client; see
 // docs/BATTLE_ENGINE.md for what is known, guessed and missing.
-import { table, globalStr } from '../cfg.ts';
+import { currentCfg, type Cfg } from '../cfg.ts';
 import { log } from '../log.ts';
 import { Scope, exec, num, symName, isSym, truthy, ScriptAbort, type Builtin, type Value } from './script.ts';
 
@@ -57,7 +57,7 @@ export class BCard {
   parent: BCard | null = null;
   constructor(public uid: string, public skillId: number, public team: BTeam, public ownerCell: BCell | null) {}
   get cfg(): Record<string, any> {
-    return table('Cfg_SkillDefine_Json')[this.skillId] ?? {};
+    return this.team.cfg.table('Cfg_SkillDefine_Json')[this.skillId] ?? {};
   }
 }
 export class BCell {
@@ -120,6 +120,8 @@ export class BTeam {
   selectLib1: BCard[] = [];
   selectLib2: BCard[] = [];
   lastCardsGot: BCard[] = [];
+  /** The card data the battle is played with: the version current when its teams were set up (cfg.ts withCfg). */
+  readonly cfg = currentCfg();
   constructor(public teamid: string, public isNPC: boolean, public nickname: string, public triggerevent = 0) {}
 }
 export type Obj = BTeam | BCell | BCard | BState;
@@ -167,15 +169,17 @@ export const NO_WINNER = new BTeam('', true, '');
  * Feather 109953 and Timescape Case 109964 rows; 2492001). Every other shield row passes the base value and expects the modifiers
  * on install (Engine.shieldGiven).
  */
-let selfScaled: Set<number> | null = null;
-function selfScaledShieldRows(): Set<number> {
-  if (selfScaled) return selfScaled;
-  selfScaled = new Set();
-  for (const r of Object.values(table('Cfg_SkillEffect_Json')) as Record<string, unknown>[]) {
+const selfScaled = new WeakMap<Cfg, Set<number>>();
+function selfScaledShieldRows(cfg: Cfg): Set<number> {
+  const hit = selfScaled.get(cfg);
+  if (hit) return hit;
+  const rows = new Set<number>();
+  for (const r of Object.values(cfg.table('Cfg_SkillEffect_Json')) as Record<string, unknown>[]) {
     const code = String(r.para3 ?? '').replace(/\/\/[^\n]*/g, '').replace(/\s+/g, '');
-    if (code.includes('LE18') && code.includes('stateId,EQ,6)')) selfScaled.add(Number(r.id));
+    if (code.includes('LE18') && code.includes('stateId,EQ,6)')) rows.add(Number(r.id));
   }
-  return selfScaled;
+  selfScaled.set(cfg, rows);
+  return rows;
 }
 
 /**
@@ -234,7 +238,9 @@ export class Engine {
 
   constructor(public battleId: string, teams: BTeam[], public opts: { levelId?: number; btlModel?: string; isGuide?: boolean; seed?: number; roundTime?: number; protect?: string; aiEase?: number;
     /** Boss battle (boss.ts): the boss's team, the player's turns, states it can't get, its growing Attack. */
-    boss?: { team: string; turns: number; immune: number[]; rageTurn: number; rageStep: number } } = {}) {
+    boss?: { team: string; turns: number; immune: number[]; rageTurn: number; rageStep: number };
+    /** Replays of battles from before 2026-12-17: the scripts' "DEF" stages counted as EX / derived-skill bonuses (stageSet). */
+    defStages?: boolean } = {}) {
     this.rngState = opts.seed ?? Math.floor(Math.random() * 0x7fffffff);
     this.teams = teams;
     this.turnTeam = teams[0];
@@ -242,6 +248,9 @@ export class Engine {
     this.builtins = this.makeBuiltins();
   }
 
+  private get cfg(): Cfg {
+    return this.teams[0].cfg;
+  }
   uid(prefix: string) {
     return `${prefix}${this.uidSeq++}`;
   }
@@ -258,6 +267,7 @@ export class Engine {
     this.events.push({ type, body });
   }
   takeEvents(): Ev[] {
+    this.syncLib();
     const e = flatPackages(this.events);
     this.events = [];
     return e;
@@ -295,7 +305,7 @@ export class Engine {
     return Math.max(1, Math.floor(c.hpBase * (1 + this.stateSum(c, 'LE3')) + this.stateSum(c, 'LE4')));
   }
   manaMax(t: BTeam) {
-    const lim = num(globalStr('manaMaxLimit')) || 10;
+    const lim = num(this.cfg.globalStr('manaMaxLimit')) || 10;
     return Math.max(0, Math.min(lim, t.manaBase + Math.round(this.stateSum(t, 'LE30'))));
   }
   /** cardsNowMaxNum (10) + LE33. LE33 sits on the team or on a hero: Lunar Essence (gear 109938, "Hand size +2") puts it on the
@@ -303,7 +313,7 @@ export class Engine {
   handLimit(t: BTeam) {
     let add = this.stateSum(t, 'LE33');
     for (const c of t.cells) if (live(c)) add += this.stateSum(c, 'LE33') - this.stateSum(t, 'LE33');
-    return (num(globalStr('cardsNowMaxNum')) || 10) + Math.round(add);
+    return (num(this.cfg.globalStr('cardsNowMaxNum')) || 10) + Math.round(add);
   }
   /**
    * A card's cost, computed exactly as the client shows it (PvpCardBuffController.ResetCardPower): the base cost plus, from the
@@ -437,9 +447,12 @@ export class Engine {
   pkgEffRow(): number {
     return this.openPkgs.at(-1) ?? this.ctx.effRow;
   }
-  /** AttributeEvent: ty 0-5 (client maps it through a 6-entry table to FrameEvent: 1 HP, 2 MP, 3 Rage, 4 Shield); fvalue = new value, fvalueshow = delta shown. */
+  /** Heroes the running effect row has sent an event with its hit effect for (showHitFx). */
+  private fxShown = new Set<BCell>();
+  /** AttributeEvent: ty 0-5 (client maps it through a 6-entry table to FrameEvent: 1 HP, 2 MP, 3 Rage, 4 Shield, 5 hit effect only); fvalue = new value, fvalueshow = delta shown. */
   emitAttr(ty: number, def: BCell | null, fvalue: number, show: number, extra: Record<string, unknown> = {}) {
     const c = this.ctx;
+    if (def && extra.skeffcfgid !== 0) this.fxShown.add(def);
     this.emit('AttributeEvent', {
       ty,
       skillid: c.nowSkill?.uid ?? '',
@@ -485,7 +498,22 @@ export class Engine {
    * only the count (battle.ts maskFor).
    */
   emitLib(t: BTeam) {
+    this.libSent.set(t, this.libKey(t));
     this.emit('CardLibEvent', { teamid: t.teamid, num: t.cardsLib.length, ty: 0, cards: this.libCards(t) });
+  }
+  /** The library each team's last CardLibEvent showed (its card uids). */
+  private libSent = new Map<BTeam, string>();
+  private libKey = (t: BTeam) => t.cardsLib.map((c) => c.uid).sort().join();
+  /**
+   * Scripts change the library themselves (setTeamAttr cardsLib: War Stomp, Guru Scroll, Tactical Pack, Tracking Shot, revives, a new
+   * turn's removed cards ...) and said nothing to the client: the draw pile's number and list stayed old until the next draw (live
+   * report 2026-12-16). Whatever changed it, the events of an action now end with the library as it is. Off until the opening hands
+   * are done (emitInitSwaps).
+   */
+  private libLive = false;
+  private syncLib() {
+    if (!this.libLive || this.over) return;
+    for (const t of this.teams) if (this.libSent.get(t) !== this.libKey(t)) this.emitLib(t);
   }
   /** The library as BCards for the client, sorted by card id (not in draw order). */
   libCards(t: BTeam) {
@@ -499,7 +527,7 @@ export class Engine {
   setHand(t: BTeam, list: BCard[]) {
     // A card id the client does not know NREs in PvpCardModel.ParseCardData (scripts sometimes createCard() with an unset
     // variable = 0): never put such cards in a hand.
-    const bad = list.filter((c) => !table('Cfg_SkillDefine_Json')[c.skillId]);
+    const bad = list.filter((c) => !this.cfg.table('Cfg_SkillDefine_Json')[c.skillId]);
     if (bad.length) {
       log.warn(`battle ${this.battleId}: dropping unknown card ids ${bad.map((c) => c.skillId).join(',')} (effect row ${this.ctx.effRow})`);
       list = list.filter((c) => !bad.includes(c));
@@ -540,7 +568,7 @@ export class Engine {
   /** Run all Cfg_SkillEffect rows of an effect id in one shared scope. */
   runEffect(effectId: number, patch: Partial<Ctx> = {}, vars: Record<string, Value> = {}): Scope | null {
     if (!effectId) return null;
-    const rows = effectRows(effectId);
+    const rows = effectRows(this.cfg, effectId);
     if (!rows.length) return null;
     if (this.depth > 40) throw new ScriptAbort(`effect nesting too deep at ${effectId}`);
     const scope = new Scope(this.builtins);
@@ -550,6 +578,8 @@ export class Engine {
       this.withCtx(patch, () => {
         for (const r of rows) {
           this.ctx.effRow = r.id;
+          const shown = this.fxShown;
+          this.fxShown = new Set();
           try {
             // para1 (target), para2 (values), para3 (body), in that order: Holy Bolts' (104440/104441) target block uses a
             // scratch `a=0` and its value block sets a=1.2; values first made every bolt deal atk x 0. No row needs para2 first.
@@ -559,6 +589,8 @@ export class Engine {
           } catch (e) {
             if (e instanceof ScriptAbort) throw e;
             log.warn(`battle ${this.battleId}: effect row ${r.id}: ${(e as Error).message}`);
+          } finally {
+            this.fxShown = shown;
           }
           if (this.over) break;
         }
@@ -589,7 +621,7 @@ export class Engine {
 
   // ---------------------------------------------------------------------------------------------- states & triggers
   addState(owner: Obj, cfgId: number, stacks: number, entries: StateEntry[] = []): BState | null {
-    const cfg = table('Cfg_SkillState_Json')[cfgId];
+    const cfg = this.cfg.table('Cfg_SkillState_Json')[cfgId];
     if (!cfg || isState(owner)) return null;
     // A dead hero takes no state that death clears (dead_clear: Fire, Frost, Stun, the "take damage at turn end" curses, ...).
     // Killing skills apply their debuff after the hit to the same targets (damageCal, then addState), so it landed on the corpse
@@ -844,6 +876,10 @@ export class Engine {
     const f = flags.trim();
     if (!f || f === 'all') return [0, 1, 2, 3, 4, 5, 6, 7, 8];
     if (f === 'NONE') return []; // the script worked the modifiers out itself (judge*): none here
+    // 'DEF' marks a value that is already worked out: Counter, Burn, Bleed, Lockdown, Scarlet Mark, self-damage. Read as stages 3-5 it
+    // took the EX (_3) and derived-skill (_4) bonuses of the hero it runs on: Rune Pupil and Infinite Helmet raised Counter damage (10 -> 15,
+    // both 23; the Counter's card had its bonus when it was played) and the Burn their own hero took (live report 2026-12-17).
+    if (f === 'DEF' && !this.opts.defStages) return [];
     return [...f].map((ch) => ch.charCodeAt(0) - 65).filter((n) => n >= 0 && n <= 8);
   }
   /**
@@ -1075,8 +1111,8 @@ export class Engine {
   }
   /** The hero's card kit: the talent's `skill` list when a talent is in use (talents can swap cards), else Cfg_Hero.skills. */
   heroSkills(c: BCell): number[] {
-    const fromTalent = c.talent ? String(table('Cfg_HeroTalent_Json')[c.talent]?.skill ?? '') : '';
-    const list = fromTalent || String(table('Cfg_Hero_Json')[c.heroId]?.skills ?? '');
+    const fromTalent = c.talent ? String(this.cfg.table('Cfg_HeroTalent_Json')[c.talent]?.skill ?? '') : '';
+    const list = fromTalent || String(this.cfg.table('Cfg_Hero_Json')[c.heroId]?.skills ?? '');
     return list.split(';').map(Number).filter(Boolean);
   }
   /** Draws fill the hand up to the limit and stop there (8 cards + draw 5 -> 10; a full hand draws nothing): the rest stays in the
@@ -1140,7 +1176,7 @@ export class Engine {
   requestChoice(ty: number, n: number, kind = 1) {
     const t = this.ctx.atkTeam;
     const after = num(this.ctx.nowSkill?.cfg.afterChooseEffect);
-    const offer = t.selectLib1.filter((c) => table('Cfg_SkillDefine_Json')[c.skillId]);
+    const offer = t.selectLib1.filter((c) => this.cfg.table('Cfg_SkillDefine_Json')[c.skillId]);
     if (!offer.length) return;
     const pending = { team: t, num: Math.min(n, offer.length), ctx: { ...this.ctx }, after };
     if (t.isNPC) {
@@ -1206,6 +1242,7 @@ export class Engine {
     this.initSwaps = [];
     // The library after the opening hands: the draw pile view lists the cards of the last CardLibEvent, and the mulligan's own
     // events are dropped (the hands go out with StartFightEvent), so it still showed the opening hand in the pile (22 for 21).
+    this.libLive = true;
     for (const t of this.teams) this.emitLib(t);
   }
 
@@ -1256,6 +1293,46 @@ export class Engine {
     this.setHand(t, this.bossCards.filter((c) => !t.bigskills.includes(c)));
   }
 
+  /**
+   * Training menu: the picked gear (for the hero `cellid`) or battle item goes to the hand and replaces the one it takes the place of,
+   * wherever that is: worn, in the hand or in the library. The battle goes on. The 2.1 server's own script for it (effect 101) took
+   * the gear cards of all heroes and left the old item. With a full hand the card is the next one drawn.
+   */
+  trialPick(t: BTeam, skillId: number, cellid = '', lv = 1, oldItem = 0) {
+    const cell = t.cells.find((c) => c.cellid === cellid) ?? null;
+    const GEAR = 8, WATCH = 109954, FROM_WATCH = 109, EMBLEM = 109992, EMBLEM_BONUS = 46, FRESH = 101;
+    const itemOf = (c: BCard) => (c.states.some((s) => s.cfgId === FROM_WATCH) ? WATCH : c.skillId); // Recall Watch turned into a skill
+    const goes = (c: BCard) => (cell ? num(c.cfg.skill_type) === GEAR && c.ownerCell === cell : [skillId, oldItem].includes(itemOf(c)));
+    this.withCtx({ atkTeam: t, atkCell: cell, nowSkill: null, nowState: null, skillTarget: null, effRow: 0 }, () => {
+      this.emit('NormalStartFragment', {});
+      if (cell) {
+        this.setStates(cell, cell.states.filter((s) => ![5, 6].includes(num(s.cfg.mark)))); // 5 gear, 6 what it adds to its hero
+        cell.initItems = [skillId];
+        cell.usedItems = [];
+        cell.equipLv = lv;
+        // Crusader Emblem marks the Skill cards in the hand
+        if (!t.cells.some((c) => c.states.some((s) => s.cfgId === EMBLEM))) {
+          for (const c of t.cardsNow) if (c.states.some((s) => s.cfgId === EMBLEM_BONUS)) this.removeCardState(c, EMBLEM_BONUS);
+        }
+      } else {
+        t.initItems = [skillId, ...t.initItems.filter((i) => i !== skillId && i !== oldItem)];
+        t.usedItems = t.usedItems.filter((i) => i !== skillId && i !== oldItem);
+      }
+      t.cardsLib = t.cardsLib.filter((c) => !goes(c));
+      const hand = t.cardsNow.filter((c) => !goes(c));
+      const card = this.createCard(cell ?? t, skillId);
+      this.addState(card, FRESH, 1);
+      const room = hand.length < this.handLimit(t);
+      if (!room) t.cardsLib.unshift(card);
+      this.setHand(t, room ? [...hand, card] : hand);
+      this.emit('NormalEndFragment', {});
+    });
+  }
+  private removeCardState(c: BCard, cfgId: number) {
+    for (const s of c.states) if (s.cfgId === cfgId) this.emitState(2, s);
+    c.states = c.states.filter((s) => s.cfgId !== cfgId);
+  }
+
   startTurn(t: BTeam) {
     this.turnTeam = t;
     const boss = this.opts.boss;
@@ -1281,11 +1358,11 @@ export class Engine {
       else {
         const first = t.firstDraw;
         t.firstDraw = undefined;
-        this.draw(t, first ?? t.drawPerTurn ?? (num(globalStr('drawCardNumPerTurn')) || 5));
+        this.draw(t, first ?? t.drawPerTurn ?? (num(this.cfg.globalStr('drawCardNumPerTurn')) || 5));
       }
       this.emit('NormalEndFragment', {});
     });
-    const roundTime = this.opts.roundTime ?? (num(globalStr('pvpRoundTimeLimit')) || 45);
+    const roundTime = this.opts.roundTime ?? (num(this.cfg.globalStr('pvpRoundTimeLimit')) || 45);
     this.emit('TurnEvent', { teamid: t.teamid, mp: t.manaNow, cardnum: t.cardsLib.length, roundtime: roundTime }); // cardnum = library size (client Team.CardNum, the deck counter)
   }
 
@@ -1475,7 +1552,7 @@ export class Engine {
         case 'talent':
           return c.talent;
         case 'talenteffect':
-          return num(table('Cfg_HeroTalent_Json')[c.talent]?.effectId ?? 0);
+          return num(E.cfg.table('Cfg_HeroTalent_Json')[c.talent]?.effectId ?? 0);
         case 'usedItems':
           return [...c.usedItems];
         case 'initItems':
@@ -1726,8 +1803,8 @@ export class Engine {
             return 0;
         }
       },
-      getGlobalConfig: ([k]) => num(globalStr(symName(k))),
-      getConfigValue: ([t, id, f]) => num(table(symName(t))[num(id)]?.[symName(f)]),
+      getGlobalConfig: ([k]) => num(E.cfg.globalStr(symName(k))),
+      getConfigValue: ([t, id, f]) => num(E.cfg.table(symName(t))[num(id)]?.[symName(f)]),
       // --- attributes
       getCellAttr: ([o, a]) => (isCell(o) ? cellAttr(o, symName(a)) : getAttr(o, symName(a))),
       getTeamAttr: ([o, a]) => (isTeam(o) ? teamAttr(o, symName(a)) : getAttr(o, symName(a))),
@@ -1736,7 +1813,7 @@ export class Engine {
       getEquipAttr: ([c, a]) => {
         const card = isCard(c) ? c : undefined;
         const lv = card?.ownerCell?.equipLv ?? 1;
-        return num(table('Cfg_EquipLvUp_Json')[(card?.skillId ?? 0) * 100 + num(lv)]?.[symName(a)] ?? 0);
+        return num(E.cfg.table('Cfg_EquipLvUp_Json')[(card?.skillId ?? 0) * 100 + num(lv)]?.[symName(a)] ?? 0);
       },
       setCellAttr: ([o, a, v]) => setAttr(o, symName(a), v),
       setTeamAttr: ([o, a, v]) => setAttr(o, symName(a), v),
@@ -1748,7 +1825,7 @@ export class Engine {
         if (!o || isSym(o) || isState(o)) return undefined;
         const entries = entriesFrom(args, 3);
         if (isCell(o)) {
-          const self = selfScaledShieldRows().has(E.ctx.effRow); // Deathmatch already applied by the row: receiver (Curse) only
+          const self = selfScaledShieldRows(E.cfg).has(E.ctx.effRow); // Deathmatch already applied by the row: receiver (Curse) only
           for (const e of entries) if (e.key === 'LE18' && e.value > 0) e.value = E.shieldGiven(o, e.value, self);
         }
         // 0 stacks add nothing (Charge at its limit; "used 0 times", state 44, after a card got its uses back), negative ones take
@@ -1771,7 +1848,7 @@ export class Engine {
       createCard: ([o, id]) => E.createCard(o, num(id)),
       createCardsByCellAndSkillType: ([c, ty]) => {
         if (!isCell(c)) return [];
-        return E.heroSkills(c).filter((id) => num(table('Cfg_SkillDefine_Json')[id]?.skill_type) === num(ty)).map((id) => E.createCard(c, id));
+        return E.heroSkills(c).filter((id) => num(E.cfg.table('Cfg_SkillDefine_Json')[id]?.skill_type) === num(ty)).map((id) => E.createCard(c, id));
       },
       cardFilter: ([l, a, op, v]) => filter(l, a, op, v),
       cardFilterNot: ([l, a, op, v]) => filter(l, a, op, v, true),
@@ -1808,7 +1885,7 @@ export class Engine {
       // hero's EX). Same uid, so the client swaps it in place (ReplaceCardEvent -> PvpNCardController.AddCard2Cache).
       replaceEXskill: ([c, id]) => {
         const skill = num(id);
-        if (!isCell(c) || !table('Cfg_SkillDefine_Json')[skill]) return;
+        if (!isCell(c) || !E.cfg.table('Cfg_SkillDefine_Json')[skill]) return;
         const t = c.team;
         const i = t.bigskills.findIndex((k) => k.ownerCell === c);
         const card = new BCard(i >= 0 ? t.bigskills[i].uid : `skillex${c.cellid.replace(/_/g, 'x')}`, skill, t, c);
@@ -1857,7 +1934,7 @@ export class Engine {
       changeCurAnger: ([c, d]) => (isCell(c) ? E.addAnger(c, num(d)) : undefined),
       changeCurMP: ([t, d]) => {
         if (!isTeam(t)) return;
-        const lim = num(globalStr('manaNowLimit')) || 10;
+        const lim = num(E.cfg.globalStr('manaNowLimit')) || 10;
         t.manaNow = Math.max(0, Math.min(lim, t.manaNow + Math.round(num(d))));
         E.emitMp(t);
       },
@@ -1883,7 +1960,12 @@ export class Engine {
         E.emit('ShowPkgEndFragment', { uid: num(id), skeffcfgid: E.ctx.effRow, skillid: E.ctx.nowSkill?.uid ?? '' });
       },
       showHitFx: ([t]) => {
-        for (const c of seq(t).filter(isCell)) E.emitAttr(0, c, 0, 0); // net ty indexes SkillEffectPerform.netAttribTypeToLocalAttribEvent (6 entries): only 0-5 are valid
+        // net ty 5 = FrameEvent.FxEffect (SkillEffectPerform.netAttribTypeToLocalAttribEvent, 6 entries): the row's hit effect,
+        // sound and hit animation on that hero, no number. It was 0 = FrameEvent.NULL, which the client ignores: no such effect ever
+        // played (the Valkyrie's golden sword, live report 2026-12-16).
+        // Not on a hero this row already hit, healed or revived: that event plays the same effect, so it showed twice (Lockdown, Iron
+        // Anchor, Sands of Time; live report 2026-12-17).
+        for (const c of seq(t).filter(isCell)) if (!E.fxShown.has(c)) E.emitAttr(5, c, 0, 0);
       },
       log: ([v]) => {
         log.game(`battle ${E.battleId} script log: ${isSym(v) ? v.sym : JSON.stringify(v, (_k, x) => (x instanceof BCell ? x.cellid : x instanceof BCard ? x.uid : x instanceof BState ? x.uid : x instanceof BTeam ? x.teamid : x))}`);
@@ -1945,17 +2027,19 @@ interface EffRow {
   para2: string;
   para3: string;
 }
-let byEffect: Map<number, EffRow[]> | null = null;
-export function effectRows(effectId: number): EffRow[] {
+const effectCache = new WeakMap<Cfg, Map<number, EffRow[]>>();
+function effectRows(cfg: Cfg, effectId: number): EffRow[] {
+  let byEffect = effectCache.get(cfg);
   if (!byEffect) {
     byEffect = new Map();
-    for (const r of Object.values(table('Cfg_SkillEffect_Json'))) {
+    for (const r of Object.values(cfg.table('Cfg_SkillEffect_Json'))) {
       const e = num(r.effect_id);
       const list = byEffect.get(e) ?? [];
       list.push({ id: num(r.id), para1: String(r.para1 ?? ''), para2: String(r.para2 ?? ''), para3: String(r.para3 ?? '') });
       byEffect.set(e, list);
     }
     for (const l of byEffect.values()) l.sort((a, b) => a.id - b.id);
+    effectCache.set(cfg, byEffect);
   }
   return byEffect.get(effectId) ?? [];
 }

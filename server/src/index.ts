@@ -41,6 +41,8 @@ import { savePlayer } from './players.ts';
 import { pushSwitches } from './switches.ts';
 import { cleanName } from './names.ts';
 import { repairDustClaims } from './active.ts';
+import { repairGuildChestClaims } from './repair_guild_chests.ts';
+import { marquees, startMaintenancePlans } from './maintenance.ts';
 import { flushStores } from './social_store.ts';
 
 const nMsgs = Object.keys((root.lookup('Protocol') as unknown as { nested: object }).nested).length;
@@ -105,6 +107,7 @@ on(1002, (s, req, hdr) => {
   refundPassChoiceBoxes(p); // one-time repair: choice boxes the Season Pass gave instead of the picked hero
   repairDustClaims(p); // one-time repair: pass levels that gave Madust instead of the picked hero's copies
   repairSignInBoxes(p); // one-time repair: sign-in days that gave the unopenable Star Pick box
+  repairGuildChestClaims(p); // one-time repair: rewards of guild chests claimed over and over (2026-12-14)
   const plumes = convertSpareGear(p); // one-time: spare gear copies from before duplicates were converted
   if (plumes) sendMail(p, 'Duplicate gear', 'Gear you already own now turns into Fantasy Plumes. Here are the Plumes for the spare copies you had collected.',
     [{ itemId: 120607, num: plumes }]);
@@ -124,7 +127,7 @@ on(1002, (s, req, hdr) => {
       reconnect: 1,
       serverversion: config.resVersion,
       waitbattle: activeBattle(userId) ? 1 : 0,
-      marquees: [],
+      marquees: marquees(),
     },
     { uid: hdr.uid },
   );
@@ -171,6 +174,7 @@ startLive();
 startCdn();
 startBackups();
 startAdmin();
+startMaintenancePlans();
 
 // Last line of defence: a bug in a timer or callback (battle AI, I/O) is logged instead of taking every player offline.
 process.on('uncaughtException', (e) => log.warn(`uncaught: ${e.stack ?? e}`));

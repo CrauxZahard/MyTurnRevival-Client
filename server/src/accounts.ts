@@ -159,6 +159,22 @@ export function moveDevice(deviceKey: string, userId: number) {
   for (const [t, v] of Object.entries(s.sessions)) if (v.userId === old) delete s.sessions[t];
   save();
 }
+/** Log a device out of its save (the game's Link Account window, usercenter `logout`): only a save linked to Penumbra, so it
+ *  stays reachable (Link Account on the login screen brings it back). The device forgets the save and this session ends;
+ *  other devices of the save keep playing. Its next login without a link starts a new save, as on a new phone.
+ *  0 done, 1 bad request / session, 2 not linked. */
+export function logoutDevice(deviceKey: string, userId: number, token: string): number {
+  const s = load();
+  const key = deviceKey.trim();
+  if (!key || !userId || s.devices[key] !== userId) return 1;
+  const sess = token ? s.sessions[token] : undefined;
+  if (!sess || sess.userId !== userId || sess.expires < Date.now()) return 1;
+  if (penumbraOf(userId) === undefined) return 2;
+  delete s.devices[key];
+  delete s.sessions[token];
+  save();
+  return 0;
+}
 /** Admin: drop every session of a user (ban, kick). */
 export function endSessions(userId: number) {
   const s = load();

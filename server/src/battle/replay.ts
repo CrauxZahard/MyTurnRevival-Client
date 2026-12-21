@@ -11,7 +11,8 @@ export type Act =
   | { op: 'endTurn'; t: number; rng?: number }
   | { op: 'choose'; t: number; uids: string[]; rng?: number }
   | { op: 'surrender'; t: number; rng?: number }
-  | { op: 'bossHand'; t: number; skills: number[]; rng?: number };
+  | { op: 'bossHand'; t: number; skills: number[]; rng?: number }
+  | { op: 'trialPick'; t: number; skill: number; cell?: string; lv?: number; old?: number; rng?: number };
 
 /** What the mulligan phase needs to apply a finishInit: each team's offered opening hand. */
 export interface InitState {
@@ -46,6 +47,9 @@ export function applyAct(e: Engine, st: InitState, a: Act): number {
       return 0;
     case 'bossHand':
       e.bossHand(team(a.t), a.skills);
+      return 0;
+    case 'trialPick':
+      e.trialPick(team(a.t), a.skill, a.cell, a.lv, a.old);
       return 0;
     case 'surrender':
       e.over = e.other(team(a.t));

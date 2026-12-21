@@ -5,11 +5,13 @@ import { devLua, devLuaOn } from './devlua.ts';
 import { accountApi } from './account.ts';
 
 const WEB_API = new Set(['webConfig', 'globalStats', 'account', 'linkCode', 'linkConfirm', 'linkResolve', 'downloadState']);
+import { maintenanceNotice, maintenanceText } from './maintenance.ts';
 import { noticesOverride, banOf, blockedByMaintenance, maintenance, handleAdmin, oldAppMustUpdate } from './admin.ts';
 import { handleDownload } from './download.ts';
 import { payWithCrystals } from './pay.ts';
-import { deviceAccount, newSession } from './accounts.ts';
+import { deviceAccount, deviceUserOf, newSession, logoutDevice } from './accounts.ts';
 import { newDeviceLinkToken, deviceLinkState } from './linkwindow.ts';
+import { visit } from './referrals.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { config } from './config.ts';
@@ -36,6 +38,22 @@ function allowLogin(ip: string): boolean {
   loginHits.set(ip, hits);
   if (loginHits.size > 10_000) loginHits.clear();
   return hits.length <= 20;
+}
+
+/** New accounts per connection: a script made 14 in under an hour (2026-12-21). Players sharing one (a household, a mobile network) made at
+ *  most 2 so far. Only for a device without a save; a Penumbra sign-in on the title screen (linkwindow.ts) is not limited. An IPv6
+ *  connection counts by its /64; addresses of the local network are not limited (tests). In memory: a restart starts over. */
+const NEW_PER_HOUR = 5, NEW_PER_DAY = 15;
+const newAccounts = new Map<string, number[]>();
+export function mayCreateAccount(ip: string, now = Date.now()): boolean {
+  if (!ip || /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|::1$|f[cd])/.test(ip)) return true;
+  const net = ip.includes(':') ? ip.split('::')[0].split(':').slice(0, 4).join(':') : ip;
+  const made = (newAccounts.get(net) ?? []).filter((t) => now - t < 86_400_000);
+  if (made.length >= NEW_PER_DAY || made.filter((t) => now - t < 3_600_000).length >= NEW_PER_HOUR) return false;
+  made.push(now);
+  if (newAccounts.size > 20_000) newAccounts.clear();
+  newAccounts.set(net, made);
+  return true;
 }
 
 /** content/notices.json, re-read on every request so notices can change without a restart. */
@@ -86,16 +104,21 @@ const handlers: Record<string, (req: Json, http: { ip: string }) => unknown> = {
     obbUrl: config.obbUrl,
     isLog: 1,
   }),
-  loginWeb: (req) => {
+  loginWeb: (req, http) => {
     // Guest account of this device (accounts.ts) + a fresh session token the TCP login must present.
     const key = String(req.uuid || req.phoneUuid || '');
     if (!key) return { code: 1, desct: 'no device id', descc: '' };
+    if (deviceUserOf(key) === undefined && !mayCreateAccount(http.ip)) {
+      log.warn(`new account refused for ${http.ip}: too many from this connection`);
+      return { code: 20, desct: 'Too many new accounts', descc: 'Too many new accounts were created from this connection. Please try again later.',
+        maintainUrl: config.maintainUrl, maintainImgUrl: '' };
+    }
     const userId = deviceAccount(key);
     // maintenance (admin.ts) and bans: refused here with a message; the TCP login checks again
     const ban = banOf(userId);
     if (ban || blockedByMaintenance(userId)) {
       const text = ban ? `This account is suspended${ban.until ? ` until ${new Date(ban.until).toISOString().slice(0, 16).replace('T', ' ')} UTC` : ''}.${ban.reason ? ` Reason: ${ban.reason}` : ''}`
-        : maintenance().message || 'The server is under maintenance. Please try again later.';
+        : maintenanceText() || maintenance().message || 'The server is under maintenance. Please try again later.';
       return { code: 20, desct: ban ? 'Account suspended' : 'Maintenance', descc: text, maintainUrl: config.maintainUrl, maintainImgUrl: '' };
     }
     // the old APK while "Require the new app" is on (admin.ts): the client's forced-update dialog, Confirm opens the download page
@@ -131,11 +154,20 @@ const handlers: Record<string, (req: Json, http: { ip: string }) => unknown> = {
     return { code: 0, token, url: `${config.appUrl.replace(/\/?$/, '/')}account.html#link=${token}` };
   },
   preLinkState: (req) => deviceLinkState(String(req.token ?? '')),
+  // The Link Account window's Log out (Revival.Game.PreLink.Logout): this device forgets its Penumbra-linked save (accounts.ts).
+  logout: (req) => {
+    const key = String(req.uuid || req.phoneUuid || ''); // the same key as loginWeb
+    const code = logoutDevice(key, Number(req.userId) || 0, String(req.token ?? ''));
+    if (code === 0) log.info(`logout: device ${key.slice(0, 8)}… left save ${req.userId}`);
+    return { code };
+  },
   // NoticeModel.ParseNotice: the body is a bare JSON array of {ty, title, content, startDate, endDate, image}, all strings.
-  getNewNotify: () => noticesOverride() ?? readNotices(),
+  getNewNotify: () => [...maintenanceNotice(), ...((noticesOverride() ?? readNotices()) as unknown[])],
   // gift-code box: Penumbra link codes and admin gift codes (link.ts)
   receiveCdKey: (req, http) => receiveCdKey(req, http.ip),
   log: () => ({ code: 1 }),
+  // the website: an arrival from outside / a download click, counted per source (referrals.ts)
+  visit: (req, http) => visit(req, http.ip),
   // Crystal payments from the patched client (client/smali/RevivalPay.smali): see pay.ts.
   pay: (req, http) => payWithCrystals(req, http.ip),
 };
@@ -185,7 +217,7 @@ export function startUsercenter() {
         return;
       }
       const ip = clientIp(req);
-      if ((name === 'loginWeb' || name === 'preLink') && !allowLogin(ip)) {
+      if ((name === 'loginWeb' || name === 'preLink' || name === 'logout') && !allowLogin(ip)) {
         res.writeHead(429).end();
         return;
       }

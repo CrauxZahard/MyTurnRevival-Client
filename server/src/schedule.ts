@@ -15,6 +15,32 @@ export const MAIN_EVENTS = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 17, 18];
 export const HERO_EVENTS = Array.from({ length: 13 }, (_, i) => 10000001 + i);
 export const SEASONS = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21];
 
+/**
+ * Festive seasons: once a year, next to the two tracks. `from` / `to` (exclusive) are month, day in UTC; a window may cross New Year.
+ * `map` is the battle map everybody without a map of their own sees meanwhile (maps.ts), `event` the task event that awards it for
+ * good: our own row, the base table has none (look: that of event `like`).
+ */
+export const FESTIVE = [
+  // Christmas: the fireplace scene of "Fireside Reunion" (16), which only returning players ever see
+  { event: 21, like: 16, map: 128002, from: [12, 15], to: [1, 6],
+    row: { sort: 2, eventType: 0, monthly: 1, conditionPara: [], lastingTime: 0, name_language: 'UI_Event_Name21', taskID: [80000001, 80000002, 80000003, 80000004],
+      titleImage_language: 'Event_21_Title', floorImage_language: 'Event_21_Floor', addIcon_language: 'Event_21_AddIcon', part1_language: 'Event_21_Part1', part2_language: '' } },
+];
+
+/** The running or next window of a festive season. */
+export function festiveWindow(f: { from: number[]; to: number[] }, now: number): [number, number] {
+  for (let y = new Date(now * 1000).getUTCFullYear() - 1; ; y++) {
+    const start = Date.UTC(y, f.from[0] - 1, f.from[1]) / 1000;
+    const end = Date.UTC(f.to[0] > f.from[0] ? y : y + 1, f.to[0] - 1, f.to[1]) / 1000;
+    if (end > now) return [start, end];
+  }
+}
+
+/** The battle map of the running festive season (0 = none). MT_LIVE_OFFSET shifts the clock as in live.ts (tests). */
+export function seasonMap(now = Math.floor(Date.now() / 1000) + Number(process.env.MT_LIVE_OFFSET ?? 0)): number {
+  return FESTIVE.find((f) => festiveWindow(f, now)[0] <= now)?.map ?? 0;
+}
+
 /** The running or next window of each id in an endless rotation. */
 function windows(ids: number[], length: (id: number) => number, now: number): Map<number, [number, number]> {
   const cycle = ids.reduce((s, id) => s + length(id), 0);
@@ -70,6 +96,11 @@ export function schedule(now = Math.floor(Date.now() / 1000)): Schedule {
       events[id] = { ...evBase[id], startDate: s, endDate: e, bufferDate: e };
       if (s <= now) starts.push(s);
     }
+  }
+  for (const f of FESTIVE) {
+    const [s, e] = festiveWindow(f, now);
+    events[f.event] = { ...evBase[f.like], ...f.row, eventId: f.event, startDate: s, endDate: e, bufferDate: e };
+    if (s <= now) starts.push(s);
   }
   const seBase: Record<string, Row> = {};
   for (const r of Object.values(baseTable('Cfg_ActiveSeason_Json'))) seBase[String(r.season)] = r;

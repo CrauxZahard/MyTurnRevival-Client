@@ -56,6 +56,9 @@ export interface RankRecord {
   monthRewardSt: number;
   /** Rank Chest rows (Cfg_RankReward ids) taken this season. */
   chest?: number[];
+  /** All-time best points (kept across seasons; the profile's "Highest" rank). Records from before 2026-12-18 start from what
+   *  was still known then (profileArenaRecords adds last season's and the archived final scores). */
+  best?: number;
 }
 
 export interface ArenaRecord {
@@ -113,6 +116,7 @@ export function rankOf(p: PlayerRecord, mode: number): RankRecord {
     }
     rec.lastMonthScore = rec.score;
     rec.lastSeason = rec.season; // which season lastMonthScore is (ranking.ts season archive)
+    rec.best = Math.max(rec.best ?? 0, rec.maxScore, rec.score);
     Object.assign(rec, { score: 0, rank: 1, streak: 0, maxScore: 0, season: now, chest: [] });
   }
   rec.rank = Number(tierRow(mode, rec.score)?.rank) || 1;
@@ -148,6 +152,7 @@ export function applyResult(p: PlayerRecord, battleType: number, won: boolean, r
     rec.score = Math.max(floor, rec.score - (Number(row?.failPoint) || 0));
   }
   rec.maxScore = Math.max(rec.maxScore, rec.score);
+  rec.best = Math.max(rec.best ?? 0, rec.score);
   rec.rank = Number(tierRow(battleType, rec.score)?.rank) || 1;
   return starDelta;
 }
@@ -196,10 +201,14 @@ export function rankingMsg(p: PlayerRecord, mode: number) {
 /**
  * Protocol.ArenaRecord list for the profile (response1608 rankRecords / standardRecords / peakRecords): this season first.
  * UIProfileInfoView.InitPVPInfo reads entry 0 of each list unchecked, so a list must never be empty.
+ * The profile labels these "Highest ... rank": segment / score are the all-time best, not the current rank (the port shows the
+ * points under the rank name). `archived` = the player's best final score in the saved past-season boards (ranking.ts), for
+ * the seasons before `best` was kept.
  */
-export function profileArenaRecords(p: PlayerRecord, mode: number) {
+export function profileArenaRecords(p: PlayerRecord, mode: number, archived = 0) {
   const r = rankOf(p, mode);
-  return [{ score: r.score, segment: r.rank, winBattleCount: r.winBattleCount, maxWinningStreak: r.streak,
+  const best = Math.max(r.best ?? 0, r.maxScore, r.score, r.lastMonthScore ?? 0, archived);
+  return [{ score: best, segment: Number(tierRow(mode, best)?.rank) || 1, winBattleCount: r.winBattleCount, maxWinningStreak: r.streak,
     month: `${r.season.slice(0, 4)}-${r.season.slice(4)}` }];
 }
 

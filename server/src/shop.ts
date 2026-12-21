@@ -16,6 +16,7 @@ import { resolveAward, grant, selectOption, isReleased } from './awards.ts';
 import { sendMail } from './mail.ts';
 import { taskProgress } from './tasks.ts';
 import { careerEvent } from './career.ts';
+import { festiveWindow } from './schedule.ts';
 import { n, nowSec, nextMidnight, nextMonday } from './util.ts';
 
 export const ITEM_CRYSTAL = 120601;
@@ -244,7 +245,7 @@ function resolveFixed(awardId: number): number[] {
 function rollShop(p: PlayerRecord, shopType: number): Slot[] {
   const rows = Object.values(table('Cfg_Shop_Json')).filter((r) => n(r.shopType) === shopType && n(r.needConNum) < 999999999) // goldPassExclusive rows included: everyone has the Gold Pass
     .sort((a, b) => n(a.position) - n(b.position));
-  const taken = new Set<number>();
+  const taken = new Set<number>(mapsInSeason().map((m) => m.map)); // on offer as limited-time cosmetics
   const slots: Slot[] = [];
   for (const r of rows) {
     const special = ((r.specialAwardIds as number[]) ?? []).length > 0;
@@ -526,11 +527,21 @@ function limitedBatches(): Record<string, unknown>[][] {
   for (const r of rows) byDate.set(n(r.beginDate), [...(byDate.get(n(r.beginDate)) ?? []), r]);
   return [...byDate.entries()].sort((a, b) => a[0] - b[0]).map(([, list]) => list.sort((a, b) => n(a.position) - n(b.position)));
 }
-function limitedShop(_p: PlayerRecord): { row: Record<string, unknown>; endTime: number }[] {
+/**
+ * Battle maps (tools/content_maps.py): they come up in the daily cosmetics like skins (Cfg_Shop 14, drop of the maps for sale), and one with a
+ * season of its own is a limited-time offer (Cfg_Discount) during it instead, next to the weekly batch, until the player has it.
+ * from / to (exclusive): month, day in UTC, every year.
+ */
+const MAP_SEASONS = [
+  { offer: 9001, map: 128003, from: [6, 1], to: [9, 1] }, // Summer Beach: June to August
+  { offer: 9002, map: 128004, from: [12, 15], to: [1, 6] }, // Christmas (2026): with the Christmas event (schedule.ts FESTIVE)
+];
+const mapsInSeason = () => MAP_SEASONS.filter((m) => festiveWindow(m, nowSec())[0] <= nowSec());
+function limitedShop(p: PlayerRecord): { row: Record<string, unknown>; endTime: number }[] {
   const batches = limitedBatches();
-  if (!batches.length) return [];
   const week = Math.floor((nowSec() - ROTATION_EPOCH) / (7 * DAY));
-  return batches[week % batches.length].map((row) => ({ row, endTime: nextMonday() }));
+  const maps = mapsInSeason().filter((m) => !p.items.some((i) => i.itemid === m.map && i.itemnum > 0)).map((m) => table('Cfg_Discount_Json')[m.offer]).filter(Boolean);
+  return [...(batches.length ? batches[week % batches.length] : []), ...maps].map((row) => ({ row, endTime: nextMonday() }));
 }
 const limitedBought = (p: PlayerRecord, id: number) => (shopOf(p) as ShopRecord & { limited?: Record<string, number> }).limited?.[id] ?? 0;
 

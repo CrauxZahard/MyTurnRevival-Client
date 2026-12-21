@@ -1,0 +1,45 @@
+// Trial menu: picking "Cosmic Origin" (talent 0) takes the hero's talent off, also when the player has one in use (live report 2026-12-17:
+// the battle restarted with the talent in use). The player's own choice does not change.
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mt-trialtal-'));
+fs.cpSync(path.resolve('data'), tmp, { recursive: true, filter: (f) => !f.includes(`${path.sep}backups`) && !f.includes(`${path.sep}battles${path.sep}`) });
+process.env.MT_DATA_DIR = tmp;
+const { handlerForTest } = await import('../src/game.ts');
+const { registerBattle, abandonBattle, rebuild } = await import('../src/battle.ts');
+const { loadPlayer, savePlayer } = await import('../src/players.ts');
+const { table } = await import('../src/cfg.ts');
+registerBattle();
+let ok = true;
+const check = (w: string, c: unknown) => { console.log(`${c ? 'ok  ' : 'FAIL'} ${w}`); ok &&= !!c; };
+const uid = 1000015;
+const p = loadPlayer(uid)!;
+const T = table('Cfg_HeroTalent_Json');
+const talents = (h: number) => Object.values(T).filter((t) => Number(t.heroId) === h).map((t) => Number(t.id ?? t.talentId ?? 0)).filter(Boolean);
+const keys = (h: number) => Object.keys(T).filter((k) => Number(T[k].heroId) === h).map(Number);
+const lineup = p.lineups.find((l) => l.used === 1 && l.itype === 1) ?? p.lineups[0];
+const role = p.roles.find((r) => r.roleuid === lineup.members[0].roleuid)!;
+const hero = role.rolecfgid, [t1, t2] = keys(hero).length > 1 ? keys(hero) : talents(hero);
+role.talents = [t1]; role.talentInUse = t1; lineup.members[0].talentId = t1;
+savePlayer(p);
+const sent: { cmd: number; body: any; hdr?: any }[] = [];
+const s = { userId: uid, id: uid, send: (cmd: number, body: any, hdr?: any) => sent.push({ cmd, body, hdr }) } as any;
+const call = (cmd: number, req: object) => handlerForTest(cmd)!(s, req, { cmdid: cmd, uid: '1', errcode: 0 } as any);
+const inBattle = () => {
+  const dir = path.join(tmp, 'battles');
+  const rec = fs.readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))).at(-1);
+  return rebuild(rec).engine.teams[0].cells.find((c) => c.heroId === hero)!.talent;
+};
+call(1501, { ty: 9, cfgid: hero, skinId: 0 });
+check(`starts with the talent in use (${inBattle()})`, inBattle() === t1);
+call(1507, { rolecfgid: hero, talentId: t2 });
+check(`another talent (${inBattle()})`, inBattle() === t2);
+call(1507, { rolecfgid: hero, talentId: 0 });
+const r = sent.filter((m) => m.cmd === 1507).at(-1)!;
+check(`Cosmic Origin: no talent (${inBattle()}), answer without an error`, inBattle() === 0 && !r.hdr?.errcode && r.body.talentId === 0);
+call(1507, { rolecfgid: hero, talentId: t1 });
+check('and back', inBattle() === t1);
+check('the player keeps their own talent', loadPlayer(uid)!.roles.find((x) => x.rolecfgid === hero)!.talentInUse === t1);
+abandonBattle(uid);
+console.log(ok ? 'OK' : 'FAILED');
+fs.rmSync(tmp, { recursive: true, force: true });
+process.exit(ok ? 0 : 1);

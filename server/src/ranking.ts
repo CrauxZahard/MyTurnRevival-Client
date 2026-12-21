@@ -183,6 +183,12 @@ function archiveSeasons(mode: number) {
   done[prev] = rows.sort((a, b) => b.score - a.score || b.star - a.star).slice(0, 200);
   archive.save();
 }
+/** A player's best final score in the saved past-season boards (the profile's all-time "Highest" rank, arena.ts). */
+export function archivedBest(mode: number, userId: number): number {
+  let best = 0;
+  for (const rows of Object.values(archive.get()[mode] ?? {})) for (const r of rows) if (r.userId === userId) best = Math.max(best, r.score);
+  return best;
+}
 /** The board of a season (YYYYMM): live for the current one, the saved final board for a past one. */
 function seasonBoard(mode: number, season: string): BoardRow[] {
   archiveSeasons(mode);
