@@ -91,6 +91,13 @@
   "en": "Your account was signed in on another device.",
   "ja": "Your account was signed in on another device."
  },
+ "160520": {
+  "id": "160520",
+  "zh": "维护即将开始，结束前无法进行新的对战。",
+  "zht": "維護即將開始，結束前無法進行新的對戰。",
+  "en": "Maintenance is about to start, so new matches have to wait until it is over.",
+  "ja": "まもなくメンテナンスが始まるため、終了するまで新しい対戦はできません。"
+ },
  "drawShop_upCard_EP1E": {
   "id": "drawShop_upCard_EP1E",
   "zh": "Assets/HotRes/SglPic/SglPic_DrawCard/SglPic_DrawCard_EP1E_UpCard.png",

@@ -37,6 +37,8 @@ are fine: Module.lua is a content/lua script), the global 2.1 Lua. Those need to
   python -I tools/native_fast_update.py --version 3.1.0-p1.90 --dry-run    only list what would change
   python -I tools/native_fast_update.py --version 3.1.0-p1.90 --upload     also upload (changed files, then lists,
                                                                            manifests last) and check the public URL
+  python -I tools/native_fast_update.py --version 3.1.0-p1.90 --stage DIR  put the files that differ from the live ones into
+                                                                           DIR/native/ instead (a release for a planned maintenance)
 Upload settings (environment): MT_DEPLOY_SSH (user@host), MT_DEPLOY_KEY (ssh key file), MT_DEPLOY_SUDO (run as this user
 on the server, optional), MT_NATIVE_DIR (the website's native/ folder on the server), MT_NATIVE_URL (its public URL).
 """
@@ -46,6 +48,7 @@ import difflib
 import hashlib
 import os
 import re
+import shutil
 import subprocess
 import sys
 import urllib.request
@@ -398,8 +401,34 @@ def upload(folder: str, changed: list):
     send(['manifest.json'])                                                               # 3. what makes it current
 
 
+LISTS = ['Assetbundles/Android/manifest.json', 'Assetbundles/Android/updateFiles', 'snapshot.txt', 'manifest.json']
+
+
+def live_url(folder: str) -> str:
+    return os.environ.get('MT_NATIVE_URL', 'https://myturn.eclip5e.com/native/').rstrip('/') + f'/{folder}/'
+
+
+def not_live(folder: str) -> list:
+    """The files of this content that the live file list does not have like this: more than the last change when an earlier version was
+    only staged."""
+    req = urllib.request.Request(live_url(folder) + f'Assetbundles/Android/updateFiles?t={os.getpid()}', headers={'User-Agent': 'curl/8'})
+    entries = lambda text: {tuple(l.split('|')[:2]) for l in text.split('\n')[1:] if '|' in l}
+    live = entries(urllib.request.urlopen(req, timeout=120).read().decode('utf-8'))
+    mine = entries((CDN / folder / 'Assetbundles/Android/updateFiles').read_text(encoding='utf-8'))
+    return sorted(f'Assetbundles/Android/{name}' for name, _ in mine - live if name != 'manifest.json')
+
+
+def stage(folder: str, dst: Path):
+    files = not_live(folder)
+    shutil.rmtree(dst / 'native' / folder, ignore_errors=True)
+    for f in files + LISTS:
+        (dst / 'native' / folder / f).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(CDN / folder / f, dst / 'native' / folder / f)
+    print(f'  {folder}: {len(files)} files staged in {dst}')
+
+
 def check(folder: str, changed: list):
-    url = os.environ.get('MT_NATIVE_URL', 'https://myturn.eclip5e.com/native/').rstrip('/') + f'/{folder}/'
+    url = live_url(folder)
     nocache = f'?t={os.getpid()}'
 
     def get(path):   # Cloudflare answers Python's default User-Agent with 403
@@ -422,6 +451,7 @@ def main():
     ap.add_argument('--platforms', default='android,win64')
     ap.add_argument('--dry-run', action='store_true')
     ap.add_argument('--upload', action='store_true')
+    ap.add_argument('--stage', metavar='DIR', help='collect what differs from the live content there instead of uploading')
     ap.add_argument('--code', action='store_true', help='also compile and ship Game.dll (C# changes)')
     ap.add_argument('--cdn', help='content folder to patch (default native/Build/cdn/native; for tests)')
     ap.add_argument('--take', nargs='+', metavar=('FOLDER', 'BUNDLE'), help='also ship these bundles (prefabs) as a Unity content build made them: its '
@@ -435,8 +465,11 @@ def main():
     for folder in folders:
         changed = update_platform(folder, a.version, a.dry_run, dlls.get(folder), (Path(a.take[0]), a.take[1:]) if a.take else None)
         if changed and not a.dry_run and a.upload:
+            changed = sorted({*changed, *not_live(folder)})
             upload(folder, changed)
             check(folder, changed)
+        if a.stage and not a.dry_run:
+            stage(folder, Path(a.stage))
 
 
 if __name__ == '__main__':
