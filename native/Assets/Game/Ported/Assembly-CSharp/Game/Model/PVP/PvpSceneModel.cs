@@ -322,6 +322,7 @@ namespace Game.Model.PVP
 			teamList = new Team[rsp.Teams.Count];
 			RoleResPathes.Clear();
 			_mRoleDict.Clear();
+			Revival.Game.BattleMaps.NewBattle(); // REVIVAL
 			for (int i = 0; i < rsp.Teams.Count; i++)
 			{
 				BTeam bTeam = rsp.Teams[i];
@@ -438,6 +439,7 @@ namespace Game.Model.PVP
 		{
 			int cardBackID = 0;
 			int monumentID = 0;
+			Revival.Game.BattleMaps.FromTeam(myCollections); // REVIVAL: the battle's map
 			Singleton<CollectingModel>.Ref().Parse(myCollections, out cardBackID, out monumentID, PlayerModel.IsMyTeam(team.TeamId));
 			Cfg_CardBack_JsonData cardBackConfig = CollectingModel.GetCardBackConfig(cardBackID);
 			team.cardBackPath = cardBackConfig?.cardBack;

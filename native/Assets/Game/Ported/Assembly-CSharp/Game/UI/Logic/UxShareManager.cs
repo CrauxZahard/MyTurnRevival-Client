@@ -192,6 +192,7 @@ namespace Game.UI.Logic
 			case ItemType.BlindBox:
 			case ItemType.MiniDrawBox:
 			case ItemType.ItemPack:
+			case ItemType.Map: // REVIVAL
 			{
 				CommonAwardItem commonAwardItem4 = CreateShareUI<CommonAwardItem>("CommonAwardItem", parent);
 				commonAwardItem4.Init(itemID, num);

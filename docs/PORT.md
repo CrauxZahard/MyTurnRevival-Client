@@ -166,6 +166,11 @@ login screen). A module is a `[RevivalModule]` class, see [MODULES.md](MODULES.m
   that reads a `PbMsg` (`RankedMode.cs`).
 
 ### Assets
+- Battle maps of our own: `content/native/maps/<Name>/` (an original map's four textures repainted + `map.json` for its props; see
+  `tools/native_maps.py`), a `Cfg_BattleScene` row and a map item. Also made by `tools/native_fast_update.py`, without Unity.
+- Prefabs fixed in the project: one Unity content build kept aside, then `native_fast_update.py --take <its folder> <bundles>` ships only those.
+- New pictures: `content/native/pictures/<folder>/<Name>.png` (any size), then config rows can name
+  `Assets/HotRes/SglPic/<folder>/<Name>.png`. `tools/native_fast_update.py` makes their bundles in seconds, without Unity.
 - Pictures that replace ripped ones: `content/native/sprites/<Sprite>.png` (same size, inside its atlas),
   `content/images_replace/<bundle>.png`, English versions `content/images_en/`. Then `--import`.
 - App icon: `native/Assets/Shell/Icon/` (`app_icon.png` 1024, adaptive `app_icon_foreground/background.png` 432).

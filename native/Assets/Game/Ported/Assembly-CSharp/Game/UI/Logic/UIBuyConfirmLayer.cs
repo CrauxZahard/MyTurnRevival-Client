@@ -34,6 +34,7 @@ namespace Game.UI.Logic
 			{ ItemType.Emotion, 1f },
 			{ ItemType.BlindBox, 0.75f },
 			{ ItemType.Monument, 0.8f },
+			{ ItemType.Map, 1f }, // REVIVAL
 			{ ItemType.FlashCard, 1f },
 			{ ItemType.Skin, 0.54f },
 			{ ItemType.Avatar, 0.9f },
@@ -64,16 +65,27 @@ namespace Game.UI.Logic
 			{
 				RelatedIcon.sprite = UITools.LoadObject<Sprite>(_buyInfoModel.ExtensionField);
 			}
-			SmallBackground.SetActive(type == ItemType.Emotion || type == ItemType.Monument || type == ItemType.Avatar || type == ItemType.AvatarFrame || type == ItemType.BlindBox);
+			SmallBackground.SetActive(type == ItemType.Map || type == ItemType.Emotion || type == ItemType.Monument || type == ItemType.Avatar || type == ItemType.AvatarFrame || type == ItemType.BlindBox);
 			BigBackground.SetActive(type == ItemType.Skin);
 			SkinStyle.SetActive(type == ItemType.Skin);
-			TrialButton.SetActive(type == ItemType.Hero || type == ItemType.Skin);
+			TrialButton.SetActive(type == ItemType.Hero || type == ItemType.Skin || type == ItemType.Map); // REVIVAL: maps, too
 		}
 
 		public void OnTrialClicked()
 		{
 			if (_buyInfoModel == null)
 			{
+				return;
+			}
+			if (_buyInfoModel.Type == ItemType.Map)
+			{
+				// REVIVAL: a battle map: one's own team against the training dummies on it (the server takes the map's item id as cfgid)
+				if (Time.time - _clickTime > 1f)
+				{
+					_clickTime = Time.time;
+					Singleton<PvpSceneController>.Ref().Req1501(_buyInfoModel.ItemID, 0);
+					Singleton<PlayerController>.Ref().OnReq1605(Constant.EnumGameModelType.Trial);
+				}
 				return;
 			}
 			int skinId = _buyInfoModel.Param;

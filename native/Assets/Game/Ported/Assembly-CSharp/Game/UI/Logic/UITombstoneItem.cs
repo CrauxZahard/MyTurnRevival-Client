@@ -43,8 +43,7 @@ namespace Game.UI.Logic
 			base.SetStatus();
 			if (base.Item != null && Icon != null)
 			{
-				Icon.material = (base.Item.Status == CollectingStatus.Activated) ? null : GrayMaterial;
-				Icon.color = (base.Item.Status == CollectingStatus.Activated) ? Color.white : GrayColor;
+				Revival.Game.CosmeticLocks.SetGray(Icon, base.Item.Status != CollectingStatus.Activated); // REVIVAL: one gray for all cosmetics
 			}
 		}
 

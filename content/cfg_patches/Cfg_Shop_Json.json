@@ -45,13 +45,16 @@
   "specialWeights": [],
   "specialBuyNums": [],
   "commonAwardIds": [
-   125
+   125,
+   80000100
   ],
   "commonWeights": [
-   100
+   80,
+   20
   ],
   "commonBuyNums": [
-   3000
+   3000,
+   5000
   ],
   "transformNumFactors": [],
   "transformRate": [],

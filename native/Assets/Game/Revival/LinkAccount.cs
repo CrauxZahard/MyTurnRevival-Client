@@ -55,7 +55,8 @@ namespace Revival.Game
                 "loginSwitched", "Linked to %s. Close this window and tap the screen to start: you continue your save.",
                 "loginChoose", "This phone already has a save and %s has another one. Close this window and start the game, then choose which to keep in Settings → Link Account.",
                 "loginAlready", "This phone's save is already linked to another Penumbra account.",
-                "expired", "The link expired. Close this window and tap Link Account again.");
+                "expired", "The link expired. Close this window and tap Link Account again.",
+                "logout", "Log out", "logoutConfirm", "Tap again to log out", "logoutFailed", "Could not log out. Try again.", "logoutNotLinked", "Only a linked save can be logged out: link it first, or it would be lost.", "loggedOut", "Logged out. Tap Link Account on the title screen to sign in again.");
             t["de"] = Texts(
                 "title", "Account verknüpfen", "button", "Account verknüpfen", "thisSave", "Dieser Spielstand", "penumbra", "Penumbra-Account",
                 "notLinked", "Nicht verknüpft", "linked", "Verknüpft", "id", "Spiel-ID", "lv", "Lv",
@@ -73,7 +74,8 @@ namespace Revival.Game
                 "loginSwitched", "Mit %s verknüpft. Schließe dieses Fenster und tippe auf den Bildschirm: Du spielst deinen Spielstand weiter.",
                 "loginChoose", "Dieses Handy hat schon einen Spielstand und %s einen anderen. Schließe dieses Fenster, starte das Spiel und wähle unter Einstellungen → Account verknüpfen, welchen du behältst.",
                 "loginAlready", "Der Spielstand dieses Handys ist schon mit einem anderen Penumbra-Account verknüpft.",
-                "expired", "Der Link ist abgelaufen. Schließe dieses Fenster und tippe erneut auf Account verknüpfen.");
+                "expired", "Der Link ist abgelaufen. Schließe dieses Fenster und tippe erneut auf Account verknüpfen.",
+                "logout", "Abmelden", "logoutConfirm", "Zum Abmelden erneut tippen", "logoutFailed", "Abmelden fehlgeschlagen. Versuch es noch einmal.", "logoutNotLinked", "Nur ein verknüpfter Spielstand kann abgemeldet werden: Verknüpfe ihn zuerst, sonst ginge er verloren.", "loggedOut", "Abgemeldet. Tippe auf dem Startbildschirm auf Verknüpfen, um dich wieder anzumelden.");
             t["zh"] = Texts(
                 "title", "关联账号", "button", "关联账号", "thisSave", "当前存档", "penumbra", "Penumbra 账号",
                 "notLinked", "未关联", "linked", "已关联", "id", "游戏 ID", "lv", "Lv",
@@ -91,7 +93,8 @@ namespace Revival.Game
                 "loginSwitched", "已关联到 %s。关闭窗口后点击屏幕开始游戏：将继续你的存档。",
                 "loginChoose", "本机已有存档，而 %s 有另一个存档。关闭窗口后点击屏幕开始游戏，然后在 设置 → 关联账号 中选择保留哪一个。",
                 "loginAlready", "本机存档已关联到另一个 Penumbra 账号。",
-                "expired", "链接已过期。请关闭窗口并再次点击“关联账号”。");
+                "expired", "链接已过期。请关闭窗口并再次点击“关联账号”。",
+                "logout", "登出", "logoutConfirm", "再次点击登出", "logoutFailed", "登出失败，请重试。", "logoutNotLinked", "只有已关联的存档可以登出：请先关联，否则存档会丢失。", "loggedOut", "已登出。在标题画面点击“关联账号”即可重新登录。");
             t["zht"] = Texts(
                 "title", "關聯帳號", "button", "關聯帳號", "thisSave", "目前存檔", "penumbra", "Penumbra 帳號",
                 "notLinked", "未關聯", "linked", "已關聯", "id", "遊戲 ID", "lv", "Lv",
@@ -109,7 +112,8 @@ namespace Revival.Game
                 "loginSwitched", "已關聯到 %s。關閉視窗後點擊畫面開始遊戲：將繼續你的存檔。",
                 "loginChoose", "本機已有存檔，而 %s 有另一個存檔。關閉視窗後點擊畫面開始遊戲，然後在 設定 → 關聯帳號 中選擇保留哪一個。",
                 "loginAlready", "本機存檔已關聯到另一個 Penumbra 帳號。",
-                "expired", "連結已過期。請關閉視窗並再次點擊「關聯帳號」。");
+                "expired", "連結已過期。請關閉視窗並再次點擊「關聯帳號」。",
+                "logout", "登出", "logoutConfirm", "再次點擊登出", "logoutFailed", "登出失敗，請重試。", "logoutNotLinked", "只有已關聯的存檔可以登出：請先關聯，否則存檔會遺失。", "loggedOut", "已登出。在標題畫面點擊「關聯帳號」即可重新登入。");
             t["ja"] = Texts(
                 "title", "アカウント連携", "button", "アカウント連携", "thisSave", "このデータ", "penumbra", "Penumbraアカウント",
                 "notLinked", "未連携", "linked", "連携済み", "id", "ゲームID", "lv", "Lv",
@@ -127,7 +131,8 @@ namespace Revival.Game
                 "loginSwitched", "%s に連携しました。画面を閉じてからタップして開始：データの続きから遊べます。",
                 "loginChoose", "この端末にはデータがあり、%s には別のデータがあります。画面を閉じてからタップして開始し、設定 → アカウント連携 でどちらを残すか選んでください。",
                 "loginAlready", "この端末のデータは別のPenumbraアカウントに連携済みです。",
-                "expired", "リンクの有効期限が切れました。画面を閉じて、もう一度「アカウント連携」を押してください。");
+                "expired", "リンクの有効期限が切れました。画面を閉じて、もう一度「アカウント連携」を押してください。",
+                "logout", "ログアウト", "logoutConfirm", "もう一度押してログアウト", "logoutFailed", "ログアウトできませんでした。もう一度お試しください。", "logoutNotLinked", "連携済みのデータのみログアウトできます。先に連携しないとデータが失われます。", "loggedOut", "ログアウトしました。タイトル画面の「アカウント連携」から再びログインできます。");
             return t;
         }
 
@@ -152,6 +157,8 @@ namespace Revival.Game
         static readonly Color Green = new Color(0.2f, 0.45f, 0.15f, 1f);
 
         // ------------------------------------------------------------------------------------------------------ state
+        const int LogoutArmed = 3;   // _armed: 1 / 2 are the save choice
+
         static GameObject _layer;      // the window's layer (null: closed)
         static GameObject _body;       // the current content of the frame
         static Transform _frame;
@@ -199,6 +206,24 @@ namespace Revival.Game
             {
                 Log("open: " + e);
             }
+        }
+
+        // PreLink.Logout: refused (1 session, 2 not linked) or no answer (-2)
+        public static void OnLogoutResult(int code)
+        {
+            RevivalUI.Toast(T(code == 2 ? "logoutNotLinked" : "logoutFailed"));
+            if (LayerOpen())
+            {
+                RevivalMsgs.Send(9110);
+            }
+        }
+
+        // PreLink.Logout: logged out, the game goes back to the title screen
+        public static void CloseAll()
+        {
+            RevivalUI.Toast(T("loggedOut"));
+            Close();
+            _state = null;
         }
 
         // ----------------------------------------------------------------------------------------------------- window
@@ -475,6 +500,23 @@ namespace Revival.Game
                 {
                     RevivalUI.Toast(T("opening"));
                     RevivalMsgs.Send(9111);
+                });
+            }
+            else
+            {
+                // Log out (PreLink.Logout): this phone forgets the save and goes back to the title screen. Leaving the save
+                // is a big step, so the first tap only arms the button.
+                Transform b = null;
+                b = Button(body, T("logout"), 0, -190, 320, delegate
+                {
+                    if (_armed != LogoutArmed)
+                    {
+                        _armed = LogoutArmed;
+                        RevivalUI.SetText(b, "(txt)Text", T("logoutConfirm"));
+                        return;
+                    }
+                    _armed = 0;
+                    PreLink.Logout();
                 });
             }
         }

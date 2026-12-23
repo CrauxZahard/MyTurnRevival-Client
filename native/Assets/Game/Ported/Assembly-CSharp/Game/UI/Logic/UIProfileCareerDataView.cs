@@ -146,6 +146,42 @@ namespace Game.UI.Logic
 			SetCollectStats();
 			SetSocialStats();
 			SetSocialUI();
+			FitLabels();
+			if (isActiveAndEnabled)
+			{
+				StartCoroutine(FitLater());   // the labels' language texts are set after this (their own Start)
+			}
+		}
+
+		private System.Collections.IEnumerator FitLater()
+		{
+			yield return null;
+			FitLabels();
+		}
+
+		// REVIVAL: every label and value here is meant as one line, sized for Chinese and English. Longer texts either ran past
+		// their box ("Total hero collection level" into the Highest Rank value) or wrapped onto the rows around them (German
+		// "Endloser Kosmos", "Ausrüstung gesammelt"). A text wider than its one-line box gets a smaller font and stays on one line.
+		private void FitLabels()
+		{
+			foreach (Text text in GetComponentsInChildren<Text>(true))
+			{
+				if (string.IsNullOrEmpty(text.text))
+				{
+					continue;
+				}
+				float room = text.rectTransform.rect.width;
+				float need = text.preferredWidth;
+				if (room <= 1f || need <= room + 1f || text.rectTransform.rect.height >= text.fontSize * 2f)   // a box for more lines
+				{
+					continue;
+				}
+				int size = Mathf.Max(12, Mathf.FloorToInt(text.fontSize * room / need));
+				text.horizontalOverflow = HorizontalWrapMode.Overflow;
+				text.fontSize = size;
+				text.resizeTextMaxSize = size;
+				text.resizeTextMinSize = Mathf.Min(text.resizeTextMinSize, size);
+			}
 		}
 
 		private void SetBattleStats()

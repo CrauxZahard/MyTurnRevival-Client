@@ -91,6 +91,13 @@
   "en": "Your account was signed in on another device.",
   "ja": "Your account was signed in on another device."
  },
+ "160520": {
+  "id": "160520",
+  "zh": "维护即将开始，结束前无法进行新的对战。",
+  "zht": "維護即將開始，結束前無法進行新的對戰。",
+  "en": "Maintenance is about to start, so new matches have to wait until it is over.",
+  "ja": "まもなくメンテナンスが始まるため、終了するまで新しい対戦はできません。"
+ },
  "drawShop_upCard_EP1E": {
   "id": "drawShop_upCard_EP1E",
   "zh": "Assets/HotRes/SglPic/SglPic_DrawCard/SglPic_DrawCard_EP1E_UpCard.png",
@@ -1500,6 +1507,402 @@
   "zht": "Assets/HotRes/SglPic/SglPic_Event/SglPic_Event_OptionState_UnfinishedTask_0007.png",
   "en": "Assets/HotRes/SglPic/SglPic_Event/SglPic_Event_OptionState_UnfinishedTask_0007.png",
   "ja": "Assets/HotRes/SglPic/SglPic_Event/SglPic_Event_OptionState_UnfinishedTask_0007.png"
+ },
+ "itemName_map_1": {
+  "id": "itemName_map_1",
+  "zh": "默认",
+  "zht": "默認",
+  "en": "Default",
+  "ja": "デフォルト",
+  "de": "Standard"
+ },
+ "itemDesc_map_1": {
+  "id": "itemDesc_map_1",
+  "zh": "默认战场。节日期间会显示节日战场。",
+  "zht": "默認戰場。節日期間會顯示節日戰場。",
+  "en": "The default map. During a season you see the season's map.",
+  "ja": "デフォルトのマップ。シーズン中はシーズンのマップになります。",
+  "de": "Die Standardkarte. Während einer Festzeit siehst du deren Karte."
+ },
+ "itemName_map_2": {
+  "id": "itemName_map_2",
+  "zh": "圣诞节（2020）",
+  "zht": "聖誕節（2020）",
+  "en": "Christmas (2020)",
+  "ja": "クリスマス（2020）",
+  "de": "Weihnachten (2020)"
+ },
+ "itemDesc_map_2": {
+  "id": "itemDesc_map_2",
+  "zh": "来自2020年的圣诞战场。可在圣诞活动中获得。",
+  "zht": "來自2020年的聖誕戰場。可在聖誕活動中獲得。",
+  "en": "The Christmas map from 2020. Earned in the Christmas event.",
+  "ja": "2020年のクリスマスマップ。クリスマスイベントで獲得できます。",
+  "de": "Die Weihnachtskarte von 2020. Erhältlich im Weihnachtsevent."
+ },
+ "EventTask_80000001": {
+  "id": "EventTask_80000001",
+  "zh": "<color=#FFE3AE>进行<color=#FCAC13> 10 </color>场对战</color>",
+  "zht": "<color=#FFE3AE>進行<color=#FCAC13> 10 </color>場對戰</color>",
+  "en": "<color=#FFE3AE>Play<color=#FCAC13> 10 </color>matches</color>",
+  "ja": "<color=#FFE3AE><color=#FCAC13> 10 </color>回対戦する</color>",
+  "de": "<color=#FFE3AE>Spiele<color=#FCAC13> 10 </color>Spiele</color>"
+ },
+ "EventTask_80000002": {
+  "id": "EventTask_80000002",
+  "zh": "<color=#FFE3AE>赢得<color=#FCAC13> 5 </color>场对战</color>",
+  "zht": "<color=#FFE3AE>贏得<color=#FCAC13> 5 </color>場對戰</color>",
+  "en": "<color=#FFE3AE>Win<color=#FCAC13> 5 </color>matches</color>",
+  "ja": "<color=#FFE3AE><color=#FCAC13> 5 </color>回勝利する</color>",
+  "de": "<color=#FFE3AE>Gewinne<color=#FCAC13> 5 </color>Spiele</color>"
+ },
+ "EventTask_80000003": {
+  "id": "EventTask_80000003",
+  "zh": "<color=#FFE3AE>在<color=#FCAC13> 5 </color>场对战中发送表情</color>",
+  "zht": "<color=#FFE3AE>在<color=#FCAC13> 5 </color>場對戰中發送表情</color>",
+  "en": "<color=#FFE3AE>Send emotes in<color=#FCAC13> 5 </color>matches</color>",
+  "ja": "<color=#FFE3AE><color=#FCAC13> 5 </color>回の対戦でスタンプを送る</color>",
+  "de": "<color=#FFE3AE>Sende Emotes in<color=#FCAC13> 5 </color>Spielen</color>"
+ },
+ "EventTask_80000004": {
+  "id": "EventTask_80000004",
+  "zh": "<color=#FFE3AE>完成以上所有任务</color>",
+  "zht": "<color=#FFE3AE>完成以上所有任務</color>",
+  "en": "<color=#FFE3AE>Complete all the tasks above</color>",
+  "ja": "<color=#FFE3AE>上のタスクをすべて達成する</color>",
+  "de": "<color=#FFE3AE>Schließe alle Aufgaben oben ab</color>"
+ },
+ "UI_Lobby_MyCollecting_Maps": {
+  "id": "UI_Lobby_MyCollecting_Maps",
+  "zh": "战场",
+  "zht": "戰場",
+  "en": "Maps",
+  "ja": "マップ",
+  "de": "Karten"
+ },
+ "UI_Common_Award_Map": {
+  "id": "UI_Common_Award_Map",
+  "zh": "战场",
+  "zht": "戰場",
+  "en": "Map",
+  "ja": "マップ",
+  "de": "Karte"
+ },
+ "UI_Event_Name21": {
+  "id": "UI_Event_Name21",
+  "zh": "炉边圣诞",
+  "zht": "爐邊聖誕",
+  "en": "Fireside Christmas",
+  "ja": "炉辺のクリスマス",
+  "de": "Weihnachten am Kamin"
+ },
+ "Event_21_Part1": {
+  "id": "Event_21_Part1",
+  "zh": "<color=#F2B27E>外面下着雪，炉火正旺~ 我把整张战斗桌都装饰好了！一起过节吧，节后它就归你了~</color>",
+  "zht": "<color=#F2B27E>外面下著雪，爐火正旺~ 我把整張戰鬥桌都裝飾好了！一起過節吧，節後它就歸你了~</color>",
+  "en": "<color=#F2B27E>Snow outside, a crackling fire inside~ I've decorated the whole battle table! Celebrate with me and it's yours to keep~</color>",
+  "ja": "<color=#F2B27E>外は雪、中では暖炉がぱちぱち〜。バトルテーブルを飾りつけたの！一緒に祝ってくれたら、あなたにあげるわ〜</color>",
+  "de": "<color=#F2B27E>Draußen Schnee, drinnen knistert das Feuer~ Der Kampftisch ist geschmückt! Feiere mit mir, dann gehört er dir~</color>"
+ },
+ "Event_21_Title": {
+  "id": "Event_21_Title",
+  "zh": "Assets/HotRes/SglPic/SglPic_Event/SglPic_Event_Title0021_en.png",
+  "zht": "Assets/HotRes/SglPic/SglPic_Event/SglPic_Event_Title0021_en.png",
+  "en": "Assets/HotRes/SglPic/SglPic_Event/SglPic_Event_Title0021_en.png",
+  "ja": "Assets/HotRes/SglPic/SglPic_Event/SglPic_Event_Title0021_ja.png",
+  "de": "Assets/HotRes/SglPic/SglPic_Event/SglPic_Event_Title0021_de.png"
+ },
+ "Event_21_AddIcon": {
+  "id": "Event_21_AddIcon",
+  "zh": "Assets/HotRes/SglPic/SglPic_Event/SglPic_Event_MainAD0021_en.png",
+  "zht": "Assets/HotRes/SglPic/SglPic_Event/SglPic_Event_MainAD0021_en.png",
+  "en": "Assets/HotRes/SglPic/SglPic_Event/SglPic_Event_MainAD0021_en.png",
+  "ja": "Assets/HotRes/SglPic/SglPic_Event/SglPic_Event_MainAD0021_ja.png",
+  "de": "Assets/HotRes/SglPic/SglPic_Event/SglPic_Event_MainAD0021_de.png"
+ },
+ "Event_21_Floor": {
+  "id": "Event_21_Floor",
+  "zh": "Assets/HotRes/SglPic/SglPic_Event/SglPic_Event_Floor_0021.png",
+  "zht": "Assets/HotRes/SglPic/SglPic_Event/SglPic_Event_Floor_0021.png",
+  "en": "Assets/HotRes/SglPic/SglPic_Event/SglPic_Event_Floor_0021.png",
+  "ja": "Assets/HotRes/SglPic/SglPic_Event/SglPic_Event_Floor_0021.png",
+  "de": "Assets/HotRes/SglPic/SglPic_Event/SglPic_Event_Floor_0021.png"
+ },
+ "itemName_map_3": {
+  "id": "itemName_map_3",
+  "zh": "夏日海滩",
+  "zht": "夏日海灘",
+  "en": "Summer Beach",
+  "ja": "サマービーチ",
+  "de": "Sommerstrand"
+ },
+ "itemDesc_map_3": {
+  "id": "itemDesc_map_3",
+  "zh": "阳光、沙滩与海浪。会在商店的外观中出现，夏季全程可购。",
+  "zht": "陽光、沙灘與海浪。會在商店的外觀中出現，夏季全程可購。",
+  "en": "Sun, sand and surf. Turns up among the shop's cosmetics, and all summer long.",
+  "ja": "太陽と砂浜と波の音。ショップのコスメに登場、夏はいつでも購入できます。",
+  "de": "Sonne, Sand und Wellen. Taucht im Shop bei den Kosmetika auf, im Sommer durchgehend."
+ },
+ "skillDesc_E043": {
+  "id": "skillDesc_E043",
+  "zh": "每当被伤害\r\n获得 {0} <color=#fbc535>反击</color>",
+  "zht": "每當被傷害\r\n獲得 {0} <color=#fbc535>反擊</color>",
+  "en": "Whenever this hero is damaged,\r\ngain {0} <color=#fbc535>Counter</color>",
+  "ja": "ダメージを受ける度に\r\n自身に {0} <color=#fbc535>反撃</color>を付与"
+ },
+ "skillDesc_extra_E043": {
+  "id": "skillDesc_extra_E043",
+  "zh": "每当被伤害，获得 {0} <color=#fbc535>反击</color>",
+  "zht": "每當被傷害，獲得 {0} <color=#fbc535>反擊</color>",
+  "en": "Whenever this hero is damaged, gain {0} <color=#fbc535>Counter</color>.",
+  "ja": "ダメージを受ける度に、自身に {0} <color=#fbc535>反撃</color>を付与。"
+ },
+ "skillDesc_E066": {
+  "id": "skillDesc_E066",
+  "zh": "回合结束时\r\n获得 {0} <color=#fbc535>火焰</color><color=#fbc535>反击</color>",
+  "zht": "回合結束時\r\n獲得 {0} <color=#fbc535>火焰</color><color=#fbc535>反擊</color>",
+  "en": "At the end of your turn,\r\ngain {0} <color=#fbc535>Burn</color> <color=#fbc535>Counter</color>",
+  "ja": "自分のターン終了時\r\n自身に {0} <color=#fbc535>ファイア</color><color=#fbc535>反撃</color>を付与"
+ },
+ "skillDesc_extra_E066": {
+  "id": "skillDesc_extra_E066",
+  "zh": "回合结束时获得 {0} <color=#fbc535>火焰</color><color=#fbc535>反击</color>",
+  "zht": "回合結束時獲得 {0} <color=#fbc535>火焰</color><color=#fbc535>反擊</color>",
+  "en": "At the end of your turn, gain {0} <color=#fbc535>Burn</color> <color=#fbc535>Counter</color>.",
+  "ja": "自分のターン終了時、自身に {0} <color=#fbc535>ファイア</color><color=#fbc535>反撃</color>を付与。"
+ },
+ "itemName_map_4": {
+  "id": "itemName_map_4",
+  "zh": "圣诞节（2026）",
+  "zht": "聖誕節（2026）",
+  "en": "Christmas (2026)",
+  "ja": "クリスマス（2026）",
+  "de": "Weihnachten (2026)"
+ },
+ "itemDesc_map_4": {
+  "id": "itemDesc_map_4",
+  "zh": "雪地舞台、雪人与圣诞树。圣诞期间可在商店购买。",
+  "zht": "雪地舞台、雪人與聖誕樹。聖誕期間可在商店購買。",
+  "en": "A snowy stage with a snowman and a Christmas tree. In the shop during the Christmas season.",
+  "ja": "雪だるまとツリーが飾られた雪の舞台。クリスマス期間中、ショップで購入できます。",
+  "de": "Eine verschneite Bühne mit Schneemann und Weihnachtsbaum. In der Weihnachtszeit im Shop."
+ },
+ "lockTip_pass_5": {
+  "id": "lockTip_pass_5",
+  "zh": "5月精选套餐奖励",
+  "zht": "5月精選套餐獎勵",
+  "en": "Limited Set reward in May",
+  "ja": "5月のロイヤルパス報酬",
+  "de": "Belohnung im Premium-Set, Mai"
+ },
+ "lockTip_pass_2": {
+  "id": "lockTip_pass_2",
+  "zh": "2月精选套餐奖励",
+  "zht": "2月精選套餐獎勵",
+  "en": "Limited Set reward in February",
+  "ja": "2月のロイヤルパス報酬",
+  "de": "Belohnung im Premium-Set, Februar"
+ },
+ "lockTip_pass_1": {
+  "id": "lockTip_pass_1",
+  "zh": "1月精选套餐奖励",
+  "zht": "1月精選套餐獎勵",
+  "en": "Limited Set reward in January",
+  "ja": "1月のロイヤルパス報酬",
+  "de": "Belohnung im Premium-Set, Januar"
+ },
+ "lockTip_pass_6": {
+  "id": "lockTip_pass_6",
+  "zh": "6月精选套餐奖励",
+  "zht": "6月精選套餐獎勵",
+  "en": "Limited Set reward in June",
+  "ja": "6月のロイヤルパス報酬",
+  "de": "Belohnung im Premium-Set, Juni"
+ },
+ "lockTip_pass_11": {
+  "id": "lockTip_pass_11",
+  "zh": "11月精选套餐奖励",
+  "zht": "11月精選套餐獎勵",
+  "en": "Limited Set reward in November",
+  "ja": "11月のロイヤルパス報酬",
+  "de": "Belohnung im Premium-Set, November"
+ },
+ "lockTip_pass_10": {
+  "id": "lockTip_pass_10",
+  "zh": "10月精选套餐奖励",
+  "zht": "10月精選套餐獎勵",
+  "en": "Limited Set reward in October",
+  "ja": "10月のロイヤルパス報酬",
+  "de": "Belohnung im Premium-Set, Oktober"
+ },
+ "lockTip_pass_9": {
+  "id": "lockTip_pass_9",
+  "zh": "9月精选套餐奖励",
+  "zht": "9月精選套餐獎勵",
+  "en": "Limited Set reward in September",
+  "ja": "9月のロイヤルパス報酬",
+  "de": "Belohnung im Premium-Set, September"
+ },
+ "lockTip_pass_3": {
+  "id": "lockTip_pass_3",
+  "zh": "3月精选套餐奖励",
+  "zht": "3月精選套餐獎勵",
+  "en": "Limited Set reward in March",
+  "ja": "3月のロイヤルパス報酬",
+  "de": "Belohnung im Premium-Set, März"
+ },
+ "lockTip_shop": {
+  "id": "lockTip_shop",
+  "zh": "会在商店的外观中出现",
+  "zht": "會在商店的外觀中出現",
+  "en": "Turns up among the shop's cosmetics",
+  "ja": "ショップのコスメに登場",
+  "de": "Taucht im Shop bei den Kosmetika auf"
+ },
+ "lockTip_pass_4": {
+  "id": "lockTip_pass_4",
+  "zh": "4月精选套餐奖励",
+  "zht": "4月精選套餐獎勵",
+  "en": "Limited Set reward in April",
+  "ja": "4月のロイヤルパス報酬",
+  "de": "Belohnung im Premium-Set, April"
+ },
+ "lockTip_pass_7": {
+  "id": "lockTip_pass_7",
+  "zh": "7月精选套餐奖励",
+  "zht": "7月精選套餐獎勵",
+  "en": "Limited Set reward in July",
+  "ja": "7月のロイヤルパス報酬",
+  "de": "Belohnung im Premium-Set, Juli"
+ },
+ "lockTip_pass_8": {
+  "id": "lockTip_pass_8",
+  "zh": "8月精选套餐奖励",
+  "zht": "8月精選套餐獎勵",
+  "en": "Limited Set reward in August",
+  "ja": "8月のロイヤルパス報酬",
+  "de": "Belohnung im Premium-Set, August"
+ },
+ "lockTip_rank5_9": {
+  "id": "lockTip_rank5_9",
+  "zh": "9月排位赛段位宝箱：璀璨钻石",
+  "zht": "9月排位賽段位寶箱：璀璨鑽石",
+  "en": "Rank chest in September: Brilliant Diamond in Ranked",
+  "ja": "9月のランクマッチのランク宝箱：輝くダイヤモンド",
+  "de": "Rangtruhe im September: Strahlender Diamant in der Rangliste"
+ },
+ "lockTip_rank5_10": {
+  "id": "lockTip_rank5_10",
+  "zh": "10月排位赛段位宝箱：璀璨钻石",
+  "zht": "10月排位賽段位寶箱：璀璨鑽石",
+  "en": "Rank chest in October: Brilliant Diamond in Ranked",
+  "ja": "10月のランクマッチのランク宝箱：輝くダイヤモンド",
+  "de": "Rangtruhe im Oktober: Strahlender Diamant in der Rangliste"
+ },
+ "lockTip_rank5_3": {
+  "id": "lockTip_rank5_3",
+  "zh": "3月排位赛段位宝箱：璀璨钻石",
+  "zht": "3月排位賽段位寶箱：璀璨鑽石",
+  "en": "Rank chest in March: Brilliant Diamond in Ranked",
+  "ja": "3月のランクマッチのランク宝箱：輝くダイヤモンド",
+  "de": "Rangtruhe im März: Strahlender Diamant in der Rangliste"
+ },
+ "lockTip_rank5_2": {
+  "id": "lockTip_rank5_2",
+  "zh": "2月排位赛段位宝箱：璀璨钻石",
+  "zht": "2月排位賽段位寶箱：璀璨鑽石",
+  "en": "Rank chest in February: Brilliant Diamond in Ranked",
+  "ja": "2月のランクマッチのランク宝箱：輝くダイヤモンド",
+  "de": "Rangtruhe im Februar: Strahlender Diamant in der Rangliste"
+ },
+ "lockTip_rank5_1": {
+  "id": "lockTip_rank5_1",
+  "zh": "1月排位赛段位宝箱：璀璨钻石",
+  "zht": "1月排位賽段位寶箱：璀璨鑽石",
+  "en": "Rank chest in January: Brilliant Diamond in Ranked",
+  "ja": "1月のランクマッチのランク宝箱：輝くダイヤモンド",
+  "de": "Rangtruhe im Januar: Strahlender Diamant in der Rangliste"
+ },
+ "lockTip_rank5_11": {
+  "id": "lockTip_rank5_11",
+  "zh": "11月排位赛段位宝箱：璀璨钻石",
+  "zht": "11月排位賽段位寶箱：璀璨鑽石",
+  "en": "Rank chest in November: Brilliant Diamond in Ranked",
+  "ja": "11月のランクマッチのランク宝箱：輝くダイヤモンド",
+  "de": "Rangtruhe im November: Strahlender Diamant in der Rangliste"
+ },
+ "lockTip_rank5_12": {
+  "id": "lockTip_rank5_12",
+  "zh": "12月排位赛段位宝箱：璀璨钻石",
+  "zht": "12月排位賽段位寶箱：璀璨鑽石",
+  "en": "Rank chest in December: Brilliant Diamond in Ranked",
+  "ja": "12月のランクマッチのランク宝箱：輝くダイヤモンド",
+  "de": "Rangtruhe im Dezember: Strahlender Diamant in der Rangliste"
+ },
+ "lockTip_event_10": {
+  "id": "lockTip_event_10",
+  "zh": "活动奖励：兰夜会佳期",
+  "zht": "活動獎勵：蘭夜會佳期",
+  "en": "Event reward: Starry Night Rendezvous",
+  "ja": "イベント報酬：七夕の逢瀬",
+  "de": "Event-Belohnung: Stelldichein der Sterne"
+ },
+ "lockTip_rank7_9": {
+  "id": "lockTip_rank7_9",
+  "zh": "9月轮选模式段位宝箱：璀璨钻石",
+  "zht": "9月巔峰聯賽段位寶箱：璀璨鑽石",
+  "en": "Rank chest in September: Brilliant Diamond in Draft",
+  "ja": "9月のドラフトのランク宝箱：輝くダイヤモンド",
+  "de": "Rangtruhe im September: Strahlender Diamant im Draft"
+ },
+ "lockTip_rank7_10": {
+  "id": "lockTip_rank7_10",
+  "zh": "10月轮选模式段位宝箱：璀璨钻石",
+  "zht": "10月巔峰聯賽段位寶箱：璀璨鑽石",
+  "en": "Rank chest in October: Brilliant Diamond in Draft",
+  "ja": "10月のドラフトのランク宝箱：輝くダイヤモンド",
+  "de": "Rangtruhe im Oktober: Strahlender Diamant im Draft"
+ },
+ "lockTip_rank7_3": {
+  "id": "lockTip_rank7_3",
+  "zh": "3月轮选模式段位宝箱：璀璨钻石",
+  "zht": "3月巔峰聯賽段位寶箱：璀璨鑽石",
+  "en": "Rank chest in March: Brilliant Diamond in Draft",
+  "ja": "3月のドラフトのランク宝箱：輝くダイヤモンド",
+  "de": "Rangtruhe im März: Strahlender Diamant im Draft"
+ },
+ "lockTip_rank7_2": {
+  "id": "lockTip_rank7_2",
+  "zh": "2月轮选模式段位宝箱：璀璨钻石",
+  "zht": "2月巔峰聯賽段位寶箱：璀璨鑽石",
+  "en": "Rank chest in February: Brilliant Diamond in Draft",
+  "ja": "2月のドラフトのランク宝箱：輝くダイヤモンド",
+  "de": "Rangtruhe im Februar: Strahlender Diamant im Draft"
+ },
+ "lockTip_rank7_1": {
+  "id": "lockTip_rank7_1",
+  "zh": "1月轮选模式段位宝箱：璀璨钻石",
+  "zht": "1月巔峰聯賽段位寶箱：璀璨鑽石",
+  "en": "Rank chest in January: Brilliant Diamond in Draft",
+  "ja": "1月のドラフトのランク宝箱：輝くダイヤモンド",
+  "de": "Rangtruhe im Januar: Strahlender Diamant im Draft"
+ },
+ "lockTip_rank7_11": {
+  "id": "lockTip_rank7_11",
+  "zh": "11月轮选模式段位宝箱：璀璨钻石",
+  "zht": "11月巔峰聯賽段位寶箱：璀璨鑽石",
+  "en": "Rank chest in November: Brilliant Diamond in Draft",
+  "ja": "11月のドラフトのランク宝箱：輝くダイヤモンド",
+  "de": "Rangtruhe im November: Strahlender Diamant im Draft"
+ },
+ "lockTip_rank7_12": {
+  "id": "lockTip_rank7_12",
+  "zh": "12月轮选模式段位宝箱：璀璨钻石",
+  "zht": "12月巔峰聯賽段位寶箱：璀璨鑽石",
+  "en": "Rank chest in December: Brilliant Diamond in Draft",
+  "ja": "12月のドラフトのランク宝箱：輝くダイヤモンド",
+  "de": "Rangtruhe im Dezember: Strahlender Diamant im Draft"
  },
  "skillState_name_105201": {
   "id": "skillState_name_105201",

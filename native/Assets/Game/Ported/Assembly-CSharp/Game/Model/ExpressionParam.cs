@@ -1,4 +1,4 @@
-// Ported from the 2.1 arm64 build (Game.Model.ExpressionParam). All members ported (auto-properties; the ctor sets DiffFormat). Revival: none needed.
+// Ported from the 2.1 arm64 build (Game.Model.ExpressionParam). All members ported (auto-properties; the ctor sets DiffFormat). Revival: CurAnger, CurShield (curAnger, curShield in a description).
 using System;
 using Game.Config;
 
@@ -33,6 +33,12 @@ namespace Game.Model
 		public int PlayerLv { get; set; }
 
 		public int EquipLv { get; set; }
+
+		// Revival: the hero's Energy, for cards that spend it (curAnger).
+		public int CurAnger { get; set; }
+
+		// Revival: the hero's Shield (curShield).
+		public int CurShield { get; set; }
 
 		public int CurMp { get; set; }
 

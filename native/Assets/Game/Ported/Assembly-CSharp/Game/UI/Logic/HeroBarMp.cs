@@ -215,6 +215,10 @@ namespace Game.UI.Logic
 			if (TutorialTips != null && TutorialTips.activeSelf != active)
 			{
 				TutorialTips.SetActive(active);
+				if (active)
+				{
+					Revival.Game.SoftBackdrop.Behind(TutorialTips);   // REVIVAL: readable on a bright battle map
+				}
 			}
 		}
 	}

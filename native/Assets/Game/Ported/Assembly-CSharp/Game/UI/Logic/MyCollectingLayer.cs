@@ -38,7 +38,7 @@ namespace Game.UI.Logic
 
 		private CollectingType _collectingType;
 
-		private UICollectingItem[] _inUsingItems = new UICollectingItem[TYPE_COUNT];
+		private UICollectingItem[] _inUsingItems = new UICollectingItem[(int)CollectingType.Map + 1]; // REVIVAL: TYPE_COUNT in 2.1
 
 		private const float SCROLL_VELOCITY_THRESHOLD = 0.01f;
 
@@ -96,6 +96,7 @@ namespace Game.UI.Logic
 
 		private void InitUI()
 		{
+			// REVIVAL: no AddTab here: the maps tab is BattleMapPicker's (BattleMaps.AddTab, ServerMaps.cs, is upstream's)
 			UITools.InitListView(LoopListView, TotalItemCount(_collectingType), OnGetItemByIndex);
 			UIEmojiPanel.Init(TotalItemCount(CollectingType.Emoji), OnGetItemByIndex);
 			// PORT?: the arm64 passes no array here (the handler ignores param); null vs an empty array is unobservable.
@@ -120,7 +121,7 @@ namespace Game.UI.Logic
 				if (i != (int)CollectingType.Emoji)
 				{
 					int inUsingID = _collectingModel.GetInUsingID((CollectingType)i);
-					if (inUsingID >= 1)
+					if (inUsingID >= 1 && (i < TYPE_COUNT || i == (int)CollectingType.Map)) // REVIVAL: + the map
 					{
 						repeatedField.Add(inUsingID);
 					}
@@ -178,6 +179,10 @@ namespace Game.UI.Logic
 				UICollectingItem uICollectingItem = items[i];
 				if (uICollectingItem.gameObject.activeSelf && uICollectingItem.IsNew)
 				{
+					if (item.CollectingType == CollectingType.Map)
+					{
+						continue; // REVIVAL: the server keeps no red dots for maps; a tap clears the mark (UICollectingItem)
+					}
 					InViewPointDic(uICollectingItem.Item.ActivateItemID, uICollectingItem.GetRedPosType());
 				}
 			}
@@ -185,6 +190,10 @@ namespace Game.UI.Logic
 
 		private int MaxItemsPerLine(CollectingType collectingType)
 		{
+			if (collectingType == CollectingType.Map)
+			{
+				return Revival.Game.BattleMaps.PerLine; // REVIVAL
+			}
 			if (collectingType != CollectingType.Emoji)
 			{
 				return MAX_ITEMS_PER_LINE;
@@ -221,7 +230,15 @@ namespace Game.UI.Logic
 			string name = toggleButton.name;
 			string text = name.Substring(toggleButton.name.IndexOf('_') + 1, 1);
 			int result;
-			if (string.IsNullOrEmpty(text) || !int.TryParse(text, out result) || (int)_collectingType == result)
+			if (string.IsNullOrEmpty(text) || !int.TryParse(text, out result))
+			{
+				return;
+			}
+			if (result == TYPE_COUNT)
+			{
+				result = (int)CollectingType.Map; // REVIVAL: the fourth tab
+			}
+			if ((int)_collectingType == result)
 			{
 				return;
 			}
@@ -230,6 +247,7 @@ namespace Game.UI.Logic
 			{
 			case CollectingType.CardBack:
 			case CollectingType.Tombstone:
+			case CollectingType.Map: // REVIVAL
 				SetListActive(true);
 				UIEmojiPanel.SetActive(false);
 				UITools.RefreshListView(LoopListView, TotalItemCount(_collectingType), true);
@@ -249,7 +267,7 @@ namespace Game.UI.Logic
 		private void OnSelectedItemEvent(params object[] param)
 		{
 			CollectingType collectingType = (CollectingType)param[0];
-			if ((int)collectingType > 2)
+			if ((int)collectingType > 2 && collectingType != CollectingType.Map)
 			{
 				return;
 			}
