@@ -1,5 +1,5 @@
 {
- "_comment": "Boss battles (server-rs/src/boss.rs): one row per boss, the hero in slot 2.",
+ "_comment": "Boss battles (server/src/boss.ts): one row per boss, the hero in slot 2. PvP AIs that carried the same gear twice in the 2.1 table (41 rows, e.g. 823 with two Merry's Clays): the second one is another gear.",
  "990045": {
   "id": 990045,
   "point": -1,

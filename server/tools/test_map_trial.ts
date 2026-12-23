@@ -1,0 +1,52 @@
+// Shop "Try" on a battle map (request1501 cfgid = the map's item): the player's own team as it is against the training dummies, on that map
+// whatever is equipped; the trial menu (reset, gear) keeps map and team; nothing is gained; the skin trial is as before.
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mt-maptrial-'));
+fs.cpSync(path.resolve('data'), tmp, { recursive: true, filter: (f) => !f.includes(`${path.sep}backups`) && !f.includes(`${path.sep}battles${path.sep}`) });
+process.env.MT_DATA_DIR = tmp; process.env.MT_FAST = '1';
+const { handlerForTest } = await import('../src/game.ts');
+const { registerBattle, abandonBattle, rebuild } = await import('../src/battle.ts');
+const { loadPlayer, savePlayer } = await import('../src/players.ts');
+registerBattle();
+let ok = true;
+const check = (w: string, c: unknown) => { console.log(`${c ? 'ok  ' : 'FAIL'} ${w}`); ok &&= !!c; };
+const uid = Number(process.argv[2]) || fs.readdirSync(path.join(tmp, 'players')).map((f) => Number(f.replace('.json', ''))).find((id) => id && loadPlayer(id)?.lineups.find((l) => l.used === 1 && l.itype === 1)?.members.length === 4)!;
+const sent: { cmd: number; body: any; err: number }[] = [];
+const s = { userId: uid, id: 1, send: (cmd: number, body: any, h: any) => sent.push({ cmd, body, err: h?.errcode ?? 0 }) } as any;
+const call = (cmd: number, req: object) => { handlerForTest(cmd)!(s, req, { cmdid: cmd, uid: '1', errcode: 0 } as any); return sent.filter((x) => x.cmd === cmd).at(-1)!; };
+const start = () => sent.filter((x) => x.cmd === 1111).at(-1)!.body;
+const BEACH = 128003;
+const p = loadPlayer(uid)!, lineup = p.lineups.find((l) => l.used === 1 && l.itype === 1)!;
+(p as any).myCollects = [121000, 121100]; savePlayer(p);
+const want = lineup.members.map((m) => p.roles.find((r) => r.roleuid === m.roleuid)!);
+const before = fs.readFileSync(path.join(tmp, 'players', `${uid}.json`), 'utf8');
+const mine = (b: any) => b.teams.find((t: any) => String(t.teamid) === String(uid)), foe = (b: any) => b.teams.find((t: any) => String(t.teamid) !== String(uid));
+const maps = (b: any) => b.teams.map((t: any) => t.myCollects.filter((i: number) => i >= 128001 && i < 129000).join()).join('|');
+check('accepted for a map one does not own', call(1501, { ty: 9, cfgid: BEACH, skinId: 0 }).err === 0);
+let b = start();
+check('a trial on the tried map', b.battleType === 9 && maps(b) === `${BEACH}|${BEACH}`);
+check(`the own team with its levels, gear and skins (${want.map((r) => r.rolecfgid).join('/')})`, JSON.stringify(mine(b).cells.map((c: any) => [c.heroid, c.lv, c.equips.map((e: any) => e.equipid ?? e.equipId ?? e).length > 0 ? 1 : 0]))
+  === JSON.stringify(want.map((r, i) => [r.rolecfgid, r.rolelv, lineup.members[i].equipId ? 1 : 0])));
+check('against the dummies', foe(b).isAI && foe(b).cells.length === 4);
+const file = () => path.join(tmp, 'battles', `${start().battleId}.json`);
+check('the record has it after a restart', rebuild(JSON.parse(fs.readFileSync(file(), 'utf8'))).rec.map === BEACH);
+call(1504, {});
+const first = b.battleId; b = start();
+check('reset: a new battle, same map and team', b.battleId !== first && maps(b) === `${BEACH}|${BEACH}` && mine(b).cells.length === 4);
+call(1505, { itemId: 109901 });
+b = start();
+check('gear picked in the menu: same map', maps(b) === `${BEACH}|${BEACH}`);
+check('the player\'s save is untouched', fs.readFileSync(path.join(tmp, 'players', `${uid}.json`), 'utf8') === before);
+abandonBattle(uid);
+// three heroes: a dummy fills the gap
+const q = loadPlayer(uid)!; q.lineups.find((l) => l.used === 1 && l.itype === 1)!.members.length = 3; savePlayer(q);
+call(1501, { ty: 9, cfgid: BEACH, skinId: 0 });
+check('three heroes: a dummy fills the gap', mine(start()).cells.length === 4);
+abandonBattle(uid);
+check('unknown ids are refused', call(1501, { ty: 9, cfgid: 128999, skinId: 0 }).err === 1 && call(1501, { ty: 9, cfgid: 121000, skinId: 0 }).err === 1);
+call(1501, { ty: 9, cfgid: 110001, skinId: 0 });
+check('a hero trial is as before (hero + three dummies)', mine(start()).cells.length === 4 && new Set(mine(start()).cells.map((c: any) => JSON.stringify(c.roleuid ?? c.uid))).size === 4);
+abandonBattle(uid);
+console.log(ok ? 'OK' : 'FAILED');
+fs.rmSync(tmp, { recursive: true, force: true });
+process.exit(ok ? 0 : 1);
