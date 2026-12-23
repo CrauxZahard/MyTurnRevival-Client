@@ -122,7 +122,7 @@
  },
  "105300": {
   "state_id": 105300,
-  "icon": "Assets/HotRes/UI/UI_Common/UI_Common_State/UI_Common_State_Star.png",
+  "icon": "Assets/HotRes/UI/UI_Common/UI_Common_State/UI_Common_State_AetherStar.png",
   "lastingFx": [],
   "toast_language": "",
   "name_language": "",
@@ -152,7 +152,7 @@
  },
  "105301": {
   "state_id": 105301,
-  "icon": "Assets/HotRes/UI/UI_Common/UI_Common_State/UI_Common_State_Star.png",
+  "icon": "Assets/HotRes/UI/UI_Common/UI_Common_State/UI_Common_State_AetherShards.png",
   "lastingFx": [],
   "toast_language": "",
   "name_language": "skillState_name_105301",
@@ -182,7 +182,7 @@
  },
  "105302": {
   "state_id": 105302,
-  "icon": "Assets/HotRes/UI/UI_Common/UI_Common_State/UI_Common_State_Silent.png",
+  "icon": "Assets/HotRes/UI/UI_Common/UI_Common_State/UI_Common_State_AetherSwirl.png",
   "lastingFx": [],
   "toast_language": "",
   "name_language": "skillState_name_105302",
@@ -212,7 +212,7 @@
  },
  "105303": {
   "state_id": 105303,
-  "icon": "Assets/HotRes/UI/UI_Common/UI_Common_State/UI_Common_State_Blockade.png",
+  "icon": "Assets/HotRes/UI/UI_Common/UI_Common_State/UI_Common_State_AetherHourglass.png",
   "lastingFx": [],
   "toast_language": "",
   "name_language": "skillState_name_105303",
@@ -242,7 +242,7 @@
  },
  "105304": {
   "state_id": 105304,
-  "icon": "Assets/HotRes/UI/UI_Common/UI_Common_State/UI_Common_State_Parry.png",
+  "icon": "Assets/HotRes/UI/UI_Common/UI_Common_State/UI_Common_State_AetherCards.png",
   "lastingFx": [],
   "toast_language": "",
   "name_language": "skillState_name_105304",
@@ -272,7 +272,7 @@
  },
  "105305": {
   "state_id": 105305,
-  "icon": "Assets/HotRes/UI/UI_Common/UI_Common_State/UI_Common_State_Counter.png",
+  "icon": "Assets/HotRes/UI/UI_Common/UI_Common_State/UI_Common_State_AetherSword.png",
   "lastingFx": [],
   "toast_language": "",
   "name_language": "skillState_name_105305",
@@ -302,7 +302,7 @@
  },
  "105306": {
   "state_id": 105306,
-  "icon": "Assets/HotRes/UI/UI_Common/UI_Common_State/UI_Common_State_Unchangeable.png",
+  "icon": "Assets/HotRes/UI/UI_Common/UI_Common_State/UI_Common_State_AetherShield.png",
   "lastingFx": [],
   "toast_language": "",
   "name_language": "skillState_name_105306",

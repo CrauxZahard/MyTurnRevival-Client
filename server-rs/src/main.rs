@@ -123,6 +123,8 @@ mod tests_cluster;
 mod tests_aether;
 #[cfg(test)]
 mod tests_neuvillette;
+#[cfg(test)]
+mod tests_xmas_skins;
 
 use crate::config::config;
 use crate::game::*;

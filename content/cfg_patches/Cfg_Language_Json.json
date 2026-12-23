@@ -2068,5 +2068,125 @@
   "en": "Buy it in the shop.",
   "ja": "Buy it in the shop.",
   "de": "Buy it in the shop."
+ },
+ "skinName_H012_S2_X0": {
+  "id": "skinName_H012_S2_X0",
+  "zh": "圣诞守卫",
+  "zht": "聖誕守衛",
+  "en": "Yuletide Guard",
+  "ja": "聖夜の守護者",
+  "de": "Weihnachtswächter"
+ },
+ "itemName_H012_S2_X0": {
+  "id": "itemName_H012_S2_X0",
+  "zh": "圣诞守卫",
+  "zht": "聖誕守衛",
+  "en": "Yuletide Guard",
+  "ja": "聖夜の守護者",
+  "de": "Weihnachtswächter"
+ },
+ "skinTips_H012_S2_X0": {
+  "id": "skinTips_H012_S2_X0",
+  "zh": "今年的礼物由冬寒要塞护送。\n乖孩子有礼物，坏孩子……也有，只是飞得更快。",
+  "zht": "今年的禮物由冬寒要塞護送。\n乖孩子有禮物，壞孩子……也有，只是飛得更快。",
+  "en": "This year Winterveil Fort is delivering the gifts.\nGood children get one. Bad ones get one too, only faster.",
+  "ja": "今年の贈り物はウィンターヴェイル砦がお届けする。\nいい子には一つ。悪い子にも一つ、ただし全力投球で。",
+  "de": "Dieses Jahr liefert die Festung Winterveil die Geschenke aus.\nBrave Kinder bekommen eins. Unartige auch, nur schneller."
+ },
+ "itemDesc_H012_S2_X0": {
+  "id": "itemDesc_H012_S2_X0",
+  "zh": "冬幕卫士皮肤：圣诞守卫",
+  "zht": "冬幕衛士造型：聖誕守衛",
+  "en": "Winter Guard skin: Yuletide Guard",
+  "ja": "冬将軍のスキン：聖夜の守護者",
+  "de": "Winterwache-Skin: Weihnachtswächter"
+ },
+ "itemUnlock_H012_S2_X0": {
+  "id": "itemUnlock_H012_S2_X0",
+  "zh": "在商店购买。",
+  "zht": "在商店購買。",
+  "en": "Buy it in the shop.",
+  "ja": "ショップで購入できます。",
+  "de": "Im Shop erhältlich."
+ },
+ "skinName_H020_S1_X0": {
+  "id": "skinName_H020_S1_X0",
+  "zh": "平安夜",
+  "zht": "平安夜",
+  "en": "Silent Night",
+  "ja": "聖なる夜",
+  "de": "Stille Nacht"
+ },
+ "itemName_H020_S1_X0": {
+  "id": "itemName_H020_S1_X0",
+  "zh": "平安夜",
+  "zht": "平安夜",
+  "en": "Silent Night",
+  "ja": "聖なる夜",
+  "de": "Stille Nacht"
+ },
+ "skinTips_H020_S1_X0": {
+  "id": "skinTips_H020_S1_X0",
+  "zh": "铃声轻响，雪花飘落。\n今夜，她只为孩子们的笑容施法。",
+  "zht": "鈴聲輕響，雪花飄落。\n今夜，她只為孩子們的笑容施法。",
+  "en": "A single bell rings, and the snow begins to fall.\nTonight she casts only to make the children smile.",
+  "ja": "鈴がひとつ鳴り、雪が降りはじめる。\n今夜の魔法は、子どもたちの笑顔のためだけに。",
+  "de": "Ein Glöckchen klingt, und der Schnee beginnt zu fallen.\nHeute Nacht zaubert sie nur für ein Kinderlächeln."
+ },
+ "itemDesc_H020_S1_X0": {
+  "id": "itemDesc_H020_S1_X0",
+  "zh": "寒冰巫女皮肤：平安夜",
+  "zht": "寒冰巫女造型：平安夜",
+  "en": "Frostmage skin: Silent Night",
+  "ja": "アイスメイジのスキン：聖なる夜",
+  "de": "Frostmagierin-Skin: Stille Nacht"
+ },
+ "itemUnlock_H020_S1_X0": {
+  "id": "itemUnlock_H020_S1_X0",
+  "zh": "在商店购买。",
+  "zht": "在商店購買。",
+  "en": "Buy it in the shop.",
+  "ja": "ショップで購入できます。",
+  "de": "Im Shop erhältlich."
+ },
+ "skinName_H001_S2_X0": {
+  "id": "skinName_H001_S2_X0",
+  "zh": "胡桃夹子卫兵",
+  "zht": "胡桃鉗衛兵",
+  "en": "Nutcracker Guard",
+  "ja": "くるみ割りの衛兵",
+  "de": "Nussknackergarde"
+ },
+ "itemName_H001_S2_X0": {
+  "id": "itemName_H001_S2_X0",
+  "zh": "胡桃夹子卫兵",
+  "zht": "胡桃鉗衛兵",
+  "en": "Nutcracker Guard",
+  "ja": "くるみ割りの衛兵",
+  "de": "Nussknackergarde"
+ },
+ "skinTips_H001_S2_X0": {
+  "id": "skinTips_H001_S2_X0",
+  "zh": "午夜上紧发条，值勤直到天亮。\n礼物一件都不会少，姜饼嘛……就不好说了。",
+  "zht": "午夜上緊發條，值勤直到天亮。\n禮物一件都不會少，薑餅嘛……就不好說了。",
+  "en": "Wound up at midnight. On duty until morning.\nNot one gift will go missing. The gingerbread, however...",
+  "ja": "真夜中にねじを巻き、朝まで見張り番。\n贈り物はひとつも失くさない。ジンジャーブレッドは……保証できない。",
+  "de": "Um Mitternacht aufgezogen, bis zum Morgen im Dienst.\nKein Geschenk geht verloren. Beim Lebkuchen allerdings ..."
+ },
+ "itemDesc_H001_S2_X0": {
+  "id": "itemDesc_H001_S2_X0",
+  "zh": "侍从皮肤：胡桃夹子卫兵",
+  "zht": "侍從造型：胡桃鉗衛兵",
+  "en": "Squire skin: Nutcracker Guard",
+  "ja": "従者のスキン：くるみ割りの衛兵",
+  "de": "Knappen-Skin: Nussknackergarde"
+ },
+ "itemUnlock_H001_S2_X0": {
+  "id": "itemUnlock_H001_S2_X0",
+  "zh": "在商店购买。",
+  "zht": "在商店購買。",
+  "en": "Buy it in the shop.",
+  "ja": "ショップで購入できます。",
+  "de": "Im Shop erhältlich."
  }
 }

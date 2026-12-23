@@ -3,6 +3,7 @@
 Reads  content/native/aether_sheet.png   (skin S0_X0, 1312x1199: four poses on a transparent background: idle top-left, hit
                                           top-right, attack bottom-left, cast bottom-right)
        content/native/aether_sheet_s1.png (skin S0_X1, 1536x1024, the same four poses in a 2x2 grid of equal cells)
+       content/native/aether_icons.png   (12 mechanic-term icons, 1536x1024 on a transparent background, 4 x 3 in reading order)
        content/native/aether_skills.png  (four skill icons: Unwritten Destiny TL, Irminsul Rejection TR,
                                           Power Beyond This World BL, Genesis BR)
        and, as templates, files of the imported project (native/Assets/hotres, git-ignored: run the Import first).
@@ -27,6 +28,7 @@ ROOT = m.ROOT
 SHEET = ROOT / "content/native/aether_sheet.png"
 SKILLS = ROOT / "content/native/aether_skills.png"
 SHEET_S1 = ROOT / "content/native/aether_sheet_s1.png"
+ICON_SHEET = ROOT / "content/native/aether_icons.png"
 m.H = H = "H053"
 m.OUT = OUT = ROOT / "content/native/heroes/h053/Assets/hotres"
 
@@ -37,6 +39,11 @@ POSES = {"Idle": (0, 0, 656, 599), "Hit": (656, 0, 1312, 599), "Atk": (0, 599, 6
 POSES_S1 = {"Idle": (0, 0, 768, 512), "Hit": (768, 0, 1536, 512), "Atk": (0, 512, 768, 1024), "Cast": (768, 512, 1536, 1024)}
 # (variant suffix, sheet, pose boxes): the skins of the hero, X0 is the default one
 SKINS = (("X0", SHEET, POSES), ("X1", SHEET_S1, POSES_S1))
+# mechanic-term icons of the icon sheet, in reading order (4 columns x 3 rows). Used by the skill states 105300..105306
+# (Cfg_SkillState); the rest are spare. Output: UI_Common_State_Aether<Name>.png next to the game's own state icons.
+TERM_ICONS = ("Star", "Swirl", "Hourglass", "Shield", "Sword", "Shards", "Orbit", "Silhouette", "Cards", "Portal", "Cross", "Shatter")
+# skill state -> icon (state 105300 is the hidden shard-gaining passive)
+STATE_ICONS = {105300: "Star", 105301: "Shards", 105302: "Swirl", 105303: "Hourglass", 105304: "Cards", 105305: "Sword", 105306: "Shield"}
 # skill icon quadrants (x0, y0, x1, y1)
 ICONS = {"C1": (0, 0, 768, 512), "C2": (768, 0, 1536, 512), "C3": (0, 512, 768, 1024), "EX": (768, 512, 1536, 1024)}
 
@@ -134,6 +141,34 @@ def build_skin(variant: str, sheet_path: Path, boxes: dict) -> Image.Image:
     return idle
 
 
+def term_icons() -> None:
+    """Cuts the 12 icons of the icon sheet (one connected glow-blob each) into 128x128 sprites: 128 px at 320 px per unit shows as
+    large as the game's own 48 px state icons (120 px per unit)."""
+    import cv2
+    import numpy as np
+    sheet = Image.open(ICON_SHEET).convert("RGBA")
+    a = np.array(sheet)
+    mask = (a[..., 3] > 40).astype(np.uint8)
+    n, lab, stats, _ = cv2.connectedComponentsWithStats(cv2.dilate(mask, np.ones((25, 25), np.uint8)), connectivity=8)
+    blobs = [i for i in range(1, n) if stats[i, cv2.CC_STAT_AREA] > 2000]
+    assert len(blobs) == len(TERM_ICONS), f"expected {len(TERM_ICONS)} icons, found {len(blobs)}"
+    # reading order: rows by centre y (3 rows), then x
+    rows = sorted(blobs, key=lambda i: stats[i, cv2.CC_STAT_TOP] + stats[i, cv2.CC_STAT_HEIGHT] / 2)
+    ordered = [i for r in range(3) for i in sorted(rows[r * 4:(r + 1) * 4], key=lambda i: stats[i, cv2.CC_STAT_LEFT])]
+    for name, i in zip(TERM_ICONS, ordered):
+        b = a.copy()
+        b[..., 3] = np.where(lab == i, b[..., 3], 0)
+        im = Image.fromarray(b)
+        im = m.solid_alpha(im.crop(im.getbbox()))
+        art = m.fit(im, 120, 120)
+        out = Image.new("RGBA", (128, 128), (0, 0, 0, 0))
+        out.alpha_composite(art, ((128 - art.width) // 2, (128 - art.height) // 2))
+        rel = f"ui/ui_common/ui_common_state/UI_Common_State_Aether{name}.png"
+        m.save_png(out, rel)
+        m.write_text(OUT / (rel + ".meta"), m.single_meta(rel, f"assets/hotres/{rel[:-4]}".lower(), f"UI_Common_State_Aether{name}", (0, 0, 128, 128), 320.0))
+    print("term icons:", len(TERM_ICONS))
+
+
 def main() -> None:
     icons = Image.open(SKILLS).convert("RGBA")
     if OUT.parent.parent.exists():
@@ -162,6 +197,7 @@ def main() -> None:
         m.save_png(im, rel)
         m.write_text(OUT / (rel + ".meta"),
                      m.single_meta(rel, f"assets/hotres/{rel[:-4]}".lower(), f"SglPic_Card_{H}{card}_0", (x, y, w, h), 120.0))
+    term_icons()
     print("wrote", OUT)
 
 
