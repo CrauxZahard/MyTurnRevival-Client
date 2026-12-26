@@ -1,4 +1,5 @@
-"""Christmas versions of the skill effects of Winter Guard (H012_S2) and Frostmage (H020_S1); run by make_xmas_skins.py.
+"""Christmas versions of the skill effects of the heroes in FX (Winter Guard, Frostmage, Squire, Forestwarden, Druid, Priest); run by
+make_xmas_skins.py.
 
 Every effect prefab of the hero's default look is copied into the skin's own folder with all it uses (materials, textures, meshes,
 animations; new GUIDs, so the originals stay as they are). Then the copies are changed: textures are repainted (candy canes, gifts,
@@ -20,6 +21,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
 import make_char_art as m
+import xmas_brush as brush
 
 RED, DEEP, GREEN, GOLD, WHITE = (214, 32, 44), (120, 10, 28), (38, 128, 62), (255, 196, 72), (255, 250, 244)
 INK = (58, 16, 28)
@@ -474,7 +476,12 @@ RIBBON = ramp((130, 8, 26), (222, 34, 46), (255, 244, 240))
 GILD = ramp((150, 84, 10), (255, 190, 60), (255, 250, 220))
 SNOW = ramp((196, 206, 232), (236, 242, 255), (255, 255, 255))
 
-# tex: texture -> painter. blend: textures whose material goes from additive to alpha blended (red on snow is invisible when added).
+SHADE = lambda stops: ramp(*stops)
+FROST, PINE = SHADE(brush.ICE), SHADE(brush.FIR)
+CANDLE = ramp((150, 84, 10), (255, 176, 58), (255, 226, 130), (255, 252, 232))
+BALLS = {0: lambda: brush.bauble(brush.CRIMSON, band=brush.GOLD), 1: lambda: brush.bauble(brush.GOLD), 2: lambda: brush.bauble(brush.PLUM, band=brush.SNOW), 3: lambda: brush.bauble(brush.CRIMSON)}
+
+# hue: which colours become `col` (default: the ice blues). tex: texture -> painter. blend: textures whose material goes from additive to alpha blended (red on snow is invisible when added).
 # col: what the ice blue of the particle colours becomes. off: layers that are not shown (glows in the outline of the hero's own pose).
 # layers: name or (name, n-th of that name) -> frame (sheet cell), tiles, flat (billboard instead of mesh), tint (whites too), alpha, life (seconds), order (sorting).
 FX = {
@@ -520,6 +527,35 @@ FX = {
             "C5_AreaVFX": dict(col=(1, 0.8, 0.5)),
             "CastVFX": dict(col=(1, 0.24, 0.26), layers={"smoke": dict(tint=(1, 0.42, 0.42)), "smoke 2": dict(tint=(1, 0.8, 0.5))}),
         }),
+    # the evergreen: candy cane thorns, needles instead of leaves, baubles instead of clods, frost instead of green fire
+    "H011": dict(
+        hue=(0.19, 0.5),
+        tex={"Texture025_7": peppermint(34), "Texture025_6": FROST, "Texture_26": peppermint(30), "Texture_4": peppermint(44), "Texture006": FROST, "Texture_1": FROST,
+             "Texture_27": PINE, "Texture_11": PINE, "Texture_9": PINE, "Texture_8": sheet((256, 256), 2, 2, BALLS, 0.6, 0), "Texture025_8": SNOW, "Texture003": twinkle},
+        blend=set(),
+        prefabs={
+            "C1_CastVFX": dict(col=(0.42, 0.78, 1), off={"player"}), "C2_AreaVFX": dict(col=(0.42, 0.78, 1)), "C2_HitVFX": dict(col=(0.42, 0.78, 1)),
+            "C3_HitVFX": dict(col=(0.42, 0.78, 1)), "CastVFX": dict(col=(0.42, 0.78, 1), layers={"smoke": dict(tint=(1, 0.36, 0.34)), "smoke 2": dict(tint=(0.42, 0.85, 0.45))}),
+        }),
+    # the reindeer: candle light instead of green magic, snowflakes among her golden butterflies
+    "H007": dict(
+        hue=(0.19, 0.65),
+        tex={**{t: CANDLE for t in ("Texture027", "Texture028", "Texture029", "Texture020", "Char_H007_S0_Texture_5", "Char_H007_S0_Texture_1", "Char_H007_S0_Texture_3")},
+             "Texture016": sheet((256, 256), 2, 2, {i: snowflake for i in range(4)}, 0.8, 0), "Texture019": twinkle},
+        blend=set(),
+        prefabs={
+            "C1_CastVFX": dict(col=(1, 0.7, 0.32)), **{f"C2_{k}_HitVFX": dict(col=(1, 0.5, 0.26)) for k in "abc"}, "CastVFX": dict(col=(1, 0.72, 0.36)),
+        }),
+    # the snow bunny: her blessing falls as snow inside a wreath
+    "H002": dict(
+        hue=(0.05, 0.2),
+        tex={"Texture001": one(snowflake), "Texture005": FROST, "Texture026": FROST, "Texture027": FROST, "Texture025": FROST, "Texture009": one(wreath), "Texture011": FROST,
+             "Texture010": one(snowflake), "Texture019": twinkle},
+        blend={"Texture009"},
+        prefabs={
+            "C1_CastVFX": dict(col=(0.6, 0.86, 1)), "C2_HitVFX": dict(col=(0.62, 0.86, 1)),
+            "CastVFX": dict(col=(0.6, 0.86, 1), layers={"smoke": dict(tint=(1, 0.36, 0.34)), "smoke 2": dict(tint=(0.42, 0.85, 0.45))}),
+        }),
 }
 
 
@@ -527,11 +563,11 @@ FX = {
 COLOR = re.compile(r"\{r: ([\d.e-]+), g: ([\d.e-]+), b: ([\d.e-]+), a: ([\d.e-]+)\}")
 
 
-def recolour(text: str, col, tint) -> str:
+def recolour(text: str, col, tint, hue=(0.42, 0.78)) -> str:
     def f(k):
         r, g, b, a = (float(v) for v in k.groups())
         h, s, v = colorsys.rgb_to_hsv(min(r, 1), min(g, 1), min(b, 1))
-        if s > 0.06 and 0.42 < h < 0.78:
+        if s > 0.06 and hue[0] < h < hue[1]:
             s = min(1, s * 1.15)
             r, g, b = (v * (1 - s + s * c) for c in col)
         if tint:
@@ -541,7 +577,7 @@ def recolour(text: str, col, tint) -> str:
     return COLOR.sub(f, text)
 
 
-def restyle(prefab: str, spec: dict) -> str:
+def restyle(prefab: str, spec: dict, hue=(0.42, 0.78)) -> str:
     head, *docs = re.split(r"(?=^--- !u!)", prefab, flags=re.M)
     kind = [re.match(r"--- !u!(\d+) &(-?\d+)", d) for d in docs]
     name = {k[2]: re.search(r"m_Name: (.*)", d)[1].strip("' ") for k, d in zip(kind, docs) if k[1] == "1"}
@@ -562,7 +598,7 @@ def restyle(prefab: str, spec: dict) -> str:
         o = layers.get(w, {})
         if k[1] == "198":
             if n[0] not in spec.get("keep", ()):
-                d = recolour(d, spec["col"], o.get("tint"))
+                d = recolour(d, spec["col"], o.get("tint"), hue)
             if "alpha" in o:
                 d, c = re.subn(r"(startColor:\n(?:.*\n){3}      maxColor: \{r: [\d.]+, g: [\d.]+, b: [\d.]+, a: )[\d.]+", rf"\g<1>{o['alpha']}", d)
                 assert c == 1, n
@@ -627,7 +663,7 @@ def build(hero: str, skin: str, out: Path) -> None:
         else:
             s = p.read_text(encoding="utf-8")
             if p.suffix == ".prefab":
-                s = restyle(s, spec["prefabs"][stem])
+                s = restyle(s, spec["prefabs"].get(stem, dict(col=(1, 1, 1))), spec.get("hue", (0.42, 0.78)))
             if p.suffix == ".mat" and stem.rsplit("_", 1)[0] in spec["blend"]:
                 s, n = re.subn(r"m_Shader: \{fileID: (200, guid: \w+|4800000, guid: d47d6863e06b05c40b8ebd2e81dd2aad), type: \d\}",   # both additive
                                "m_Shader: {fileID: 203, guid: 0000000000000000f000000000000000, type: 0}", s)   # Particles/Alpha Blended

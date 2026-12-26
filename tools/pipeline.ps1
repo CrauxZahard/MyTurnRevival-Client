@@ -9,6 +9,7 @@ Runs one pipeline step (native/Assets/Editor/Pipeline/*.cs) in a hidden Unity ba
   .\tools\pipeline.ps1 ripextra                           rip the extra pictures of the older APKs
   .\tools\pipeline.ps1 fmod -package <path>               install FMOD for Unity from its .unitypackage (Asset Store / fmod.com)
   .\tools\pipeline.ps1 import                             import the rip into native\ (also: native_build.ps1 -Import)
+  .\tools\pipeline.ps1 own                                only our own skins, boards, pictures and config tables (content\) into native\
   .\tools\pipeline.ps1 fastupdate -version 3.1.0-<n>      config-only update of the built content (-dryRun lists only)
   .\tools\pipeline.ps1 containers | sprites | layout      regenerate native\OriginalAssetPaths.json / SpriteSheets.json / Global21Layout.json
   .\tools\pipeline.ps1 voices [-report]                   English hero voices
@@ -18,7 +19,7 @@ Close the Unity editor first: a project cannot be open twice. Log: build\work\lo
 #>
 param(
     [Parameter(Mandatory = $true, Position = 0)]
-    [ValidateSet('fetch', 'unpack', 'rip', 'ripextra', 'fmod', 'import', 'fastupdate', 'containers', 'sprites', 'layout', 'voices', 'fonts', 'check')]
+    [ValidateSet('fetch', 'unpack', 'rip', 'ripextra', 'fmod', 'import', 'own', 'fastupdate', 'containers', 'sprites', 'layout', 'voices', 'fonts', 'check')]
     [string]$Step,
     [string]$Unity = $(if ($env:UNITY_EXE) { $env:UNITY_EXE } else { 'D:\Application\Unity\6000.3.30f1\Editor\Unity.exe' }),
     [Parameter(ValueFromRemainingArguments = $true)]
@@ -27,7 +28,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $methods = @{
     fetch = 'Apks.Fetch'; unpack = 'Unpack.Run'; rip = 'AssetRipperRun.Run'; ripextra = 'RipExtra.Run'; fmod = 'FmodSetup.Run'
-    import = 'Import.Run'; fastupdate = 'FastUpdate.Run'; containers = 'AssetContainers.Run'; sprites = 'SpriteSheets.Run'
+    import = 'Import.Run'; own = 'Import.ImportOwn'; fastupdate = 'FastUpdate.Run'; containers = 'AssetContainers.Run'; sprites = 'SpriteSheets.Run'
     layout = 'Global21Layout.Run'; voices = 'VoiceEn.Run'; fonts = 'Fonts.Run'; check = 'CfgPatch.Check'
 }
 $root = Split-Path -Parent $PSScriptRoot

@@ -1,25 +1,13 @@
 {
- "1100520": {
-  "id": 1100520,
-  "heroId": 110052,
-  "chapterId": 0,
-  "desc_language": "story_H052"
- },
- "1100530": {
-  "id": 1100530,
-  "heroId": 110053,
-  "chapterId": 0,
-  "desc_language": "story_H053"
- },
- "1100531": {
-  "id": 1100531,
-  "heroId": 110053,
-  "chapterId": 0,
-  "desc_language": ""
- },
  "1100016": {
   "id": 1100016,
   "heroId": 110001,
+  "chapterId": 6,
+  "desc_language": ""
+ },
+ "1100026": {
+  "id": 1100026,
+  "heroId": 110002,
   "chapterId": 6,
   "desc_language": ""
  }

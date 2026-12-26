@@ -57,6 +57,9 @@ namespace Revival.Pipeline
             // 6f. heroes of our own (content/native/heroes): files + bundles
             StepContentHeroes();
 
+            // 6g. pictures of our own (content/native/pictures): files + bundles
+            StepContentPictures();
+
             // 6e. English hero voices (the 0.7 English APK's recordings): clips + their bundles
             VoiceEn.Install(bundleMap);
 

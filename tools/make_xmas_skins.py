@@ -1,9 +1,9 @@
 """Christmas skins of the game's own heroes: Winter Guard (H012) "Yuletide Guard", Frostmage (H020) "Silent Night", Squire (H001)
-"Nutcracker Guard".
+"Nutcracker Guard", and the event's Forestwarden, Druid and Priest.
 
-Reads  content/native/winterguard_xmas_sheet.png, content/native/frostmage_xmas_sheet.png (1536x1024, transparent, four poses in a 2x2
-       grid), squire_xmas_sheet.png and squire_xmas_portrait.png (painted by paint_squire_xmas.py), the Christmas Stage painting (background of the illustrations) and, as templates, the heroes' own files in the
-       imported project (native/Assets/hotres, git-ignored: run the Import first).
+Reads  content/native/<name>_xmas_{sheet,portrait,card}.png (painted over the heroes' own pictures by paint_squire_xmas.py and
+       paint_xmas_event.py), the Christmas Stage painting (background of the Squire's illustration) and, as templates, the heroes' own
+       files in the imported project (native/Assets/hotres, git-ignored: run the Import first).
 Writes content/native/heroes/h012, h020 and h001 (committed); the Import copies them into native/Assets.
 
 The skins get folders of their own (Char_H012_S2, Char_H020_S1, Char_H001_S2): the Import registers a hero folder as a whole bundle, so files
@@ -32,17 +32,29 @@ QUAD = {"TL": (0, 0), "TR": (1, 0), "BL": (0, 1), "BR": (1, 1)}
 
 # poses: quadrant and the x (sheet pixels) that stands on the hero's spot. flip: the sheet faces left, the game's heroes face right.
 # ppu: sheet pixels per unit (higher = smaller): about the height of the hero's own idle pose, hat included, so neighbours overlap little.
+# lift: units above the ground (the Frostmage floats).
 # portrait: pose, face centre in the sheet; with portrait_sheet a picture of its own (then: None, face centre in that picture). charl / charm / ill: (scale, x, y of the face in the picture).
 SKINS = (
-    dict(hero="H012", skin="S2_X0", sheet="winterguard_xmas_sheet.png", flip=False, ppu=246, cell=(928, 540),
-         poses={"Idle": ("TL", 389), "Hit": ("TR", 1178), "Atk": ("BL", 342), "Cast": ("BR", 1181)},
-         portrait=("Hit", 1235, 115), charl=(1.45, 520, 305), charm=(1.02, 128, 112), ill=(0.95, 342, 330), plate_x=1130),
-    dict(hero="H020", skin="S1_X0", sheet="frostmage_xmas_sheet.png", flip=True, ppu=204, cell=(728, 540),
-         poses={"Idle": ("TL", 352), "Atk": ("TR", 1125), "Hit": ("BL", 470), "Cast": ("BR", 1155)},
-         portrait=("Idle", 350, 100), charl=(1.7, 540, 330), charm=(1.15, 132, 122), ill=(1.15, 300, 195), plate_x=150),
+    dict(hero="H012", skin="S2_X0", sheet="winterguard_xmas_sheet.png", flip=False, ppu=192, cell=(720, 640),
+         poses={"Idle": ("TL", 267), "Hit": ("TR", 993), "Atk": ("BL", 357), "Cast": ("BR", 905)}, portrait_sheet="winterguard_xmas_portrait.png",
+         portrait=(None, 490, 300), charl=(1.0, 490, 300), charm=(0.88, 115.2, 82), card="winterguard_xmas_card.png"),
+    dict(hero="H020", skin="S1_X0", sheet="frostmage_xmas_sheet.png", flip=False, ppu=192, cell=(700, 600), lift=0.46,
+         poses={"Idle": ("TL", 155), "Hit": ("TR", 707), "Atk": ("BL", 261), "Cast": ("BR", 753)}, portrait_sheet="frostmage_xmas_portrait.png",
+         portrait=(None, 570, 330), charl=(1.0, 570, 330), charm=(0.965, 140, 114.5), card="frostmage_xmas_card.png"),
     dict(hero="H001", skin="S2_X0", sheet="squire_xmas_sheet.png", flip=False, ppu=192, cell=(660, 600),
          poses={"Idle": ("TL", 214), "Hit": ("TR", 912), "Atk": ("BL", 384), "Cast": ("BR", 836)}, portrait_sheet="squire_xmas_portrait.png",
          portrait=(None, 525, 310), charl=(1.0, 525, 310), charm=(0.72, 128, 166), ill=(0.76, 306, 300), plate_x=640),
+    # Winter Guard, Frostmage, Forestwarden "Dread Evergreen" (the Christmas boss), Druid "Reindeer Carol", Priest "Snowbunny": painted by paint_xmas_event.py, which also
+    # repaints the hero's own story card (card). charl and charm frame the portrait like the original one.
+    dict(hero="H011", skin="S1_X0", sheet="forestwarden_xmas_sheet.png", flip=False, ppu=192, cell=(960, 640),
+         poses={"Idle": ("TL", 287), "Hit": ("TR", 1108), "Atk": ("BL", 249), "Cast": ("BR", 1066)}, portrait_sheet="forestwarden_xmas_portrait.png",
+         portrait=(None, 520, 300), charl=(1.0, 520, 300), charm=(0.7114, 126.5, 103), card="forestwarden_xmas_card.png"),
+    dict(hero="H007", skin="S1_X0", sheet="druid_xmas_sheet.png", flip=False, ppu=192, cell=(640, 540),
+         poses={"Idle": ("TL", 209), "Hit": ("TR", 747), "Atk": ("BL", 251), "Cast": ("BR", 829)}, portrait_sheet="druid_xmas_portrait.png",
+         portrait=(None, 492, 334), charl=(1.0, 492, 334), charm=(0.9212, 112.6, 104), card="druid_xmas_card.png"),
+    dict(hero="H002", skin="S2_X0", sheet="priest_xmas_sheet.png", flip=False, ppu=192, cell=(620, 500),
+         poses={"Idle": ("TL", 181), "Hit": ("TR", 549), "Atk": ("BL", 251), "Cast": ("BR", 667)}, portrait_sheet="priest_xmas_portrait.png",
+         portrait=(None, 502, 330), charl=(1.0, 502, 330), charm=(0.87, 133.5, 118), card="priest_xmas_card.png"),
 )
 
 
@@ -131,7 +143,7 @@ def build(c: dict) -> None:
         assert g not in prefab, f"{pose} sprite reference"
     sprite = re.search(r"--- !u!1 &(\d+)\nGameObject:(?:(?!--- ).*\n)*?  m_Name: Sprite\n", prefab)[1]
     prefab, n = re.subn(r"(m_GameObject: \{fileID: " + sprite + r"\}\n  m_LocalRotation: .*\n  m_LocalPosition: \{x: 0, y: )[\d.]+",
-                        lambda k: f"{k[1]}{ch / 2 / c['ppu']:.5f}", prefab)
+                        lambda k: f"{k[1]}{ch / 2 / c['ppu'] + c.get('lift', 0):.5f}", prefab)
     assert n == 1, "sprite transform"
     for name, text in ((f"{new}_Bip.prefab", prefab), (f"{new}_Bip_Asset.asset", m.tmpl(f"{src_dir}/{old}_Bip_Asset.asset").replace(old, new))):
         rel = f"{char_dir}/{name}"
@@ -145,7 +157,8 @@ def build(c: dict) -> None:
     face = (im.width - (fx - x0) if c["flip"] else fx - x0, fy - y0)
     pics = (("sglpic_charl/SglPic_CharL_Multiple", place((1024, 1024), im, face, c["charl"][0], c["charl"][1:])),
             ("sglpic_charm/SglPic_CharM_Multiple", place((256, 256), im, face, c["charm"][0], c["charm"][1:])),
-            ("sglpic_illustration/SglPic_Illustration", illustration(im, face, c["ill"], c["plate_x"])))
+            ("sglpic_illustration/SglPic_Illustration",
+             Image.open(ROOT / "content/native" / c["card"]).convert("RGBA") if "card" in c else illustration(im, face, c["ill"], c["plate_x"])))
     for stem, pic in pics:
         rel = f"sglpic/{stem}_{hero}_{skin}.png"
         m.save_png(pic, rel)

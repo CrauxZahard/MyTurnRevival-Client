@@ -202,8 +202,8 @@ namespace Game.UI.Logic
 					break;
 				}
 			}
-			// REVIVAL: the board is the player's own choice (team screen), not the table's
-			BattleMaps.Spawn(BattleMaps.Selected, sceneObjRoot.transform);
+			// REVIVAL: the board is the player's own choice (team screen), not the table's; the Christmas boss has its own
+			BattleMaps.Spawn(BattleMaps.For(Singleton<PvpSceneModel>.Ref().GetOtherTeam()?.TeamId), sceneObjRoot.transform);
 		}
 
 		public void InitMusic()

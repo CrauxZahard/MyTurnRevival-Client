@@ -1,5 +1,5 @@
 // REVIVAL: the battle map the player picked (our own feature). The choice is the player's own and stays on the device:
-// the opponent sees their own board. PvpScene.InitBattleBg spawns Selected; BattleMapPicker offers All on the team screen.
+// the opponent sees their own board. PvpScene.InitBattleBg spawns For(opponent): Selected, except for a boss with its own board; BattleMapPicker offers All on the team screen.
 using System;
 using System.Linq;
 using Revival.Game.Core;
@@ -52,6 +52,15 @@ namespace Revival.Game.Battle
         {
             PlayerPrefs.SetString(PrefsKey, Find(id).Id);
             PlayerPrefs.Save();
+        }
+
+        /// <summary>The boss whose fight has a board of its own (server/src/boss.ts: `npc`, which is also its team id).</summary>
+        const string ChristmasBoss = "990005";
+
+        /// <summary>The board of a battle: the boss's own one, else the player's choice. opponent: the other side's team id.</summary>
+        public static BattleMap For(string opponent)
+        {
+            return opponent == ChristmasBoss ? Find("christmas_stage") : Selected;
         }
 
         /// <summary>The board (with its curtain) under parent. A map that cannot be loaded gives the default one instead.</summary>

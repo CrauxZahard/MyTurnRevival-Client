@@ -35,6 +35,10 @@ namespace Revival.Game.Battle
                 Equal("basic", BattleMaps.Selected.Id, "nothing saved");
                 BattleMaps.Select("christmas_stage");
                 Equal("christmas_stage", BattleMaps.Selected.Id, "saved");
+                BattleMaps.Select("christmas");
+                Equal("christmas", BattleMaps.For("1000002").Id, "a player's battle");
+                Equal("christmas", BattleMaps.For(null).Id, "no opponent known");
+                Equal("christmas_stage", BattleMaps.For("990005").Id, "the Christmas boss");
                 BattleMaps.Select("nope");
                 Equal("basic", BattleMaps.Selected.Id, "unknown selection");
                 PlayerPrefs.SetString(BattleMaps.PrefsKey, "gone");
