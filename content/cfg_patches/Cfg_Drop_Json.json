@@ -1,5 +1,5 @@
 {
- "_comment": "Unreleased content phase 1 (tools/content_unreleased.py): placeholder skins and the Shinobi/Onimusha emotes deleted, 2 portrait frames, 4 monuments and 44 Mini portraits released (beginDate 0). Bronze heroes in summons + hero progression (tools/content_progression.py): Cfg_Draw rows drawId*100+7, award/drop 9910, Cfg_HeroLvUp HP/Attack per level, rate texts. Gear in summon pools (tools/content_gear_pools.py): Cfg_Drop rows dropId*1000+9xx, rate texts. Christmas event (tools/content_xmas_event.py): drop groups 10611-10617 of pool 61.",
+ "_comment": "Unreleased content phase 1 (tools/content_unreleased.py): placeholder skins and the Shinobi/Onimusha emotes deleted, 2 portrait frames, 4 monuments and 44 Mini portraits released (beginDate 0). Bronze heroes in summons + hero progression (tools/content_progression.py): Cfg_Draw rows drawId*100+7, award/drop 9910, Cfg_HeroLvUp HP/Attack per level, rate texts. Gear in summon pools (tools/content_gear_pools.py): Cfg_Drop rows dropId*1000+9xx, rate texts. Christmas event (tools/content_xmas_event.py): drop groups 10611-10617 of pool 61. Leah (tools/content_leah.py): her card in the hero chests (106-111) and in the Star and Cosmic Summon (10023, 10273).",
  "122004": {
   "id": 122004,
   "dropId": 122,
@@ -2462,6 +2462,86 @@
   "id": 10617102,
   "dropId": 10617,
   "itemId": 120209,
+  "dropWeight": 100,
+  "itemNum": 1,
+  "ownFilter": 0,
+  "levelFilter": 0,
+  "needOwnItem": 0
+ },
+ "106958": {
+  "id": 106958,
+  "dropId": 106,
+  "itemId": 120258,
+  "dropWeight": 100,
+  "itemNum": 1,
+  "ownFilter": 2,
+  "levelFilter": 10,
+  "needOwnItem": 0
+ },
+ "107958": {
+  "id": 107958,
+  "dropId": 107,
+  "itemId": 120258,
+  "dropWeight": 100,
+  "itemNum": 2,
+  "ownFilter": 2,
+  "levelFilter": 10,
+  "needOwnItem": 0
+ },
+ "108958": {
+  "id": 108958,
+  "dropId": 108,
+  "itemId": 120258,
+  "dropWeight": 100,
+  "itemNum": 3,
+  "ownFilter": 2,
+  "levelFilter": 0,
+  "needOwnItem": 0
+ },
+ "109958": {
+  "id": 109958,
+  "dropId": 109,
+  "itemId": 120258,
+  "dropWeight": 100,
+  "itemNum": 6,
+  "ownFilter": 2,
+  "levelFilter": 10,
+  "needOwnItem": 0
+ },
+ "110958": {
+  "id": 110958,
+  "dropId": 110,
+  "itemId": 120258,
+  "dropWeight": 100,
+  "itemNum": 9,
+  "ownFilter": 2,
+  "levelFilter": 10,
+  "needOwnItem": 0
+ },
+ "111958": {
+  "id": 111958,
+  "dropId": 111,
+  "itemId": 120258,
+  "dropWeight": 100,
+  "itemNum": 18,
+  "ownFilter": 2,
+  "levelFilter": 10,
+  "needOwnItem": 0
+ },
+ "10023958": {
+  "id": 10023958,
+  "dropId": 10023,
+  "itemId": 120258,
+  "dropWeight": 100,
+  "itemNum": 1,
+  "ownFilter": 0,
+  "levelFilter": 0,
+  "needOwnItem": 0
+ },
+ "10273958": {
+  "id": 10273958,
+  "dropId": 10273,
+  "itemId": 120258,
   "dropWeight": 100,
   "itemNum": 1,
   "ownFilter": 0,

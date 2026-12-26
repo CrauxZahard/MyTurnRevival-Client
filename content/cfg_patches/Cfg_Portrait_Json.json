@@ -1,5 +1,5 @@
 {
- "_comment": "Portraits of skins: the original rows show a placeholder (SglPic_Portrait_001); these show the portrait item's own picture.",
+ "_comment": "Portraits of skins: the original rows show a placeholder (SglPic_Portrait_001); these show the portrait item's own picture. Leah (tools/content_leah.py): hero 110058.",
  "554": {
   "id": 554,
   "order": 189,
@@ -3899,6 +3899,20 @@
   "tips_language": "portrait_tips_1",
   "Portrait": "Assets/HotRes/SglPic/SglPic_CharM/SglPic_CharM_Multiple_H033_S1_X2.png|2",
   "activeItem": 126941,
+  "resourceType": 120607,
+  "consume": 500,
+  "resourceType2": 120607,
+  "consume2": 500,
+  "beginPurchase": 0,
+  "beginDate": 0
+ },
+ "958": {
+  "id": 958,
+  "order": 577,
+  "defaultPossess": 0,
+  "tips_language": "portrait_tips_1",
+  "Portrait": "Assets/HotRes/SglPic/SglPic_CharM/SglPic_CharM_Multiple_H058_S0_X0.png|2",
+  "activeItem": 126958,
   "resourceType": 120607,
   "consume": 500,
   "resourceType2": 120607,

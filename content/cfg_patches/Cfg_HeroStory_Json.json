@@ -1,4 +1,5 @@
 {
+ "_comment": "Leah (tools/content_leah.py): hero 110058.",
  "1100016": {
   "id": 1100016,
   "heroId": 110001,
@@ -10,5 +11,11 @@
   "heroId": 110002,
   "chapterId": 6,
   "desc_language": ""
+ },
+ "1100580": {
+  "id": 1100580,
+  "heroId": 110058,
+  "chapterId": 0,
+  "desc_language": "story_H058"
  }
 }

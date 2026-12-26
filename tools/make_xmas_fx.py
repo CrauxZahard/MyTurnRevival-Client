@@ -628,16 +628,24 @@ def restyle(prefab: str, spec: dict, hue=(0.42, 0.78)) -> str:
             if o.get("flat"):
                 d = re.sub(r"m_RenderMode: \d", "m_RenderMode: 0", d)
         docs[i] = d
+    if "shift" in spec:   # the whole effect, in units (its "fx" child)
+        fx = next(g for g, q in name.items() if q == "fx")
+        i = next(i for i, (k, d) in enumerate(zip(kind, docs)) if k[1] == "4" and f"m_GameObject: {{fileID: {fx}}}" in d)
+        docs[i], c = re.subn(r"(m_LocalPosition: \{x: )([-\d.e]+)(, y: )([-\d.e]+)",
+                             lambda q: f"{q[1]}{float(q[2]) + spec['shift'][0]:.4g}{q[3]}{float(q[4]) + spec['shift'][1]:.4g}", docs[i])
+        assert c == 1
     missing = {q for q in (*layers, *spec.get("off", ()), *spec.get("keep", ())) if q not in used}
     assert not missing, f"no such layers: {missing}"
     return head + "".join(docs)
 
 
-def build(hero: str, skin: str, out: Path) -> None:
-    """Writes the skin's effects into its own folder below `out` (content/native/heroes/<hero>/Assets/hotres)."""
+def build(hero: str, skin: str, out: Path, like: str | None = None) -> None:
+    """Writes the skin's effects into its own folder below `out` (content/native/heroes/<hero>/Assets/hotres). like: the hero whose
+    effects are copied, when it is not the skin's own (a new hero, tools/make_leah.py)."""
     spec = FX[hero]
-    old, new = f"Char_{hero}_S0_X0", f"Char_{hero}_{skin}"
-    src_rel, dst_rel = f"char/char_{hero.lower()}_s0", f"char/char_{hero.lower()}_{skin[:2].lower()}"
+    like = like or hero
+    old, new = f"Char_{like}_S0_X0", f"Char_{hero}_{skin}"
+    src_rel, dst_rel = f"char/char_{like.lower()}_s0", f"char/char_{hero.lower()}_{skin[:2].lower()}"
     src = m.HOT / src_rel
     files = {re.search(r"^guid: (\w+)", p.read_text(encoding="utf-8"), re.M)[1]: p.with_suffix("") for p in src.rglob("*.meta")}
     done: dict[str, str] = {}
@@ -669,6 +677,8 @@ def build(hero: str, skin: str, out: Path) -> None:
                                "m_Shader: {fileID: 203, guid: 0000000000000000f000000000000000, type: 0}", s)   # Particles/Alpha Blended
                 assert n == 1, stem
                 blended.add(stem.rsplit("_", 1)[0])
+            if stem in spec.get("mats", ()):
+                s = recolour(s, spec["mats"][stem], None, (-1, 2))
             s = re.sub(r"guid: (\w{32})", lambda k: "guid: " + (clone(k[1]) if k[1] in files else k[1]), s)
             m.write_text(to, s.replace(old, new))
         meta = m.tmpl(f"{src_rel}/{p.relative_to(src).as_posix()}.meta").replace(old, new)

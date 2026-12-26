@@ -1,5 +1,5 @@
 {
- "_comment": "Fatigue (states 28/29, dur_effect 1023): 'Skill and Gear cards cost +1'. The shipped script installed LE14_0, which the client's cost display (PvpCardBuffController.ResetCardPower: LE13/LE14 _0 + _<skill_type> of the card's hero, team and card) applies to EVERY card type, attack cards too; the server computes the cost the same way (engine.ts cardMp). Installing LE14_2 / LE14_4 / LE14_8 instead makes Fatigue hit Skill (2), derived Skill (4) and Gear (8) cards only, on both sides. 2026-12-01. Talents that did not match their texts: 2494102 Dark Moon 1 (3 Charge, was 1.5), 2272101 Arcane Source 2 (Shield per Mana 1x Attack, was 0.8x), 1061001 Succubus 2 (3 Energy, was 2), 1054001 Dark Moon 2 (Dark Reflection keeps -2 when it changes again). Craftsmanship 2115001 and Tactical Research 2073001/2073101 start with refillCardsLib(target): on an empty draw pile they did nothing (the reset counter createCount is never set), 2026-12-09. Tracking Shot 2323001/2323101: its bonus counts the stacks (state 103231) of every friendly hero, not only the one playing it: a Detective's copy got no bonus from the Sniper's shots, 2026-12-09. Evil Sacrifice 2995201 (item 109952): 'Sacrifice an ally' dealt damage equal to the ally's HP, so a Shield, Bolster or Block kept it alive (live report 2026-12-10); it now sets the HP to 0, so it dies through anything (on-death effects such as Finale or Death Is Not the End still fire). Waves event challenges (Cfg_ArenaNPC triggerevent scripts, HP Blessing 104725 stacks) lowered after the new AI made them far harder (live 2026-12-07..10: Swimwear Hammer T3 1 win in 31, Promise of the Waves T2 3 of 9, T3 3 of 38): 138001 Swimwear Hammer T3 271 -> 201 (Craftswomen 370 -> 300 HP), 140001 Promise of the Waves T2 638 -> 580 (738 -> 680 with level 8 stats), 141001 T3 1080 -> 799 (1181 -> 900). 2026-12-10. Gear/items release (tools/content_gear.py): 6 gear + 3 battle items + their flash cards released, Goddess Tear / Blizzard Heart triggers, Maiming Mace curse and Barbwire Lockdown in the Attack-card scripts 1065003 (new row, 2026-12-12): Crusader Emblem's state 46 also gives LE35_7, so a Choose option played by the boosted Skill card (BCard.parent, engine cardSum) gets the +50% too: Alchemist's Healing Spray heal / damage and Ground Elixir Shield got none (live report). Modifiers in one place (2026-12-13, tools/unify_modifiers.py, docs/MODIFIER_AUDIT.md): the ~100 rows that multiplied getStateSum(..., LE5_n) & co. themselves call the engine's judgeDamage / judgeTaken / judgeHealing / judgeReceived, their damageCal / healCal pass NONE, stored hits / heals / energy land through delayDamage / delayHeal / delayAnger. Item pools (2026-12-14): Chaotic Cube 2994801 (109948), Cosmos Cube 3072101 (1009) and Tactical Pack 2994901 (109949) pick from a fixed list of item cards that ended at 109960 / 109964; the battle items released 2026-12-10 (109961 Soul Chest, 109962 Perfume O'Love, 109963 Guru Scroll) could never come from them (live report).",
+ "_comment": "Fatigue (states 28/29, dur_effect 1023): 'Skill and Gear cards cost +1'. The shipped script installed LE14_0, which the client's cost display (PvpCardBuffController.ResetCardPower: LE13/LE14 _0 + _<skill_type> of the card's hero, team and card) applies to EVERY card type, attack cards too; the server computes the cost the same way (engine.ts cardMp). Installing LE14_2 / LE14_4 / LE14_8 instead makes Fatigue hit Skill (2), derived Skill (4) and Gear (8) cards only, on both sides. 2026-12-01. Talents that did not match their texts: 2494102 Dark Moon 1 (3 Charge, was 1.5), 2272101 Arcane Source 2 (Shield per Mana 1x Attack, was 0.8x), 1061001 Succubus 2 (3 Energy, was 2), 1054001 Dark Moon 2 (Dark Reflection keeps -2 when it changes again). Craftsmanship 2115001 and Tactical Research 2073001/2073101 start with refillCardsLib(target): on an empty draw pile they did nothing (the reset counter createCount is never set), 2026-12-09. Tracking Shot 2323001/2323101: its bonus counts the stacks (state 103231) of every friendly hero, not only the one playing it: a Detective's copy got no bonus from the Sniper's shots, 2026-12-09. Evil Sacrifice 2995201 (item 109952): 'Sacrifice an ally' dealt damage equal to the ally's HP, so a Shield, Bolster or Block kept it alive (live report 2026-12-10); it now sets the HP to 0, so it dies through anything (on-death effects such as Finale or Death Is Not the End still fire). Waves event challenges (Cfg_ArenaNPC triggerevent scripts, HP Blessing 104725 stacks) lowered after the new AI made them far harder (live 2026-12-07..10: Swimwear Hammer T3 1 win in 31, Promise of the Waves T2 3 of 9, T3 3 of 38): 138001 Swimwear Hammer T3 271 -> 201 (Craftswomen 370 -> 300 HP), 140001 Promise of the Waves T2 638 -> 580 (738 -> 680 with level 8 stats), 141001 T3 1080 -> 799 (1181 -> 900). 2026-12-10. Gear/items release (tools/content_gear.py): 6 gear + 3 battle items + their flash cards released, Goddess Tear / Blizzard Heart triggers, Maiming Mace curse and Barbwire Lockdown in the Attack-card scripts 1065003 (new row, 2026-12-12): Crusader Emblem's state 46 also gives LE35_7, so a Choose option played by the boosted Skill card (BCard.parent, engine cardSum) gets the +50% too: Alchemist's Healing Spray heal / damage and Ground Elixir Shield got none (live report). Modifiers in one place (2026-12-13, tools/unify_modifiers.py, docs/MODIFIER_AUDIT.md): the ~100 rows that multiplied getStateSum(..., LE5_n) & co. themselves call the engine's judgeDamage / judgeTaken / judgeHealing / judgeReceived, their damageCal / healCal pass NONE, stored hits / heals / energy land through delayDamage / delayHeal / delayAnger. Item pools (2026-12-14): Chaotic Cube 2994801 (109948), Cosmos Cube 3072101 (1009) and Tactical Pack 2994901 (109949) pick from a fixed list of item cards that ended at 109960 / 109964; the battle items released 2026-12-10 (109961 Soul Chest, 109962 Perfume O'Love, 109963 Guru Scroll) could never come from them (live report). Leah (tools/content_leah.py): hero 110058.",
  "1023001": {
   "id": 1023001,
   "effect_id": 1023,
@@ -2169,5 +2169,270 @@
   ],
   "hitAnim": "",
   "showInterval": 0.25
+ },
+ "2580101": {
+  "id": 2580101,
+  "effect_id": 105801,
+  "needShow": 0,
+  "para1": "target=stateOwner(getNowState());",
+  "para2": "",
+  "para3": "delayHeal(target,8,getNowState());",
+  "hitFx": [
+   "Assets/HotRes/Hero/Hero_Com_Hit_HealLight/Hero_Com_Hit_HealLight.prefab"
+  ],
+  "colorAnim": "green",
+  "hitAudio": [
+   "Assets/HotRes/Audio/Audio_BattleSound/Audio_BattleSound_Hit/Audio_BattleSound_Hit_HealLight_Wav.wav"
+  ],
+  "hitAnim": "",
+  "showInterval": 0.25
+ },
+ "2580102": {
+  "id": 2580102,
+  "effect_id": 105801,
+  "needShow": 0,
+  "para1": "target=stateOwner(getNowState());",
+  "para2": "",
+  "para3": "s=getNowState();\naddCellAnger(target,5);\nsetStateAttr(s,nowStack,getStateAttr(s,nowStack)-1);",
+  "hitFx": [],
+  "colorAnim": "",
+  "hitAudio": [],
+  "hitAnim": "",
+  "showInterval": 0.0
+ },
+ "2582001": {
+  "id": 2582001,
+  "effect_id": 105820,
+  "needShow": 0,
+  "para1": "",
+  "para2": "",
+  "para3": "showId=showPkgId();\nshowPkgStart(showId);\nfor(t:liveAtkCells()){\n    states1=getCellAttr(t,states);\n    if(size(stateFilter(states1,stateId,EQ,105801))>0){\n        states2=stateFilter(states1,stateId,EQ,12);\n        if(size(states2)>0){\n            setCellAttr(t,states,diff(states1,states2));\n        }elseif(TRUE){\n            addState(t,22,1);\n        }\n        showHitFx(t);\n    }\n}\nshowPkgEnd(showId);",
+  "hitFx": [
+   "Assets/HotRes/Hero/Hero_Com_Hit_SpDispellDebuff/Hero_Com_Hit_SpDispellDebuff.prefab"
+  ],
+  "colorAnim": "",
+  "hitAudio": [
+   "Assets/HotRes/Audio/Audio_BattleSound/Audio_BattleSound_Hit/Audio_BattleSound_Hit_SpDispellDebuff_Wav.wav"
+  ],
+  "hitAnim": "",
+  "showInterval": 0.25
+ },
+ "2582002": {
+  "id": 2582002,
+  "effect_id": 105820,
+  "needShow": 0,
+  "para1": "",
+  "para2": "a=1.5;",
+  "para3": "showId=showPkgId();\nshowPkgStart(showId);\nfor(t:liveAtkCells()){\n    healCal(1,t,toCeil(getCellAttr(theAtkCell(),atkNow)*a));\n    addState(t,105801,1);\n}\nshowPkgEnd(showId);",
+  "hitFx": [
+   "Assets/HotRes/Hero/Hero_Com_Hit_HealLight/Hero_Com_Hit_HealLight.prefab"
+  ],
+  "colorAnim": "green",
+  "hitAudio": [
+   "Assets/HotRes/Audio/Audio_BattleSound/Audio_BattleSound_Hit/Audio_BattleSound_Hit_HealLight_Wav.wav"
+  ],
+  "hitAnim": "",
+  "showInterval": 0.25
+ },
+ "2583001": {
+  "id": 2583001,
+  "effect_id": 105830,
+  "needShow": 0,
+  "para1": "target=skillTarget();",
+  "para2": "a=1.5;",
+  "para3": "healCal(1,target,toCeil(getCellAttr(theAtkCell(),atkNow)*a));",
+  "hitFx": [
+   "Assets/HotRes/Hero/Hero_Com_Hit_HealLight/Hero_Com_Hit_HealLight.prefab"
+  ],
+  "colorAnim": "green",
+  "hitAudio": [
+   "Assets/HotRes/Audio/Audio_BattleSound/Audio_BattleSound_Hit/Audio_BattleSound_Hit_HealLight_Wav.wav"
+  ],
+  "hitAnim": "",
+  "showInterval": 0.25
+ },
+ "2583002": {
+  "id": 2583002,
+  "effect_id": 105830,
+  "needShow": 0,
+  "para1": "target=skillTarget();",
+  "para2": "",
+  "para3": "addState(target,105801,1);\nshowHitFx(target);",
+  "hitFx": [],
+  "colorAnim": "",
+  "hitAudio": [],
+  "hitAnim": "",
+  "showInterval": 0.25
+ },
+ "2583101": {
+  "id": 2583101,
+  "effect_id": 105831,
+  "needShow": 0,
+  "para1": "target=skillTarget();",
+  "para2": "a=1.5;",
+  "para3": "healCal(1,target,toCeil(getCellAttr(theAtkCell(),atkNow)*a));",
+  "hitFx": [
+   "Assets/HotRes/Hero/Hero_Com_Hit_HealLight/Hero_Com_Hit_HealLight.prefab"
+  ],
+  "colorAnim": "green",
+  "hitAudio": [
+   "Assets/HotRes/Audio/Audio_BattleSound/Audio_BattleSound_Hit/Audio_BattleSound_Hit_HealLight_Wav.wav"
+  ],
+  "hitAnim": "",
+  "showInterval": 0.25
+ },
+ "2583102": {
+  "id": 2583102,
+  "effect_id": 105831,
+  "needShow": 0,
+  "para1": "target=skillTarget();",
+  "para2": "",
+  "para3": "addState(target,105801,2);\nshowHitFx(target);",
+  "hitFx": [],
+  "colorAnim": "",
+  "hitAudio": [],
+  "hitAnim": "",
+  "showInterval": 0.25
+ },
+ "2584001": {
+  "id": 2584001,
+  "effect_id": 105840,
+  "needShow": 0,
+  "para1": "target=skillTarget();",
+  "para2": "a=1.3;",
+  "para3": "damageCal(0,target,toCeil(getCellAttr(theAtkCell(),atkNow)*a),AF,all);",
+  "hitFx": [
+   "Assets/HotRes/Hero/Hero_Com_Hit_DmgBash/Hero_Com_Hit_DmgBash.prefab"
+  ],
+  "colorAnim": "red",
+  "hitAudio": [
+   "Assets/HotRes/Audio/Audio_BattleSound/Audio_BattleSound_Hit/Audio_BattleSound_Hit_DmgBash_Wav.wav"
+  ],
+  "hitAnim": "Hit",
+  "showInterval": 0.25
+ },
+ "2584002": {
+  "id": 2584002,
+  "effect_id": 105840,
+  "needShow": 0,
+  "para1": "target=skillTarget();",
+  "para2": "",
+  "para3": "states1=getCellAttr(target,states);\nstates2=stateFilter(states1,stateId,EQ,22);\nif(size(states2)>0){\n    setCellAttr(target,states,diff(states1,states2));\n}elseif(TRUE){\n    addState(target,12,1);\n}\nshowHitFx(target);",
+  "hitFx": [
+   "Assets/HotRes/Hero/Hero_Com_Hit_SpDispellBuff/Hero_Com_Hit_SpDispellBuff.prefab"
+  ],
+  "colorAnim": "",
+  "hitAudio": [
+   "Assets/HotRes/Audio/Audio_BattleSound/Audio_BattleSound_Hit/Audio_BattleSound_Hit_SpDispellBuff_Wav.wav"
+  ],
+  "hitAnim": "",
+  "showInterval": 0.25
+ },
+ "2584101": {
+  "id": 2584101,
+  "effect_id": 105841,
+  "needShow": 0,
+  "para1": "target=skillTarget();",
+  "para2": "a=1.3;",
+  "para3": "damageCal(0,target,toCeil(getCellAttr(theAtkCell(),atkNow)*a),AF,all);",
+  "hitFx": [
+   "Assets/HotRes/Hero/Hero_Com_Hit_DmgBash/Hero_Com_Hit_DmgBash.prefab"
+  ],
+  "colorAnim": "red",
+  "hitAudio": [
+   "Assets/HotRes/Audio/Audio_BattleSound/Audio_BattleSound_Hit/Audio_BattleSound_Hit_DmgBash_Wav.wav"
+  ],
+  "hitAnim": "Hit",
+  "showInterval": 0.25
+ },
+ "2584102": {
+  "id": 2584102,
+  "effect_id": 105841,
+  "needShow": 0,
+  "para1": "target=skillTarget();",
+  "para2": "",
+  "para3": "states1=getCellAttr(target,states);\nstates2=stateFilter(states1,stateId,EQ,22);\nif(size(states2)>0){\n    setCellAttr(target,states,diff(states1,states2));\n}elseif(TRUE){\n    addState(target,12,1);\n}\nshowHitFx(target);",
+  "hitFx": [
+   "Assets/HotRes/Hero/Hero_Com_Hit_SpDispellBuff/Hero_Com_Hit_SpDispellBuff.prefab"
+  ],
+  "colorAnim": "",
+  "hitAudio": [
+   "Assets/HotRes/Audio/Audio_BattleSound/Audio_BattleSound_Hit/Audio_BattleSound_Hit_SpDispellBuff_Wav.wav"
+  ],
+  "hitAnim": "",
+  "showInterval": 0.25
+ },
+ "2584103": {
+  "id": 2584103,
+  "effect_id": 105841,
+  "needShow": 0,
+  "para1": "target=theAtkCell();",
+  "para2": "",
+  "para3": "addState(target,105801,1);\nshowHitFx(target);",
+  "hitFx": [],
+  "colorAnim": "",
+  "hitAudio": [],
+  "hitAnim": "",
+  "showInterval": 0.25
+ },
+ "2585001": {
+  "id": 2585001,
+  "effect_id": 105850,
+  "needShow": 0,
+  "para1": "",
+  "para2": "",
+  "para3": "showId=showPkgId();\nshowPkgStart(showId);\nfor(t:liveAtkCells()){\n    addState(t,105801,1);\n    showHitFx(t);\n}\nshowPkgEnd(showId);",
+  "hitFx": [
+   "Assets/HotRes/Hero/Hero_Com_Hit_HealLight/Hero_Com_Hit_HealLight.prefab"
+  ],
+  "colorAnim": "green",
+  "hitAudio": [
+   "Assets/HotRes/Audio/Audio_BattleSound/Audio_BattleSound_Hit/Audio_BattleSound_Hit_HealLight_Wav.wav"
+  ],
+  "hitAnim": "",
+  "showInterval": 0.25
+ },
+ "2585002": {
+  "id": 2585002,
+  "effect_id": 105850,
+  "needShow": 0,
+  "para1": "",
+  "para2": "",
+  "para3": "drawCard(theAtkTeam(),1);",
+  "hitFx": [],
+  "colorAnim": "",
+  "hitAudio": [],
+  "hitAnim": "",
+  "showInterval": 0.25
+ },
+ "2585101": {
+  "id": 2585101,
+  "effect_id": 105851,
+  "needShow": 0,
+  "para1": "",
+  "para2": "",
+  "para3": "showId=showPkgId();\nshowPkgStart(showId);\nfor(t:liveAtkCells()){\n    addState(t,105801,1);\n    showHitFx(t);\n}\nshowPkgEnd(showId);",
+  "hitFx": [
+   "Assets/HotRes/Hero/Hero_Com_Hit_HealLight/Hero_Com_Hit_HealLight.prefab"
+  ],
+  "colorAnim": "green",
+  "hitAudio": [
+   "Assets/HotRes/Audio/Audio_BattleSound/Audio_BattleSound_Hit/Audio_BattleSound_Hit_HealLight_Wav.wav"
+  ],
+  "hitAnim": "",
+  "showInterval": 0.25
+ },
+ "2001010": {
+  "id": 2001010,
+  "effect_id": 100010,
+  "needShow": 0,
+  "para1": "",
+  "para2": "",
+  "para3": "//判断应该用哪种受击表现\nhitFx=0;\nskillId=getCardAttr(getNowSkill(),skillId);\nDmgSword=[100110,100610,100810,101310,101410,102210,103010,103610,104410,108410,108810,108910,109110];//hitFx=1\nDmgLight=[100210,104010,104210,108310];//hitFx=2\nDmgArrow=[100310,108210];//hitFx=3\nDmgArcane=[100410,102710,103510,103910,104310,108110];//hitFx=4\nDmgBash=[100510,100910,101110,101910,102110,103810,108510,105810];//hitFx=5\nDmgDagger=[100710,102410,102610,104610];//hitFx=6\nDmgNature=[101010,108710];//hitFx=7\nDmgEarth=[101210,108610];//hitFx=8\nDmgBullet=[101510,103110,103210];//hitFx=9\nDmgIce=[101610];//hitFx=10\nDmgFire=[101710,109510];//hitFx=11\nDmgCannon=[101810,102910,103310];//hitFx=12\nDmgThunder=[102010];//hitFx=13\nDmgBlack=[102510];//hitFx=14\nDmgClaw=[103410,105010,105110];//hitFx=15\nDmgWhite=[103710];//hitFx=16\nDmgDie=[104110];//hitFx=17\nDmgBlood=[104510,104710,104810];//hitFx=18\nDmgBlackSword=[104910];//hitFx=19\nfor(s:DmgSword){\n    if(skillId==s){\n        hitFx=1;\n    }\n}\nfor(s:DmgLight){\n    if(skillId==s){\n        hitFx=2;\n    }\n}\nfor(s:DmgArrow){\n    if(skillId==s){\n        hitFx=3;\n    }\n}\nfor(s:DmgArcane){\n    if(skillId==s){\n        hitFx=4;\n    }\n}\nfor(s:DmgBash){\n    if(skillId==s){\n        hitFx=5;\n    }\n}\nfor(s:DmgDagger){\n    if(skillId==s){\n        hitFx=6;\n    }\n}\nfor(s:DmgNature){\n    if(skillId==s){\n        hitFx=7;\n    }\n}\nfor(s:DmgEarth){\n    if(skillId==s){\n        hitFx=8;\n    }\n}\nfor(s:DmgBullet){\n    if(skillId==s){\n        hitFx=9;\n    }\n}\nfor(s:DmgIce){\n    if(skillId==s){\n        hitFx=10;\n    }\n}\nfor(s:DmgFire){\n    if(skillId==s){\n        hitFx=11;\n    }\n}\nfor(s:DmgCannon){\n    if(skillId==s){\n        hitFx=12;\n    }\n}\nfor(s:DmgThunder){\n    if(skillId==s){\n        hitFx=13;\n    }\n}\nfor(s:DmgBlack){\n    if(skillId==s){\n        hitFx=14;\n    }\n}\nfor(s:DmgClaw){\n    if(skillId==s){\n        hitFx=15;\n    }\n}\nfor(s:DmgWhite){\n    if(skillId==s){\n        hitFx=16;\n    }\n}\nfor(s:DmgDie){\n    if(skillId==s){\n        hitFx=17;\n    }\n}\nfor(s:DmgBlood){\n    if(skillId==s){\n        hitFx=18;\n    }\n}\nfor(s:DmgBlackSword){\n    if(skillId==s){\n        hitFx=19;\n    }\n}",
+  "hitFx": [],
+  "colorAnim": "",
+  "hitAudio": [],
+  "hitAnim": "",
+  "showInterval": 0.0
  }
 }
