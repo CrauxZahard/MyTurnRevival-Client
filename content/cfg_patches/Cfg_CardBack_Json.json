@@ -239,5 +239,20 @@
   "consume2": 500,
   "beginPurchase": 1924984800,
   "beginDate": 0
+ },
+ "17": {
+  "id": 17,
+  "order": 17,
+  "defaultPossess": 0,
+  "tips_language": "lockTip_shop",
+  "cardBack": "Assets/HotRes/SglPic/SglPic_CardBack/SglPic_CardBack_017.png",
+  "cardLibrary": "Assets/HotRes/SglPic/SglPic_CardLibrary/SglPic_CardLibrary_017.png",
+  "activeItem": 121017,
+  "resourceType": 120601,
+  "consume": 500,
+  "resourceType2": 120601,
+  "consume2": 500,
+  "beginPurchase": 1924984800,
+  "beginDate": 0
  }
 }

@@ -2179,5 +2179,27 @@
   "dropWeightPara2": 0,
   "peakRandom": 0,
   "beginDate": 0
+ },
+ "121017": {
+  "itemId": 121017,
+  "itemName_language": "itemName_cardBack_17",
+  "itemName_gm": "Card back Winter Wreath",
+  "itemDesc_language": "itemDesc_cardBack_17",
+  "itemUnlock_language": "lockTip_shop",
+  "itemType_gm": 7,
+  "icon": "Assets/HotRes/SglPic/SglPic_CardLibrary/SglPic_CardLibrary_017.png",
+  "icon2": "",
+  "avatarIcon": "",
+  "itemType": 14,
+  "para1": 17,
+  "para2": 0,
+  "para3": 0,
+  "overflowLimit": 1,
+  "overflowChangeItem": 120600,
+  "overflowChangeItemNum": 2500.0,
+  "dropWeightPara": 0,
+  "dropWeightPara2": 0,
+  "peakRandom": 0,
+  "beginDate": 0
  }
 }
